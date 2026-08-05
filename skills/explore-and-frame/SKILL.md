@@ -40,6 +40,15 @@ Handle these differently:
 | PRD/spec request | Synthesize known context first; ask only for missing decisions that materially affect scope. |
 | Existing change/design | Read the existing artifacts before suggesting changes. |
 
+## Existing Material And Freshness
+
+When relevant planning artifacts, decision notes, requirements, or project documents already exist:
+
+- Re-read the current files from disk before each subsequent judgment, recommendation, or proposed update. Do not infer from a copy seen earlier in the conversation.
+- If a user edit or tool action may have changed an existing file, read it again before continuing.
+- For coherence, read all relevant existing material, not only the file named in the request, and check for contradictions, missing scope, and duplication.
+
+
 ## What To Investigate
 
 When codebase context matters, build a small map before proposing solutions:
@@ -93,6 +102,11 @@ Good questions reduce decision uncertainty:
 - Which constraint dominates: correctness, latency, simplicity, delivery speed, cost, operability, or migration risk?
 
 Avoid questions that tools or repo context can answer.
+
+Only ask when ambiguity is real and material: the answer could change scope, externally observable behavior, compatibility, acceptance criteria, or desired outcomes. Resolve questions through tools, the repository, and current documents first.
+
+If known constraints leave exactly one valid option, announce the option and the reason, then select it automatically. Do not ask for confirmation; ask only when multiple materially different valid options remain.
+
 
 ## Visual Thinking
 
@@ -201,6 +215,8 @@ Keep diagrams compact. They should reveal structure, not decorate the answer.
 ## Comparing Approaches
 
 When there are multiple plausible paths, present 2-3 options.
+If an option comparison is about how to achieve the framed outcome, treat it as follow-up design material. Keep framing focused on why/what and do not settle implementation design there.
+
 
 Use this shape:
 
@@ -225,57 +241,72 @@ Reason: <constraint-driven rationale>
 
 Be concrete about tradeoffs. “It depends” is not enough; say what it depends on.
 
+## Framing And Design Boundary
+
+Keep framing to why and what:
+
+- **Why**: the problem and intent.
+- **What**: the scope and desired outcomes, including non-goals, constraints, and success signals where useful.
+
+Do not settle how the outcome will be implemented during framing. Name an unresolved design question when it matters, but leave the decision for a later design step.
+
+A follow-up design step owns how, alternatives, and trade-offs. It may describe implementation decisions, interfaces, data flow, and testing approach once the frame is clear. Keep those decisions separate from the framing summary.
+
+
 ## Framing The Result
 
 When thinking crystallizes, summarize only what is useful. Do not force a document when the user only needed clarity.
 
 ### Decision Frame
 
+Use this for a settled framing result or a small task. It captures why/what only; do not use it to pre-commit to implementation design.
+
 ```md
 ## Problem
-
-## Goal
-
+## Intent
+## Scope
+## Outcomes
 ## Non-Goals
-
 ## Current Context
-
-## Options
-
-## Recommendation
-
+## Constraints
 ## Risks / Unknowns
-
 ## Next Step
 ```
 
+
 ### PRD Frame
 
-Use when the user asks for a PRD/spec or when the work is large enough that implementation needs a stable contract.
+Use when the user asks for a PRD/spec or when the work is large enough that implementation needs a stable framing contract.
+
+This frame captures why/what only. Keep implementation design out of it until a follow-up design step; do not fill in design decisions prematurely.
 
 ```md
 ## Problem Statement
-
-## Goals
-
+## Intent
+## Goals / Outcomes
+## Scope
 ## Non-Goals
-
 ## User Stories
-
 ## Current Context
-
-## Proposed Direction
-
-## Implementation Decisions
-
-## Testing Decisions
-
+## Constraints
 ## Risks and Open Questions
 ```
 
-Implementation decisions should describe modules, boundaries, interfaces, data flow, and architectural choices. Avoid brittle file-path-level promises unless the exact file is itself part of the decision.
+### Follow-up Design Frame
 
-Testing decisions should focus on externally observable behavior, edge cases, and existing verification patterns. Prefer existing, high-level testing seams over new low-level seams.
+Use this only after the frame is clear and the user wants to move into design. It owns how, alternatives, and trade-offs.
+
+```md
+## How
+## Alternatives
+## Trade-offs
+## Implementation Decisions
+## Testing Decisions
+```
+
+Implementation decisions describe modules, boundaries, interfaces, data flow, and architectural choices. Avoid brittle file-path-level promises unless the exact file is itself part of the decision.
+
+Testing decisions focus on externally observable behavior, edge cases, verification scope, and existing verification patterns—not implementation details. Prefer existing high-level testing seams over new low-level seams.
 
 ## Capturing Decisions
 
@@ -292,9 +323,9 @@ Examples:
 Exploration is complete when one of these is true:
 
 - the user has enough clarity and wants to stop
-- a recommendation with tradeoffs is clear
+- a clear scope or intent recommendation is available (implementation design may remain open)
 - the code area has been mapped well enough to plan a change
 - open questions are explicit and have owners or next probes
-- the next mode is obvious: plan, prototype, diagnose, TDD implementation, PRD, issue, or more exploration
+- the next mode is obvious: design, plan, prototype, diagnose, TDD implementation, PRD, issue, or more exploration
 
 Do not claim implementation readiness if key requirements, constraints, or risks remain unresolved. State the missing decision plainly.

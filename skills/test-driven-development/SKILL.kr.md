@@ -61,8 +61,9 @@ public interface가 불명확하면 테스트가 사용할 가장 작은 interfa
 interface가 쓰기 어려워 테스트도 어렵다면 `references/interface-design.md`를 사용한다.
 
 - 동작이 실제 caller 경로에서 관측 가능한 seam이 없다면 RED로 넘어가지 말고 인터페이스를 다시 설계한다.
-- RED 시작 전 correct-seam gate를 통과한다: 이 테스트가 막아야 할 실제 가능성이 있는 production 버그 하나를 이름 붙이고, 같은 fixture/mock/setup 조건에서 그 동작을 유발하는 최소 변경(변이)을 정의한다.
-- 그 변이에도 테스트가 통과하거나(또는 고정된 fixture/mock/setup 값만 재검증한다면) tautology 위험이다. RED 전 caller-facing/public interface seam을 다시 설계한다.
+- RED 시작 전 correct-seam gate를 통과한다: 이 테스트가 잡아야 할 plausible production break 하나를 이름 붙이고, 같은 fixture, mock, setup에서 그 동작을 유발하는 최소 현실적 mutation을 정의한다.
+- expected value는 production code, 그 helper, test setup에서 독립적으로 도출한다. literal이나 손으로 확인한 fixture를 사용하고, fixture/mock output이나 production 계산 반복을 oracle로 쓰지 않는다.
+- 그 mutation에도 테스트가 통과하거나, 고정된 fixture/mock/setup 출력·source text·implementation shape만 다시 검사한다면 tautology 또는 change-detector 위험이다. RED 전 caller-facing/public interface seam을 다시 설계한다.
 
 ## Phase 1 — RED: Write One Failing Test
 public interface를 통해 동작 하나에 대한 최소 테스트 하나를 쓴다.
@@ -72,7 +73,8 @@ public interface를 통해 동작 하나에 대한 최소 테스트 하나를 �
 - 테스트 하나에 동작 하나
 - 테스트 이름은 caller/user가 관찰하는 것을 설명
 - 가능한 한 real code path 사용
-- system boundary만 mock하고 internal collaborator는 mock하지 않음
+- public interface를 실행하고 caller-visible 결과, output, state change, side effect, error를 검증한다. source text나 implementation shape는 검증하지 않는다.
+- system boundary만 mock하고, behavior에 필요한 local side effect는 real로 둔다. 실제 response shape를 완전하게 맞추고 mock이 아니라 실제 public result를 assertion한다.
 - assertion은 implementation path가 아니라 behavior를 증명
 
 해당 테스트만 실행하고 실패를 본다.
@@ -149,9 +151,10 @@ RED test 3 → GREEN code 3 → REFACTOR
 
 - 모든 새 behavior에 test가 있다
 - 각 test는 구현 전에 예상한 이유로 실패하는 것을 봤다
-- 각 test는 최소 하나의 현실적인 production 버그 또는 실제 가능한 mutation이 주입되면 실패한다
-- 각 test는 실질적 behavioral failure로 실패해야 하며, fixture/mock/setup 값만 비교해 통과하는 tautology가 아니어야 한다
-- mock은 system boundary에만 있고 assertion 대상이 아니다
+- 각 test는 잡아야 할 plausible production break를 이름 붙이고, fixture, mock, setup을 고정한 채 최소 하나의 관련 mutation에서 실패한다
+- 각 test의 expected value는 독립적으로 도출되며 tautology나 change detector가 아니다. source text와 implementation shape는 assertion 대상이 아니다
+- 각 test는 public interface를 통한 caller-visible 실행 결과, output, state change, side effect, error를 검증한다
+- mock은 system boundary에만 있고 behavior에 필요한 side effect를 보존하며 assertion 대상이 아니다
 - behavior와 관련된 edge case와 error path가 커버됐다
 - production code에 test-only method나 test-only branch가 없다
 - 모든 임시 scaffolding이 제거됐다
@@ -176,5 +179,6 @@ RED test 3 → GREEN code 3 → REFACTOR
 - mock이 반환한 값 그대로 assert 하는 경우
 - production 계산을 테스트 안에 복제해 검증하는 경우
 - fixture를 assert 해 fixture 자체를 검증하는 경우
+- 실행 결과 대신 source text나 implementation shape를 assert 하는 경우
 
 이것들은 style 문제가 아니다. 테스트가 behavior를 보호하지 못하게 되는 방식이다.

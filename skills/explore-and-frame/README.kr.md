@@ -15,7 +15,7 @@
 
 ## 조합 방식
 
-이 스킬은 네 개 레퍼런스의 역할을 하나의 탐색 스킬로 합쳤다.
+이 스킬은 네 레퍼런스 역할에 일반적인 planning hygiene 규칙을 더해 구성한다.
 
 ```text
 brainstorming                            → 질문과 요구사항 정리
@@ -24,10 +24,18 @@ historical zoom-out (제거된 개념)         → 기존 코드의 상위 구�
 to-spec (구 to-prd)                     → 정리된 결정을 PRD/결정 프레임으로 압축
 
                 explore-and-frame
-        탐색 → 시각화 → 맥락 지도화 → 선택지 비교 → 결정 프레임
+        탐색 → 시각화 → 맥락 지도화 → why/what framing → (필요할 때) how/alternatives/trade-offs design
 ```
 
 `brainstorming`처럼 모든 작업을 무조건 긴 승인 절차로 끌고 가지 않고, `openspec-explore`처럼 탐색 자체의 유연성을 유지한다. 다만 탐색이 흐릿하게 끝나지 않도록 `historical zoom-out`의 코드 맥락 지도화와 `to-spec`(구 `to-prd`)의 문서화 프레임을 붙였다.
+
+## Decision Rules And Boundaries
+
+- **Freshness**: 관련된 기존 artifact, 결정 메모, 요구사항 또는 프로젝트 문서가 있으면 다음 판단·추천·수정 제안마다 디스크의 현재 파일을 다시 읽는다. 대화에 남은 오래된 사본에 의존하지 않는다.
+- **Sole option**: 알려진 제약 아래 유효한 선택지가 정확히 하나면 선택지와 이유를 알리고 자동으로 선택한다. 서로 material하게 다른 여러 유효 선택지가 남을 때만 질문한다.
+- **Material ambiguity**: 답이 범위, 외부에서 관찰 가능한 동작, 호환성, acceptance criteria 또는 outcome을 바꿀 때만 질문한다. 도구, 저장소 맥락, 현재 문서로 확인할 수 있는 것은 묻지 않고 해결한다.
+- **Boundary**: framing은 why/what—문제, 의도, scope, outcome을 담는다. 후속 design은 how, alternatives, trade-offs를 담는다. framing 중에는 design을 확정하지 않는다.
+
 
 ## 레퍼런스별로 가져온 요소
 
@@ -71,9 +79,9 @@ to-spec (구 to-prd)                     → 정리된 결정을 PRD/결정 프�
 
 변형한 점:
 
-- OpenSpec 전용 CLI 명령, change artifact, `openspec status`, `proposal.md`, `design.md` 같은 특정 시스템 의존성은 제거했다.
+- OpenSpec 전용 CLI 명령, 이름이 정해진 change artifact 및 기타 특정 시스템 의존성은 제거했다.
 - 대신 일반 코드베이스와 일반 작업 대화에서도 쓸 수 있는 시각화/탐색 패턴만 남겼다.
-- “OpenSpec artifact 업데이트”는 “결정 메모/PRD 저장 제안”으로 일반화했다.
+- “계획 자료 업데이트”는 “결정 메모/PRD 저장을 제안하기”로 일반화했다.
 
 ### `mattpocock/skills`의 `zoom-out` (제거됨)
 
@@ -97,6 +105,8 @@ to-spec (구 to-prd)                     → 정리된 결정을 PRD/결정 프�
 - 문제, 목표, 사용자 스토리, 구현 결정, 테스트 결정을 분리하는 구조
 - 구현 결정은 모듈, 인터페이스, 경계, 데이터 흐름 중심으로 적는 태도
 - 테스트 결정은 구현 세부가 아니라 외부 동작, 검증 범위, 기존 high-level testing seam 중심으로 적는 태도
+- framing의 why/what과 후속 design의 how/alternatives/trade-offs를 분리하고, framing에서 design을 미리 확정하지 않는다.
+
 
 변형한 점:
 
@@ -130,10 +140,21 @@ to-spec (구 to-prd)                     → 정리된 결정을 PRD/결정 프�
 6. Framing The Result
    - to-spec (구 to-prd)의 PRD 구조
    - 작은 작업용 decision frame 추가
+   - how/alternatives/trade-offs를 위한 후속 design frame
 
 7. Capturing Decisions
    - openspec-explore의 “자동 저장하지 말고 제안하기” 태도
+8. Decision Rules
+   - 다음 판단 전에 관련 기존 자료를 디스크에서 다시 읽기
+   - 유효한 선택지가 하나뿐이면 알리고 자동 선택하기
+   - 결정에 material한 영향을 주는 모호성만 질문하기
+
+9. Framing And Design Boundary
+   - framing: why/what (문제, 의도, scope, outcome)
+   - 후속 design: how/alternatives/trade-offs
 ```
+
+
 
 ## 의도적으로 제외한 것
 
@@ -158,6 +179,9 @@ to-spec (구 to-prd)                     → 정리된 결정을 PRD/결정 프�
 - `references/Fission-AI/OpenSpec/openspec/explorations/explore-workflow-ux.md`
 - `references/mattpocock/skills/skills/engineering/to-spec/SKILL.md`
 - `zoom-out` 아이디어의 제거된 역사적 출처(현재 교체본 아님): https://github.com/mattpocock/skills/blob/694fa30311e02c2639942308513555e61ee84a6f/skills/engineering/zoom-out/SKILL.md (commit-pinned)
+- `references/Fission-AI/OpenSpec/skills/openspec-explore/SKILL.md`
+- `references/Fission-AI/OpenSpec/skills/openspec-update-change/SKILL.md`
+- `references/Fission-AI/OpenSpec/skills/openspec-propose/SKILL.md`
 
 ## 라이선스 메모
 

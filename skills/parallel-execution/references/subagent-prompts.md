@@ -23,6 +23,8 @@ For production-like larger slices, hand off large prompts as files:
 - implementation report file (`local://...` or `artifact://...`) for status and findings, with concrete evidence
 - review artifact or diff-evidence package file (`local://...` or `artifact://...`) for reviewer assignments, with exact target/evidence
 
+For a handoff, report, or review package that persists beyond the current dispatch or may be read after context compaction, record plan identity, task identity, and the source context in the artifact itself; consumers verify the match before use. Ephemeral same-dispatch output does not need durable scratch metadata.
+
 ## Batch Context Template
 
 The shared `task.context` uses exactly these top-level headings:

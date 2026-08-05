@@ -76,8 +76,8 @@ Historical upstream paths (not current source, kept for provenance only, commit 
 
 Published against these submodule commits.
 
-- `references/mattpocock/skills`: `391a2701dd948f94f56a39f7533f8eea9a859c87`
-- `references/obra/superpowers`: `d884ae04edebef577e82ff7c4e143debd0bbec99`
+- `references/mattpocock/skills`: `111e05eda64a7eb488231d7f4f5252bf8a2ce322`
+- `references/obra/superpowers`: `44c9b2d6e889982ac18c27d05a19fefe335194e1`
 <!-- publish_skills:reference-commits:end -->
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

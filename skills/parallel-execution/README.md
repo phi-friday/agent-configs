@@ -73,7 +73,7 @@ Review this skill again when these files change:
 
 Published against these submodule commits.
 
-- `references/obra/superpowers`: `d884ae04edebef577e82ff7c4e143debd0bbec99`
+- `references/obra/superpowers`: `44c9b2d6e889982ac18c27d05a19fefe335194e1`
 <!-- publish_skills:reference-commits:end -->
 
 License notices for the original repositories are covered by the root `NOTICE.md`.
