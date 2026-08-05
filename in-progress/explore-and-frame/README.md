@@ -15,7 +15,7 @@ Its goal is not to “start building immediately.” Its goal is to clarify what
 
 ## Composition
 
-This skill combines four reference roles into one exploration skill.
+This skill combines four reference roles with a small set of general planning-hygiene rules.
 
 ```text
 brainstorming                       → questions and requirement clarification
@@ -24,10 +24,18 @@ historical zoom-out (removed)       → mapping the existing code at a higher le
 to-spec (formerly to-prd)           → compressing settled decisions into a PRD/decision frame
 
                 explore-and-frame
-        explore → visualize → map context → compare options → frame decisions
+        explore → visualize → map context → frame why/what → (when needed) design how/alternatives/trade-offs
 ```
 
 It does not copy `brainstorming`’s heavy approval procedure for every task, and it keeps the flexibility of `openspec-explore`’s exploration stance. To keep exploration from ending vaguely, it adds `historical zoom-out`’s code-context mapping and `to-spec`’s documentation frame.
+
+## Decision Rules And Boundaries
+
+- **Freshness**: If relevant planning artifacts, decision notes, requirements, or project documents exist, re-read the current files from disk before each subsequent judgment, recommendation, or proposed update. Never rely on a stale conversational copy.
+- **Sole option**: If known constraints leave exactly one valid option, announce the option and why, then choose it automatically. Ask only when multiple materially different valid options remain.
+- **Material ambiguity**: Ask questions only when the answer could change scope, externally observable behavior, compatibility, acceptance criteria, or outcomes. Resolve what tools, repository context, and current documents can answer without asking.
+- **Boundary**: Framing captures why/what—problem, intent, scope, and outcomes. A follow-up design step captures how, alternatives, and trade-offs. Do not settle design during framing.
+
 
 ## Elements Taken From Each Reference
 
@@ -71,9 +79,9 @@ The visual side directly reflects these patterns:
 
 Adaptations:
 
-- OpenSpec-specific CLI commands, change artifacts, `openspec status`, `proposal.md`, `design.md`, and other system dependencies were removed.
+- OpenSpec-specific CLI commands, named change artifacts, and other system dependencies were removed.
 - Only visualization and exploration patterns that work in general codebases and general work conversations remain.
-- “Update the OpenSpec artifact” is generalized into “offer to save a decision note or PRD.”
+- “Update planning material” is generalized into “offer to save a decision note or PRD.”
 
 ### `mattpocock/skills` historical `zoom-out` (removed)
 
@@ -97,6 +105,8 @@ Elements taken:
 - Separate problem, goals, user stories, implementation decisions, and testing decisions.
 - Write implementation decisions around modules, interfaces, boundaries, and data flow.
 - Write testing decisions around external behavior, verification scope, and existing high-level testing seams, not implementation details.
+- Keep framing's why/what separate from follow-up design's how/alternatives/trade-offs; do not pre-decide design in framing.
+
 
 Adaptations:
 
@@ -130,10 +140,21 @@ Adaptations:
 6. Framing The Result
    - to-spec (formerly to-prd) PRD structure
    - added decision frame for smaller tasks
+   - follow-up design frame for how/alternatives/trade-offs
 
 7. Capturing Decisions
    - openspec-explore’s “offer instead of auto-saving” stance
+8. Decision Rules
+   - re-read relevant existing material from disk before each subsequent judgment
+   - announce and automatically select the sole valid option
+   - ask only about ambiguity that materially changes the decision
+
+9. Framing And Design Boundary
+   - framing: why/what (problem, intent, scope, outcomes)
+   - follow-up design: how/alternatives/trade-offs
 ```
+
+
 
 ## Intentionally Excluded
 
@@ -158,6 +179,9 @@ Review this skill again when these files change:
 - `references/Fission-AI/OpenSpec/openspec/explorations/explore-workflow-ux.md`
 - `references/mattpocock/skills/skills/engineering/to-spec/SKILL.md`
 - Historical upstream source for the removed `zoom-out` concept: https://github.com/mattpocock/skills/blob/694fa30311e02c2639942308513555e61ee84a6f/skills/engineering/zoom-out/SKILL.md (commit-pinned historical reference, not a current replacement)
+- `references/Fission-AI/OpenSpec/skills/openspec-explore/SKILL.md`
+- `references/Fission-AI/OpenSpec/skills/openspec-update-change/SKILL.md`
+- `references/Fission-AI/OpenSpec/skills/openspec-propose/SKILL.md`
 
 ## License Note
 

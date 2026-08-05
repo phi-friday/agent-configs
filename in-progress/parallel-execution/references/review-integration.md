@@ -2,6 +2,13 @@
 
 The controller owns integration. Subagent reports are inputs, not proof.
 
+## Dependency Barrier Before Integration
+
+Use the skill's dependency barrier before reading or dispatching any dependent review, fix, or integration step. Dispatch is not completion: wait for every required producer job to settle, then confirm each final result is readable and contract-valid. A single returned result does not release the barrier.
+
+For persistent handoff artifacts, verify their plan/task identity and source context before accepting them.
+
+
 ## Read Every Result First
 
 Before editing or running final checks, read all returned reports.

@@ -96,6 +96,16 @@ Use `references/subagent-prompts.md` for assignment templates.
 
 For large task briefs, handoff files (`local://...`) instead of pasting large prompts.
 
+### Persistent scratch identity
+
+If a task uses scratch state that survives the current dispatch or turn (for example, a durable handoff, report, review package, or progress record), record in the artifact itself:
+
+- a stable plan identity
+- a unique task identity
+- the source context needed to interpret it (such as the repository/worktree and the input artifact or revision it describes)
+
+Consumers MUST verify those fields match the current run before reading or merging the state. Do not reuse a same-named scratch artifact from another plan or task. Ephemeral state used only within one dispatch does not need this durable identity record.
+
 ## Phase 3 — Dispatch In Parallel
 
 Dispatch independent tasks together in one `task` batch.
@@ -124,9 +134,20 @@ Dependencies are sequential:
 
 Never force a blocked agent to retry unchanged.
 
+## Dependency Barriers
+
+Dispatching a background job only schedules it; it is not a completion signal. Before any dependent review, aggregation, fix, or integration consumes its output, the controller establishes one barrier for the complete dependency set:
+
+1. Identify every producer job whose result is required.
+2. Wait until each job is settled in a terminal state—not merely started, running, or observed through one partial result.
+3. Read each final result or report and confirm it is available, readable, identity-matched when persistent scratch is used, and satisfies the agreed output contract.
+4. Proceed only when all required results are consumable, or an explicit degraded-path policy says how to continue. Otherwise keep dependent work blocked and handle failed, missing, or incompatible results before consuming them.
+
+Unrelated jobs may continue, but their outputs are not inputs until their own dependency barrier passes.
+
 ## Phase 4 — Review and Integrate
 
-When agents return, read every result before editing further.
+After the dependency barrier passes, read every required result before editing or dispatching dependent work.
 
 Check:
 
@@ -146,6 +167,8 @@ Use local file handoff contracts and avoid external runtime script/prompt depend
 - review package file (`local://...` or `artifact://...`) containing exact target/evidence and diff package for that task window
 
 Do not force reviewer dispatch for every small task.
+
+When a review identifies a fix, prefer resuming the original implementer context when it is still available, matches the same plan/task and source context, and remains suitable for the requested change. If that context is unavailable, stale, identity-mismatched, or the fix changes scope or contract, dispatch a fresh focused task with the current findings and source context instead. Apply the dependency barrier again before any re-review or integration consumes the fix result.
 
 Spec compliance comes before code quality. First verify that the work matches the assignment; then review whether it is maintainable.
 

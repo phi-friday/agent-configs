@@ -96,6 +96,16 @@ assignment template은 `references/subagent-prompts.md`를 사용한다.
 
 큰 task brief는 message에 붙여넣지 말고 `local://...` 파일 handoff로 전달한다.
 
+### 장기 scratch identity
+
+현재 dispatch나 turn을 넘어 유지되는 scratch state(예: durable handoff, report, review package, progress record)를 사용한다면 artifact 자체에 다음을 기록한다.
+
+- 안정적인 plan identity
+- 고유한 task identity
+- 해석에 필요한 source context(예: repository/worktree와 artifact가 설명하는 input artifact 또는 revision)
+
+Consumer는 state를 읽거나 merge하기 전에 이 필드가 현재 실행과 일치하는지 확인해야 한다. 다른 plan이나 task에서 만든 같은 이름의 scratch artifact를 재사용하지 않는다. 한 dispatch 안에서만 사용하는 ephemeral state에는 이 durable identity 기록이 필요하지 않다.
+
 ## Phase 3 — 병렬 Dispatch
 
 독립 task를 함께 dispatch한다.
@@ -123,9 +133,20 @@ Subagent status 처리:
 
 blocked agent에게 같은 조건으로 재시도만 강요하지 않는다.
 
+## Dependency Barrier
+
+background job을 dispatch하는 것은 작업을 예약할 뿐이며 완료 신호가 아니다. dependent review, aggregation, fix 또는 integration이 output을 소비하기 전에 controller는 해당 dependency set 전체에 대해 하나의 barrier를 세운다.
+
+1. 결과가 필요한 모든 producer job을 식별한다.
+2. 각 job이 단순히 시작했거나 실행 중이거나 하나의 partial result가 관찰된 상태가 아니라 terminal state로 settled될 때까지 기다린다.
+3. 각 최종 result 또는 report가 사용 가능하고 읽을 수 있으며, persistent scratch를 쓰는 경우 identity가 일치하고, agreed output contract를 만족하는지 확인한다.
+4. 모든 required result를 소비할 수 있거나 명시적인 degraded-path policy가 계속할 방법을 정한 경우에만 진행한다. 그렇지 않으면 dependent 작업을 막고 failed, missing 또는 incompatible result를 소비하기 전에 처리한다.
+
+무관한 job은 계속 실행할 수 있지만, 자신의 dependency barrier를 통과하기 전에는 그 output을 input으로 사용하지 않는다.
+
 ## Phase 4 — Review 및 통합
 
-agent들이 돌아오면 더 수정하기 전에 모든 결과를 읽는다.
+Dependency barrier를 통과한 뒤에만 required result를 모두 읽고 dependent 작업을 편집하거나 dispatch한다. dispatch가 시작됐다는 사실을 agent가 돌아왔거나 완료됐다는 뜻으로 간주하지 않는다.
 
 확인한다.
 
@@ -145,6 +166,8 @@ agent들이 돌아오면 더 수정하기 전에 모든 결과를 읽는다.
 - review package 파일 (`local://...` 또는 `artifact://...`)에 정확한 target/evidence와 diff/evidence 번들 제공
 
 모든 작은 task에 reviewer를 강제하지 않는다.
+
+review가 fix를 요구하면, original implementer context가 아직 resume 가능하고 같은 plan/task와 source context에 맞으며 요청된 변경에 여전히 적합한 경우 그 context를 우선 resume한다. context를 resume할 수 없거나 stale/identity-mismatch이거나 fix가 scope 또는 contract를 바꾸면, current findings와 source context를 포함한 새 focused task를 dispatch한다. fix 결과를 re-review 또는 integration에서 소비하기 전에도 dependency barrier를 다시 적용한다.
 
 spec compliance가 code quality보다 먼저다. 먼저 assignment와 일치하는지 확인하고, 그 다음 maintainability를 검토한다.
 

@@ -13,6 +13,7 @@ confidence, intent, agent report만으로 성공을 선언하지 않는다. fres
 FRESH VERIFICATION EVIDENCE 없이 COMPLETION CLAIM 없음.
 REVIEW가 필요한 변경은 REVIEW 없이 MERGE-READY CLAIM 없음.
 REVIEW FEEDBACK을 BLIND IMPLEMENTATION하지 않음.
+LATEST SYNC/PARITY EVIDENCE가 모든 REQUIRED CONNECTED OUTPUT을 포함하기 전에는 DESTRUCTIVE FOLLOW-UP 없음.
 ```
 
 claim보다 evidence가 먼저다. review는 ceremony가 아니라 quality gate다. feedback은 performative하게 수용하지 않고 기술적으로 평가한다.
@@ -51,6 +52,14 @@ claim보다 evidence가 먼저다. review는 ceremony가 아니라 quality gate�
 
 claim이 모호하면 검증 가능한 문장으로 바꾼다.
 
+proof를 모으기 전에 claim의 output을 inventory한다.
+
+- claim이 직접 요구하는 output을 나열한다.
+- 각 output이 선언한 dependency, 생성·파생 output, reference를 재귀적으로 따라간다. transitive required output과 상태가 parity를 유지해야 하는 connected output을 포함한다.
+- 각 output과 evidence를 required 또는 optional로 분류한다. required output 또는 required evidence가 없으면 claim을 막는다. optional 항목이 없으면 해당 check를 skip하고 이유를 보고한다.
+
+이를 변경된 파일의 flat list가 아니라 output graph로 취급한다.
+
 나쁨:
 
 ```text
@@ -83,6 +92,18 @@ claim이 명시적으로 subset에 한정된 것이 아니라면 편한 subset�
 
 claim-to-proof 규칙은 `references/verification-evidence.md`를 사용한다.
 
+### Output And Gate Coverage
+
+Phase 1의 inventory를 사용한다.
+
+1. 모든 direct output과 모든 transitive required output을 확인한 뒤, valid reference와 parity를 위해 connected output도 확인한다.
+2. 다음 세 gate를 서로 구분해 평가한다.
+   - **Completeness** — 모든 required output, requirement, scenario가 존재하거나 명시적으로 처리되어야 한다. required output이나 evidence를 조용히 skip하지 않는다.
+   - **Correctness** — 각 output의 behavior 또는 content가 해당 requirement와 scenario를 만족해야 한다. 존재한다는 사실만으로는 proof가 아니다.
+   - **Coherence** — connected output이 interface, assumption, reference, design decision에서 일치해야 한다. consumer나 derived output이 stale이면 안 된다.
+
+세 gate는 claim의 해당 범위에서 각각 필요한 별도 gate다. 적용할 input이 정말 없는 gate는 이유와 함께 not applicable로 표시한다. required evidence가 없으면 실패이며 pass가 아니다.
+
 ## Phase 3 — Run And Read Verification
 
 현재 상태에서 fresh verification을 실행한다.
@@ -95,6 +116,8 @@ claim-to-proof 규칙은 `references/verification-evidence.md`를 사용한다.
 - warnings 또는 errors
 - command가 claim을 실제로 cover했는지
 - output이 truncated 또는 filtered됐는지
+- 모든 direct, transitive required, connected output을 확인했는지
+- latest producer 또는 source 변경 이후 synchronization과 parity를 recheck했는지
 
 verification이 실패하면 실제 failure를 보고한다. “almost done”으로 완화하지 않는다.
 
@@ -103,6 +126,15 @@ verification이 partial이면 claim scope를 정직하게 제한한다.
 ```text
 Targeted parser tests pass. Full suite was not run.
 ```
+
+### Destructive Follow-Up 전 Sync/Parity Gate
+
+archive, move, delete 또는 되돌리기 어려운 후속 작업 전에:
+
+1. 해당 action의 영향을 받는 모든 required output과 connected output을 식별한다.
+2. 마지막 변경 이후 모든 output의 synchronization과 parity가 완료되었다는 latest evidence를 요구한다. producer/source와 consumer/target state를 비교하며 intent나 단일 command의 exit status에 의존하지 않는다.
+3. synchronization이 pending, failed, partial이거나 evidence가 stale 또는 missing이면 action 전에 중단한다.
+4. parity recheck가 통과한 뒤에만 destructive action을 실행한다. synchronization이 필요 없다면 영향을 받는 output이 이미 parity인 이유를 기록한다.
 
 ## Phase 4 — Request Review When Warranted
 
@@ -168,9 +200,22 @@ verification과 필요한 review gate가 끝난 뒤에만 보고한다.
 ## Remaining Risk
 ```
 
+output을 포함한 claim이면 다음도 보고한다.
+
+- 어떤 direct, transitive required, connected output을 확인했는지
+- 해당 claim의 completeness, correctness, coherence 결과
+- skip했거나 not applicable인 모든 check와 그 이유
+- destructive follow-up이면 최신 sync/parity evidence와 영향을 받은 output
+
 보고의 모든 문장은 observed evidence로 뒷받침되어야 한다.
 
 실행하지 않은 것은 실행하지 않았다고 말한다. change가 작아서 review를 요청하지 않았다면 이유를 적는다.
+
+## False Success 없는 Graceful Degradation
+
+- optional output 또는 optional evidence가 없으면 해당 check만 skip하고 이유를 적는다.
+- required output, dependency 또는 evidence가 없거나 resolve되지 않으면 claim을 막고 누락된 것을 밝힌다.
+- output graph의 일부 또는 일부 gate만 검증할 수 있으면 claim scope를 좁히고 검증하지 못한 부분을 적는다. partial evidence로 all-clear 결과를 보고하지 않는다.
 
 ## Red Flags
 

@@ -13,6 +13,7 @@ Do not declare success from confidence, intent, or agent reports. Declare only w
 NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE.
 NO MERGE-READY CLAIMS WITHOUT REVIEW WHEN REVIEW IS WARRANTED.
 NO BLIND IMPLEMENTATION OF REVIEW FEEDBACK.
+NO DESTRUCTIVE FOLLOW-UPS UNTIL LATEST SYNC/PARITY EVIDENCE COVERS EVERY REQUIRED CONNECTED OUTPUT.
 ```
 
 Evidence comes before claims. Review is a quality gate, not a ceremony. Feedback is evaluated technically, not accepted performatively.
@@ -51,6 +52,14 @@ Examples:
 
 If the claim is vague, rewrite it into something verifiable.
 
+Before gathering proof, inventory the claim's outputs:
+
+- List the outputs directly required by the claim.
+- Follow each output's declared dependencies, generated or derived outputs, and references recursively. Include transitive required outputs and connected outputs whose state must stay in parity.
+- Classify each output and each piece of evidence as required or optional. A missing required output or required evidence blocks the claim; an optional absence is a skipped check that must be reported.
+
+Treat this as an output graph, not a flat list of changed files.
+
 Bad:
 
 ```text
@@ -83,6 +92,18 @@ Run the full relevant command, not a convenient subset, unless the claim is expl
 
 Use `references/verification-evidence.md` for claim-to-proof rules.
 
+### Output And Gate Coverage
+
+Use the inventory from Phase 1:
+
+1. Check every direct output and every transitive required output, then check connected outputs for valid references and parity.
+2. Evaluate three separate gates:
+   - **Completeness** — every required output, requirement, and scenario is present or explicitly accounted for; no required output or evidence is silently skipped.
+   - **Correctness** — each output's behavior or content satisfies the applicable requirement and scenario; presence alone is not proof.
+   - **Coherence** — connected outputs agree on interfaces, assumptions, references, and design decisions; a consumer or derived output must not be stale.
+
+All three are distinct required gates for the parts of the claim they cover. If a gate has no applicable input, mark it not applicable with the reason. Missing required evidence is a failure, never a pass.
+
 ## Phase 3 — Run And Read Verification
 
 Run fresh verification in the current state.
@@ -95,6 +116,8 @@ Then read:
 - warnings or errors
 - whether the command actually covered the claim
 - whether output was truncated or filtered
+- whether every direct, transitive required, and connected output was checked
+- whether synchronization and parity were rechecked after the latest producer or source change
 
 If verification fails, report the actual failure. Do not soften it into “almost done.”
 
@@ -103,6 +126,15 @@ If verification is partial, scope the claim honestly:
 ```text
 Targeted parser tests pass. Full suite was not run.
 ```
+
+### Sync/Parity Gate Before Destructive Follow-Ups
+
+Before archive, move, delete, or another hard-to-reverse follow-up:
+
+1. Identify every required and connected output affected by the action.
+2. Require the latest evidence that synchronization and parity are complete across all of them after the last change. Compare producer/source and consumer/target state; do not rely on intent or a single command's exit status.
+3. If synchronization is pending, failed, partial, or its evidence is stale or missing, stop before the action.
+4. Run the destructive action only after the parity recheck passes. If no synchronization is needed, record why the affected outputs are already in parity.
 
 ## Phase 4 — Request Review When Warranted
 
@@ -168,9 +200,22 @@ Only after verification and required review gates, report:
 ## Remaining Risk
 ```
 
+For claims involving outputs, also report:
+
+- which direct, transitive required, and connected outputs were checked
+- the completeness, correctness, and coherence result for the claim
+- every skipped or not-applicable check and its reason
+- for a destructive follow-up, the latest sync/parity evidence and the affected outputs
+
 Every statement in the report must be backed by observed evidence.
 
 If something was not run, say so. If review was not requested because the change was small, state the reason.
+
+## Graceful Degradation Without False Success
+
+- If an optional output or optional evidence is absent, skip only that check and name the reason.
+- If a required output, dependency, or evidence is absent or unresolved, block the claim and state what is missing.
+- If only part of the output graph or only some gates can be verified, make a narrowly scoped claim and list the unverified portion. Never report an all-clear result from partial evidence.
 
 ## Red Flags
 

@@ -46,6 +46,8 @@ Tasks need the same file or migration.
 One decision should govern all implementations.
 ```
 
+A background dispatch is a scheduling event, not completion. If a dependent task consumes its output, the controller must pass the dependency barrier in the main skill first: every required producer job is terminal and every required result is readable and contract-valid. A started job or one observed result is insufficient.
+
 Parallelize when:
 
 ```text

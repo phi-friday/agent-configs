@@ -40,6 +40,15 @@ description: "막연한 아이디어, 불명확한 문제, 낯선 코드, 선택
 | PRD/spec 요청 | 이미 아는 맥락을 먼저 종합하고, 범위에 큰 영향을 주는 누락 결정만 질문한다. |
 | 기존 변경/설계 | 제안을 하기 전에 기존 artifact를 읽는다. |
 
+## Existing Material And Freshness
+
+관련된 기존 artifact, 결정 메모, 요구사항 또는 프로젝트 문서가 있으면:
+
+- 다음 판단, 추천 또는 수정 제안마다 디스크의 현재 파일을 먼저 다시 읽는다. 대화 초기에 본 사본만으로 추론하지 않는다.
+- 사용자 편집이나 도구 결과가 기존 파일을 바꿨을 수 있으면 계속하기 전에 다시 읽는다.
+- coherence를 확인할 때 요청된 파일만 읽지 말고 관련된 기존 자료를 모두 읽어 모순, 누락된 범위, 중복을 확인한다.
+
+
 ## What To Investigate
 
 코드베이스 맥락이 중요하면 해결책을 제안하기 전에 작은 지도를 만든다.
@@ -93,6 +102,11 @@ What vocabulary does this codebase use for this concept?
 - 어떤 제약이 가장 지배적인가: 정확성, 지연시간, 단순성, 전달 속도, 비용, 운영성, 마이그레이션 리스크?
 
 도구나 저장소 맥락으로 확인할 수 있는 것은 사용자에게 묻지 않는다.
+
+실제로 material한 모호성만 질문한다. 답이 범위, 외부에서 관찰 가능한 동작, 호환성, acceptance criteria 또는 원하는 outcome을 바꿀 수 있을 때만 해당한다. 도구, 저장소, 현재 문서로 먼저 확인한다.
+
+알려진 제약 아래 유효한 선택지가 정확히 하나면 선택지와 이유를 알리고 자동으로 선택한다. 확인을 묻지 않는다. 서로 material하게 다른 여러 유효 선택지가 남을 때만 질문한다.
+
 
 ## Visual Thinking
 
@@ -201,6 +215,8 @@ Migration note                   Auto-fix every legacy file
 ## Comparing Approaches
 
 가능한 경로가 여러 개면 2~3개 선택지를 제시한다.
+선택지 비교가 정해진 outcome을 달성하는 how에 관한 것이라면 후속 design 자료로 다룬다. framing은 why/what에 집중하고 그 단계에서 구현 design을 확정하지 않는다.
+
 
 다음 형태를 사용한다.
 
@@ -225,57 +241,72 @@ Reason: <constraint-driven rationale>
 
 tradeoff를 구체적으로 말한다. “상황에 따라 다르다”로 끝내지 말고 무엇에 따라 달라지는지 말한다.
 
+## Framing And Design Boundary
+
+framing은 why와 what에 한정한다.
+
+- **Why**: 문제와 의도.
+- **What**: scope와 원하는 outcome, 필요하면 non-goal·제약·성공 신호를 포함한다.
+
+framing 중에는 outcome을 어떻게 구현할지 확정하지 않는다. 중요한 design 질문은 미해결 상태로 이름만 붙일 수 있지만, 결정은 후속 design 단계로 남긴다.
+
+후속 design 단계는 how, alternatives, trade-offs를 담당한다. framing이 분명해진 뒤에 구현 결정, 인터페이스, 데이터 흐름, testing approach를 설명할 수 있다. 이런 결정을 framing 요약과 분리한다.
+
+
 ## Framing The Result
 
 생각이 결정으로 굳어지면 유용한 것만 요약한다. 사용자가 명확성만 필요로 했는데 문서를 강요하지 않는다.
 
 ### Decision Frame
 
+정리된 framing 결과나 작은 작업에 사용한다. why/what만 담으며 구현 design을 미리 확정하는 데 사용하지 않는다.
+
 ```md
 ## Problem
-
-## Goal
-
+## Intent
+## Scope
+## Outcomes
 ## Non-Goals
-
 ## Current Context
-
-## Options
-
-## Recommendation
-
+## Constraints
 ## Risks / Unknowns
-
 ## Next Step
 ```
 
+
 ### PRD Frame
 
-사용자가 PRD/spec을 요청했거나, 구현에 안정적인 계약이 필요할 만큼 작업이 클 때 사용한다.
+사용자가 PRD/spec을 요청했거나 구현에 안정적인 framing 계약이 필요할 만큼 작업이 클 때 사용한다.
+
+이 frame은 why/what만 담는다. 후속 design 단계로 넘어가기 전에는 구현 design을 넣지 않고, design 결정을 미리 채우지 않는다.
 
 ```md
 ## Problem Statement
-
-## Goals
-
+## Intent
+## Goals / Outcomes
+## Scope
 ## Non-Goals
-
 ## User Stories
-
 ## Current Context
-
-## Proposed Direction
-
-## Implementation Decisions
-
-## Testing Decisions
-
+## Constraints
 ## Risks and Open Questions
 ```
 
-Implementation decisions에는 모듈, 경계, 인터페이스, 데이터 흐름, 아키텍처 결정을 적는다. 정확한 파일 자체가 결정의 일부인 경우가 아니라면 깨지기 쉬운 파일 경로 수준 약속은 피한다.
+### Follow-up Design Frame
 
-Testing decisions는 외부에서 관찰 가능한 동작, edge case, 기존 검증 패턴에 집중한다. 새 low-level seam을 만들기보다 기존 high-level testing seam을 우선한다.
+frame이 분명해지고 사용자가 design으로 이동하려 할 때만 사용한다. how, alternatives, trade-offs를 담당한다.
+
+```md
+## How
+## Alternatives
+## Trade-offs
+## Implementation Decisions
+## Testing Decisions
+```
+
+Implementation decisions에는 module, boundary, interface, data flow, architecture 결정을 적는다. 정확한 file 자체가 결정의 일부인 경우가 아니라면 깨지기 쉬운 file-path-level 약속은 피한다.
+
+Testing decisions는 외부에서 관찰 가능한 behavior, edge case, verification scope, 기존 verification pattern에 집중하고 implementation detail은 피한다. 새 low-level seam보다 기존 high-level testing seam을 우선한다.
 
 ## Capturing Decisions
 
@@ -292,9 +323,9 @@ Testing decisions는 외부에서 관찰 가능한 동작, edge case, 기존 검
 다음 중 하나가 참이면 탐색은 완료된다.
 
 - 사용자가 충분히 명확해졌고 멈추길 원함
-- tradeoff가 포함된 추천안이 명확함
+- 명확한 scope 또는 intent 추천안이 있음 (구현 design은 열어 둘 수 있음)
 - 변경을 계획할 수 있을 만큼 코드 영역이 지도화됨
 - open question이 명시되고 소유자 또는 다음 probe가 있음
-- 다음 모드가 명확함: plan, prototype, diagnose, TDD implementation, PRD, issue, more exploration
+- 다음 모드가 명확함: design, plan, prototype, diagnose, TDD implementation, PRD, issue, more exploration
 
 핵심 요구사항, 제약, 리스크가 남아 있으면 구현 준비가 됐다고 말하지 않는다. 누락된 결정을 명확히 말한다.

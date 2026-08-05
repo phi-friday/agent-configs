@@ -9,6 +9,7 @@ A good test:
 - exercises real code paths
 - uses public APIs, commands, UI, or caller-facing interfaces
 - names behavior the user/caller cares about
+- names one plausible production break it is meant to catch
 - survives internal refactors
 - fails when behavior breaks
 - has one clear reason to fail
@@ -89,7 +90,57 @@ Cannot find module '../submit-form'
 
 Fix setup/import/type errors until the test fails for the behavior reason.
 
-## Tautological Test Risk
+## Test Protection Gate
+
+Before writing each test body, answer two questions:
+
+1. What specific, plausible production break should make this test fail?
+   Name a wrong branch, missing side effect, wrong argument, boundary-case
+   failure, or broken public contract—not an intentional design decision.
+2. What is the smallest realistic mutation that triggers that break while
+   fixture, mock, and setup stay unchanged?
+
+If no behavior-level break can be named, redesign around an observable public
+interface before writing the test. A test that still passes under its mutation
+is not ready for RED.
+
+### Independent Expectations
+
+Derive expected values independently from the production implementation and
+test setup: use literals, hand-checked fixtures, or table-driven `want` values.
+Fixtures and mocks provide inputs, never the oracle; do not copy calculations
+from fixture builders, setup, or mock responses. Never call the code under test
+(or a helper that repeats its logic) to calculate expected. Comparing
+production output with a value produced by the same logic is a tautology: it
+can pass while the implementation is wrong.
+
+### No Change-Detector Tests
+
+Do not test a decision in isolation—such as a constant's value, exact message
+wording, private structure, internal name, or source-text line. These tests
+fail on intentional redesign and can miss behavioral bugs. Execute the public
+interface with controlled inputs and assert caller-visible return values,
+outputs, state changes, side effects, or exit/error results. For scripts,
+skills, and configuration, run the artifact or its consumer; do not grep source
+text or assert implementation shape.
+
+### Mocks and Mutation Check
+
+Mocks must not hide the behavior the caller can observe. Mock only a system
+boundary, keep behavior-dependent local side effects real, and mirror the
+complete response shape that production consumers receive. Assert the real
+component's public result—not mock existence, mock return values, or calls
+unless that call itself is the public contract. If mock setup obscures the
+behavior under test, lower the mock to the slow/external operation or use real
+components.
+
+Before finishing, mentally apply realistic mutations such as a wrong
+constant/argument or branch, a missing state change/side effect, an empty or
+default return, or missing validation for zero, empty, unauthorized, or
+malformed input. At least one test must fail for each mutation relevant to
+the behavior; keep fixture, mock, and setup fixed during this check.
+
+### Tautology Example
 
 Red flags for tautologies:
 
@@ -98,13 +149,6 @@ Red flags for tautologies:
 - The assertion only proves the test fixture or mock data exists.
 
 These tests can pass while a plausible bug slips through.
-
-- Can you describe a single realistic production bug that this test would catch and the mutation that causes it?
-- If no, redesign the test seam (usually the public interface) before writing the test.
-- Define that mutation while fixture/mock/setup inputs stay constant; if the test still passes, it is not ready for RED.
-- If the assertion only checks setup/fixture/mock-derived values, treat it as a tautology risk.
-
-Examples:
 
 Bad (likely tautology):
 
@@ -131,7 +175,8 @@ test('trims user name before saving user', async () => {
 });
 ```
 
-The good test fails if persistence, save, or normalization behavior changes incorrectly.
+The good test fails if persistence, save, or normalization behavior changes
+incorrectly.
 
 ## Public Interface Rule
 
