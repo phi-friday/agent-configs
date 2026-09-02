@@ -4,7 +4,7 @@
 
 `github-pr-review`는 GitHub PR review draft, 통제된 review submission, explicit YOLO draft-and-submit/request-changes/approve를 위한 in-progress skill이다.
 
-Review draft, normal GitHub publication, YOLO publication을 별도 mode로 다룬다. 먼저 user input에서 mode를 resolve하고, ambiguous request는 `ask` tool로 확인한 뒤 선택된 mode를 계속 수행한다.
+Review draft, normal GitHub publication, YOLO publication을 별도 mode로 다룬다. 먼저 user input에서 mode를 resolve하고, ambiguous request는 structured mode-selection interaction을 거친 뒤 선택된 mode를 계속 수행한다.
 
 ## 파일 구성
 
@@ -34,8 +34,18 @@ github-pr-review/
 - `references/draft-mode.md`: read-only PR review workflow와 draft output format.
 - `references/submit-mode.md`: selected `PRF-*` submission workflow와 mutation scope.
 - `references/yolo-mode.md`: classifier가 explicit mode `yolo`를 반환할 때만 enable되는 same-run draft and review-event submit/request-changes/approve workflow.
-- `references/payload-approval.md`: normal Submit mode의 exact preview format과 mandatory `ask` approval gate.
-- `scripts/detect_mode.py`: raw user input의 explicit `draft`, `submit`, `yolo` mode keyword를 판정하는 runtime classifier.
+- `references/payload-approval.md`: normal Submit mode의 exact preview format과 mandatory structured exact-payload approval gate.
+- `scripts/detect_mode.py`: 이 skill 자체의 resource에서 resolve하는 explicit `draft`, `submit`, `yolo` mode keyword bundled classifier.
+
+## Requirements
+
+Draft에는 authenticated `gh` read access, bounded `python3`/`gh` process execution, bundled classifier 접근이 필요하다. Normal Submit에는 structured user input과 GitHub Review API write access가 추가로 필요하고, YOLO에는 write access가 필요하지만 structured payload-approval gate만 bypass한다.
+
+- Product-specific name이 아니라 capability를 기준으로 tool을 선택한다.
+- Bundled file은 target repository working directory가 아니라 active skill의 resource에서 resolve한다.
+- Classifier failure는 절대 YOLO를 enable하지 않는다.
+- Structured user input을 사용할 수 없으면 Draft는 read-only로 유지하고 normal Submit은 mutation 전에 중단한다.
+- Normal Submit은 latest structured gate에서 승인된 exact payload byte만 보존하고 제출하며, YOLO만 해당 gate를 bypass한다.
 
 ## Scope
 
@@ -60,7 +70,7 @@ resolve mode
     │
     ├─ Draft mode ──▶ context 읽기 → diff review → PRF-* finding을 chat에만 보고
     │
-    ├─ Submit mode ─▶ PRF-* 선택 → anchor validate → exact payload preview → ask approval → submit
+    ├─ Submit mode ─▶ PRF-* 선택 → anchor validate → exact payload preview → structured approval → submit
     │
     └─ YOLO mode ───▶ draft → event 선택 → blocker는 request changes, 그 외 comment, clean이면 approve; self-authored PR approve/request changes는 comment로 fallback
 ```
@@ -68,5 +78,5 @@ resolve mode
 핵심 규칙:
 
 ```text
-mode resolve → explicit `draft`/`submit`/`yolo` keyword가 있으면 사용 → `detect_mode.py`가 mode `yolo`를 반환하지 않으면 approval bypass 금지
+mode resolve → explicit `draft`/`submit`/`yolo` keyword가 있으면 사용 → resolved classifier가 valid mode `yolo`를 반환하지 않으면 structured approval bypass 금지
 ```

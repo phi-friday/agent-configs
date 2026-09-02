@@ -13,9 +13,9 @@ Use parallel agents to reduce wall-clock time without losing control of scope, q
 PARALLELIZE ONLY INDEPENDENT WORK.
 EVERY SUBAGENT GETS A SELF-CONTAINED CONTRACT.
 THE CONTROLLER OWNS INTEGRATION AND FINAL VERIFICATION.
-Independent tasks in one wave are dispatched in ONE `task` call with multiple `tasks[]` entries.
-User "parallelize" requests are not equivalent to scattered turns or simple tool-level parallelization.
-Only use fields supported by this schema; do not include unsupported fields such as `model:`.
+DISPATCH EVERY INDEPENDENT SUBAGENT IN THE SAME WAVE.
+Concurrent ordinary non-agent tool calls are not a substitute for subagent fan-out.
+Use only fields and channels exposed by the active runtime's live schema.
 ```
 
 Do not dispatch agents into the same unclear problem and hope they converge. Decompose first.
@@ -42,7 +42,7 @@ Use this for:
 Do not use this when:
 
 - one task defines an API, schema, or contract that others must consume
-- agents would edit the same files or shared state
+- agents would concurrently write the same files or shared state without runtime-guaranteed isolation, merge, and conflict handling
 - the real root cause may be common across failures
 - the problem is still too vague to split safely
 - you need one coherent design decision before implementation
@@ -63,6 +63,8 @@ For each candidate task, identify:
 
 Parallelize only when tasks can complete correctly with the context provided up front.
 
+Read-only overlap is safe. Concurrent writes require disjoint ownership unless the active runtime explicitly guarantees isolation, merge, and conflict handling; logical dependencies always sequence.
+
 If the gate finds overlap:
 
 - split by domain,
@@ -75,14 +77,16 @@ Use `references/task-decomposition.md` for the decision rules.
 
 Each subagent assignment must be self-contained.
 
-Use the current `task` schema exactly:
+Use one contract shape for every delegated task:
 
-- batch `context`: `# Goal`, `# Constraints`, `# Contract`
-- every `tasks[].assignment`: `# Target`, `# Change`, `# Acceptance`
+- shared context: `# Goal`, `# Constraints`, `# Contract`
+- each task assignment: `# Target`, `# Change`, `# Acceptance`
+
+The shared context states batch intent, common rules, stable interfaces, ownership boundaries, and output expectations. Each assignment contains only its exact slice. Never rely on inherited controller conversation history.
 
 Include:
 
-- target files or symbols
+- target files, symbols, or artifacts
 - specific change or investigation goal
 - constraints and non-goals
 - context needed to avoid re-discovery
@@ -90,11 +94,11 @@ Include:
 - expected response format
 - instruction to skip project-wide gates, formatters, and final verification
 
-Do not make a subagent read a large plan and infer its slice. Extract the exact slice for it.
+Deliver the shared context separately when supported; otherwise repeat it in each assignment, pass a handoff reference every worker can read, or intentionally use a supported context fork. Do not make a subagent read a large plan and infer its slice.
 
 Use `references/subagent-prompts.md` for assignment templates.
 
-For large task briefs, handoff files (`local://...`) instead of pasting large prompts.
+For large briefs, reports, or review packages, use a handoff reference that the receiving runtime can actually read. State the repository/worktree and path visibility explicitly. The controller owns cleanup unless ownership is assigned to a named task and accepted before dispatch.
 
 ### Persistent scratch identity
 
@@ -102,48 +106,47 @@ If a task uses scratch state that survives the current dispatch or turn (for exa
 
 - a stable plan identity
 - a unique task identity
-- the source context needed to interpret it (such as the repository/worktree and the input artifact or revision it describes)
+- the source context needed to interpret it, including repository/worktree and the input artifact or revision it describes
 
 Consumers MUST verify those fields match the current run before reading or merging the state. Do not reuse a same-named scratch artifact from another plan or task. Ephemeral state used only within one dispatch does not need this durable identity record.
 
 ## Phase 3 — Dispatch In Parallel
 
-Dispatch independent tasks together in one `task` batch.
+Dispatch the full independent fan-out in the same wave. Do not serialize independent work to satisfy an arbitrary limit, and do not hardcode a concurrency count. Split waves only for logical dependencies, shared-contract decisions, concurrent-write risk, or an active runtime boundary.
 
-Keep every assignment focused enough to integrate safely, but dispatch the full independent fan-out in one batch. Do not serialize work merely to enforce an arbitrary batch size; use separate waves only for real dependencies, shared contracts, or the tool's concurrency boundary.
+### Fan-Out Requirements
+
+Inspect the available subagent delegation mechanism and use only the fields and result channels it exposes.
+
+- Schedule the complete independent set in the same controller turn and wave.
+- If one delegation invocation accepts multiple task items, submit the wave as one fan-out. Otherwise emit one delegation per worker through the mechanism's supported concurrent scheduling.
+- Deliver the shared Goal/Constraints/Contract separately when supported; otherwise repeat it in each assignment, pass a handoff reference every worker can read, or intentionally use a supported context fork. Never rely on inherited conversation history.
+- If the available mechanism cannot execute the selected fan-out concurrently, report that limitation instead of claiming parallel execution.
+
+Ordinary concurrent reads, shell commands, or other non-agent operations do not satisfy an explicit subagent-parallelization request.
 
 The controller remains responsible for:
 
-- answering subagent questions
+- answering questions through a runtime-native controller/subagent channel
 - preventing scope drift
-- coordinating if agents discover overlap
+- coordinating discovered overlap
 - deciding whether to sequence follow-up work
-- tracking status with todos
+- tracking runtime outcomes
 
-Subagent status handling:
+If no runtime-native communication channel is available, the subagent returns **NEEDS_CONTEXT** with the exact missing information instead of assuming or polling for controller input.
 
-- **DONE**: review output and changed files.
-- **DONE_WITH_CONCERNS**: inspect concerns before accepting work.
-- **NEEDS_CONTEXT**: provide missing context or narrow the task.
-- **BLOCKED**: change something: more context, smaller task, different approach, or sequence it.
-
-Dependencies are sequential:
-
-- same-scope dependent tasks must be separate waves
-- independent tasks can be one `task` call with multiple `tasks[]` entries
-
-Never force a blocked agent to retry unchanged.
+Status labels such as **DONE**, **DONE_WITH_CONCERNS**, **NEEDS_CONTEXT**, and **BLOCKED** are best-effort text self-reports, not trusted schema or completion proof. The controller validates the runtime outcome, report evidence, artifact identity, integration result, and final checks. Never force a blocked agent to retry unchanged.
 
 ## Dependency Barriers
 
-Dispatching a background job only schedules it; it is not a completion signal. Before any dependent review, aggregation, fix, or integration consumes its output, the controller establishes one barrier for the complete dependency set:
+Dispatch is not completion. Before any dependent review, aggregation, fix, or integration consumes output, the controller establishes one barrier for the complete dependency set:
 
-1. Identify every producer job whose result is required.
-2. Wait until each job is settled in a terminal state—not merely started, running, or observed through one partial result.
-3. Read each final result or report and confirm it is available, readable, identity-matched when persistent scratch is used, and satisfies the agreed output contract.
-4. Proceed only when all required results are consumable, or an explicit degraded-path policy says how to continue. Otherwise keep dependent work blocked and handle failed, missing, or incompatible results before consuming them.
+1. Identify every required producer and its runtime result channel.
+2. Receive each producer's foreground result, completion notification, or final runtime result through the active runtime's supported channel. Do not assume polling exists, and do not treat scheduling, running state, partial text, or a self-reported status label as completion.
+3. Read each final result or report and confirm it is available, readable, evidence-backed, identity-matched when persistent scratch is used, and satisfies the agreed output contract.
+4. Proceed only when every required result is consumable or an explicit degraded-path policy says how to continue. Otherwise keep dependent work blocked and handle failed, missing, or incompatible results before consuming them.
 
-Unrelated jobs may continue, but their outputs are not inputs until their own dependency barrier passes.
+Unrelated work may continue, but its output is not an input until its own dependency barrier passes. Logical dependencies always sequence regardless of runtime isolation.
 
 ## Phase 4 — Review and Integrate
 
@@ -160,15 +163,15 @@ Check:
 
 For large, production-impact slices, optionally dispatch one read-only task reviewer in a separate wave.
 
-Use local file handoff contracts and avoid external runtime script/prompt dependencies.
+Use handoff references that every receiving agent can resolve from its execution context and workspace. Avoid external script or prompt dependencies.
 
-- task brief file (`local://...`) with exact target files/symbols and constraints
-- implementation report file (`local://...` or `artifact://...`) with concrete findings and evidence
-- review package file (`local://...` or `artifact://...`) containing exact target/evidence and diff package for that task window
+- Include exact target/scope in the brief, concrete evidence in the implementation report, and exact target/evidence plus the relevant diff package in the review package.
+- State repository/worktree, path visibility, and persistent artifact identity.
+- Record who owns temporary handoff cleanup; by default, the controller cleans it after all consumers and dependency barriers finish.
 
 Do not force reviewer dispatch for every small task.
 
-When a review identifies a fix, prefer resuming the original implementer context when it is still available, matches the same plan/task and source context, and remains suitable for the requested change. If that context is unavailable, stale, identity-mismatched, or the fix changes scope or contract, dispatch a fresh focused task with the current findings and source context instead. Apply the dependency barrier again before any re-review or integration consumes the fix result.
+When a review identifies a fix, resuming the original implementer is optional and runtime-dependent. Resume only when the runtime supports it and the context still matches the same plan, task, source context, and requested scope. Otherwise dispatch a fresh focused task with the current findings and source context. Apply the dependency barrier again before any re-review or integration consumes the fix result.
 
 Spec compliance comes before code quality. First verify that the work matches the assignment; then review whether it is maintainable.
 
@@ -192,7 +195,7 @@ Final output must state:
 Stop and regroup if any of these appear:
 
 - agents need each other's unfinished outputs
-- several agents need to edit the same file
+- several agents would concurrently write the same file or shared state without explicit runtime isolation, merge, and conflict handling
 - assignment says “update all” or uses broad globs without file boundaries
 - subagent prompt depends on hidden conversation history
 - agent returns work outside its scope

@@ -14,13 +14,29 @@ RESOLVE DRAFT VS SUBMIT VS YOLO MODE BEFORE REVIEW WORK.
 NO GITHUB MUTATION DURING DRAFT MODE.
 NO SUBMISSION WITHOUT AN EXISTING PRF-* DRAFT, EXCEPT YOLO MODE'S SAME-RUN DRAFT.
 NO USER-APPROVAL BYPASS OUTSIDE EXPLICIT YOLO MODE.
-YOLO MODE ONLY WHEN `scripts/detect_mode.py` RETURNS MODE `yolo`.
+YOLO MODE ONLY WHEN THE RESOLVED CLASSIFIER RETURNS VALID MODE `yolo`.
 NO NEW FINDINGS DURING NORMAL SUBMIT MODE.
 YOLO MODE WITH ZERO ACTIONABLE FINDINGS MUST APPROVE THE PR UNLESS APPROVAL IS FORBIDDEN, EXCEPT SELF-AUTHORED PRS MUST FALL BACK TO COMMENT.
 YOLO MODE OWNS THE REVIEW EVENT.
 YOLO MODE WITH BLOCKING MUST FIX MUST REQUEST CHANGES, EXCEPT SELF-AUTHORED PRS MUST FALL BACK TO COMMENT.
 ALWAYS ANSWER THE USER IN KOREAN.
 ```
+
+## Required Capabilities
+
+Draft and mode resolution require:
+
+- authenticated GitHub provider read access through `gh`
+- bounded process execution for `python3` and `gh`; pass raw user input as one argument after `--` or over stdin, never by unquoted shell interpolation
+- access to this skill's bundled `scripts/detect_mode.py` through the active skill-resource mechanism
+
+Normal Submit additionally requires a structured user-input mechanism for exact-payload approval. Any Submit or YOLO mutation additionally requires authenticated GitHub Review API write access.
+
+Choose tools by their exposed capability, not by an assumed product-specific name. Resolve the bundled classifier from this skill's own resources, never relative to the target repository's working directory; references call the resulting absolute or runtime-resolved path `<classifier-path>`.
+
+Run `python3 "<classifier-path>" -- "<raw latest user input>"` with a bounded timeout. Only exit code `0` plus well-formed JSON whose `mode` is exactly `draft`, `submit`, or `yolo` is an explicit classification. Exit code `1` plus `"mode": null` means no explicit keyword and permits normal Draft/Submit intent resolution. A missing interpreter or script, timeout, malformed JSON, inconsistent output, or any other status is a classifier failure: it never enables YOLO. If the user requested YOLO, stop that path; otherwise retain Draft as the safe default and require normal Submit barriers.
+
+An ambiguous request uses the available structured user-input mechanism with only Draft and Submit choices. Normal Submit uses a separate structured exact-payload approval gate. If structured user input is unavailable, Draft remains available, but ambiguous publication intent and normal Submit must stop before mutation. Ordinary prose is never a substitute for either structured interaction.
 
 ## Supporting References
 
@@ -31,7 +47,7 @@ Open only the reference needed for the current mode:
 - `references/submit-mode.md` — selected finding submission workflow and GitHub mutation guardrails.
 - `references/yolo-mode.md` — same-run draft and review-event submission/approval workflow without user inspection.
 - `scripts/detect_mode.py` — explicit `draft`/`submit`/`yolo` mode keyword classifier.
-- `references/payload-approval.md` — exact preview and mandatory `ask` approval gate for normal Submit mode.
+- `references/payload-approval.md` — exact preview and mandatory structured exact-payload approval gate for normal Submit mode.
 
 ## Use When
 
@@ -58,15 +74,15 @@ first word is exact `submit` or `submit,`
     └─ Submit mode
 
 first word is exact `yolo` or `yolo,`
-    └─ YOLO mode: draft, choose review event, and submit/approve in one run without payload approval
+    └─ YOLO mode: draft, choose review event, and submit/approve in one run without a structured exact-payload approval gate
 
 unclear whether the user wants review analysis or GitHub publication
-    └─ Ambiguous: ask with the ask tool, then continue in the selected mode
+    └─ Ambiguous: use a structured mode-selection interaction, then continue in the selected mode
 ```
 
-Use `references/mode-selection.md` for the exact classifier. Run `scripts/detect_mode.py` first; explicit `draft`, `submit`, and `yolo` keywords override LLM inference, while no explicit keyword falls back to normal intent resolution.
+Use `references/mode-selection.md` for the exact classifier. Resolve `<classifier-path>` from this skill's bundled resources and run it first; explicit `draft`, `submit`, and `yolo` classifications override LLM inference, while the defined no-keyword result falls back to normal Draft/Submit intent resolution.
 
-If mode is ambiguous, do not ask in ordinary prose and stop. Use the `ask` tool with mode choices, then continue the chosen workflow after the answer.
+If mode is ambiguous, do not ask in ordinary prose and stop. Use a structured mode-selection interaction with Draft and Submit choices, then continue the chosen workflow after the answer. YOLO is never an ambiguous-mode choice because it requires an explicit successful classifier result.
 
 ## YOLO Mode Summary
 
@@ -74,9 +90,9 @@ YOLO mode runs Draft mode, then owns the GitHub Review API event: approve clean 
 
 Hard boundaries:
 
-- only use when `scripts/detect_mode.py` returns mode `yolo` for the user's latest input
+- only use when the resolved classifier returns a valid mode `yolo` result for the user's latest input
 - do not infer YOLO mode from uppercase `YOLO`, suffixes like `yolox`, later words like `XXX yolo`, or synonyms such as “auto”, “바로 제출”, or “검수 없이”; `yolo,` is the only allowed punctuation form
-- do not call the `ask` tool for payload approval
+- do not use a structured exact-payload approval gate
 - still validate PR context, anchors, file paths, payload shape, and GitHub mutation scope before submitting
 - if any selected finding cannot be faithfully submitted, stop before mutation and report the blocker
 - if the same-run draft finds no actionable findings and validation shows no failing or pending merge-blocking checks, submit exactly one `APPROVE` review without asking, unless the same request explicitly forbids approval or the self-authored PR fallback below applies
@@ -150,8 +166,8 @@ Hard boundaries:
 - never create new findings
 - never materially rewrite or strengthen draft findings
 - inspect the diff only to validate selected anchors and file paths
-- submit exactly one GitHub PR review only after exact payload approval through `ask`
-- do not approve, merge, close, reopen, label, assign, edit, commit, or push
+- submit exactly one GitHub PR review only after the structured exact-payload approval gate authorizes the latest preview
+- never use `APPROVE` in normal Submit mode, and do not merge, close, reopen, label, assign, edit, commit, or push
 
 Submit mode must:
 
@@ -161,9 +177,9 @@ Submit mode must:
 4. preserve excluded review context when findings are not submitted
 5. compose exact inline comments, top-level body, and API payload
 6. show the exact preview
-7. call the `ask` tool for exact payload approval
+7. run the structured exact-payload approval gate
 8. submit only after approval
 9. report the observed submission result
 
 Use `references/submit-mode.md` for selection, validation, excluded-context, and result rules.
-Use `references/payload-approval.md` for the approval preview and `ask` gate in normal Submit mode.
+Use `references/payload-approval.md` for the approval preview and structured exact-payload approval gate in normal Submit mode.

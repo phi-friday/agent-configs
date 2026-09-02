@@ -4,13 +4,15 @@ Resolve the user's latest request before doing review work. The possible modes a
 
 ## Explicit Keyword Classifier
 
-Run the classifier before LLM intent inference:
+Resolve this skill's bundled `scripts/detect_mode.py` through the active skill-resource mechanism, never relative to the target repository working directory. Call the resulting absolute or runtime-resolved path `<classifier-path>`, then run it before LLM intent inference with `python3` and a bounded timeout:
 
 ```sh
-python scripts/detect_mode.py -- "<raw latest user input>"
+python3 "<classifier-path>" -- "<raw latest user input>"
 ```
 
-Exit code `0` and JSON field `"mode": "draft"`, `"submit"`, or `"yolo"` means the user explicitly selected that mode. Exit code `1` or `"mode": null` means no explicit keyword was found; continue normal Draft/Submit/Ambiguous inference below.
+Pass the raw input without unquoted shell interpolation. Exit code `0` and well-formed, internally consistent JSON whose `"mode"` is `"draft"`, `"submit"`, or `"yolo"` means the user explicitly selected that mode. Exit code `1` plus `"mode": null` means no explicit keyword was found; continue normal Draft/Submit/Ambiguous inference below.
+
+A missing `python3` interpreter, unresolved/missing script, timeout, malformed JSON, inconsistent fields, or any status other than the two defined outcomes is a classifier failure. It never enables YOLO. Stop an explicit YOLO request without mutation and report the classifier failure; otherwise keep Draft as the safe default or apply the full normal Submit workflow.
 
 The script's rule is case-sensitive and first-word exact. It accepts lowercase `draft`, `submit`, or `yolo` as the first whitespace-delimited word. It also accepts exactly one trailing comma as a separator: `draft,`, `submit,`, or `yolo,`. It rejects uppercase, suffixes such as `yolox`, `submitx`, `drafting`, `yolo모드`, comma-plus-suffix forms such as `yolo,review`, and later words such as `XXX yolo`.
 
@@ -24,7 +26,7 @@ Examples:
 
 Do not infer YOLO mode from uppercase, suffixes, later words, or synonyms such as `auto`, `자동`, `한번에`, `바로 제출`, `검수 없이`, or `no approval`.
 
-YOLO mode means: run Draft mode, choose the GitHub Review API event from the same-run findings, then submit or approve without payload approval. Use `references/yolo-mode.md`.
+YOLO mode means: run Draft mode, choose the GitHub Review API event from the same-run findings, then submit or approve without a structured exact-payload approval gate. Use `references/yolo-mode.md`.
 
 Use Draft mode when the user asks to analyze or review a PR without explicit publication wording.
 
@@ -59,22 +61,22 @@ Examples:
 - `저번 것 처리해줘`
 - `코멘트 작성해줘`
 
-When ambiguous, use the `ask` tool. Do not ask in ordinary prose and stop.
+When ambiguous, use a structured mode-selection interaction. Do not ask in ordinary prose and stop.
 
-Ask one mode-selection question with at least these options:
+Offer one mode-selection question with exactly these publication-safety choices:
 
 1. `Draft review only` — Analyze the PR and report findings in chat without writing to GitHub.
-2. `Submit existing draft findings` — Publish selected `PRF-*` findings from an existing draft after exact payload approval.
-3. `YOLO draft and submit/request-changes/approve` — Valid only if `detect_mode.py` returns `"mode": "yolo"` for the original user input; otherwise explain that YOLO requires first-word `yolo` or `yolo,` and do not select it.
+2. `Submit existing draft findings` — Publish selected `PRF-*` findings from an existing current-conversation draft after structured exact-payload approval.
 
 Recommended default: `Draft review only`.
+
+Do not offer YOLO here. Exact first-word `yolo` or `yolo,` would already have produced an explicit successful classifier result, so YOLO cannot be an ambiguous choice.
 
 After the user answers:
 
 - If Draft is selected, continue Draft mode in the same turn.
-- If Submit is selected, validate the Submit mode prerequisite, then continue normal Submit mode.
-- If YOLO is selected, run `scripts/detect_mode.py` against the original user input first. If it does not return `"mode": "yolo"`, report that YOLO mode requires first-word `yolo` or `yolo,` and fall back to Draft or ask again.
-- If the typed answer gives a third path, follow it only when it is specific enough and does not bypass safety gates.
+- If Submit is selected, validate the current-conversation Submit prerequisite, then continue normal Submit mode.
+- Freeform text or a typed third path does not authorize publication or bypass any safety gate. If a later message starts a new explicit `yolo` request, classify that latest raw input again before considering YOLO.
 
 ## Do Not Infer Publication Permission
 
@@ -87,4 +89,4 @@ These are not approval to submit GitHub comments:
 - a previous message sounded positive
 - the user asked for automatic submission without explicit first-word `yolo` or `yolo,`
 
-Outside explicit YOLO mode, GitHub mutation still requires the exact payload preview and `ask` approval gate from `payload-approval.md`.
+Outside explicit YOLO mode, GitHub mutation still requires the exact payload preview and structured exact-payload approval gate from `payload-approval.md`.

@@ -1,33 +1,38 @@
 # Subagent Prompts
 
-Subagents start without the controller's conversation history. Every assignment must be self-contained.
+Subagents must receive all context required for their slice. Never rely on inherited controller conversation history.
 
 ## Prompt Requirements
 
-Each prompt must include:
+Every wave has one logical shared context with:
+
+- **Goal** — what the whole wave accomplishes
+- **Constraints** — rules and decisions shared by every task
+- **Contract** — stable interfaces, ownership boundaries, and output expectations
+
+Every assignment uses **Target**, **Change**, and **Acceptance** and includes:
 
 - exact target files, symbols, tests, or artifacts
-- task goal
+- the slice-specific change or investigation
 - relevant context and existing patterns
 - constraints and non-goals
-- expected output format
+- expected output format and evidence
 - whether edits are allowed or read-only
 - instruction to skip project-wide gates, formatters, and final verification
-- file handoff for large prompts (`local://...`) to avoid transcript duplication
 
-Do not ask a subagent to infer its task from a large plan. Paste the exact slice.
+Deliver shared context through the active runtime: serialize it separately when supported, repeat it in each assignment, pass a runtime-readable handoff path, or intentionally use a supported context fork. If the runtime has no controller/subagent communication channel and information is missing, return **NEEDS_CONTEXT** with the exact question instead of guessing.
 
-For production-like larger slices, hand off large prompts as files:
+Do not ask a subagent to infer its task from a large plan. Extract the exact slice.
 
-- task brief file (`local://...`) for implementers, with exact target and constraints
-- implementation report file (`local://...` or `artifact://...`) for status and findings, with concrete evidence
-- review artifact or diff-evidence package file (`local://...` or `artifact://...`) for reviewer assignments, with exact target/evidence
+For larger slices, use a handoff reference every receiving agent can resolve from its execution context and workspace.
 
-For a handoff, report, or review package that persists beyond the current dispatch or may be read after context compaction, record plan identity, task identity, and the source context in the artifact itself; consumers verify the match before use. Ephemeral same-dispatch output does not need durable scratch metadata.
+Briefs contain exact target and constraints; implementation reports contain concrete evidence; review or diff-evidence packages contain exact target/evidence. State repository/worktree and path visibility, and assign cleanup ownership. The controller owns cleanup unless a named task accepted it before dispatch.
 
-## Batch Context Template
+For a handoff, report, or review package that persists beyond the current dispatch or may be read after context compaction, record plan identity, task identity, and source context—including repository/worktree and relevant input artifact or revision—in the artifact itself. Consumers verify the match before use. Ephemeral same-dispatch output does not need durable scratch metadata.
 
-The shared `task.context` uses exactly these top-level headings:
+## Shared Context Template
+
+The logical shared context uses these top-level headings. Deliver it separately when supported; otherwise repeat it in each assignment, reference a readable handoff, or intentionally use a supported context fork:
 
 ```md
 # Goal
@@ -45,7 +50,7 @@ The shared `task.context` uses exactly these top-level headings:
 
 ## Implementation Assignment Template
 
-Every `tasks[].assignment` uses exactly the required `# Target`, `# Change`, and `# Acceptance` top-level headings:
+Every task assignment uses the required `# Target`, `# Change`, and `# Acceptance` top-level headings:
 
 ```md
 # Target
@@ -59,8 +64,8 @@ Every `tasks[].assignment` uses exactly the required `# Target`, `# Change`, and
 - Do not touch <files/areas>.
 - Do not run project-wide build/test/lint or formatters.
 - Do not perform final verification; report suggested checks instead.
-- Ask if requirements are unclear instead of guessing.
-- Use local file handoff for large requirement/report artifacts.
+- Use a runtime-native controller/subagent channel for questions; otherwise return NEEDS_CONTEXT with the exact missing information.
+- Use only a runtime-readable handoff reference for large requirement/report artifacts.
 
 # Acceptance
 
@@ -111,7 +116,7 @@ Read-only review. Include the self-contained review goal, requirements, criteria
 
 - Do not edit unless explicitly asked to patch in a later task.
 - Do not run project-wide gates.
-- Keep transcript size low: point to `local://...` or `artifact://...` for larger context.
+- Keep transcript size low: point to a runtime-readable handoff for larger context.
 
 # Acceptance
 
@@ -126,12 +131,12 @@ Also return strengths and assessment: approved | with fixes | not ready.
 
 ## Status Meanings
 
-- **DONE**: task completed within scope.
-- **DONE_WITH_CONCERNS**: completed, but correctness/scope/maintainability concern remains.
-- **NEEDS_CONTEXT**: cannot proceed without specific missing information.
+- **DONE**: best-effort claim that the task completed within scope.
+- **DONE_WITH_CONCERNS**: best-effort claim that work completed but a correctness, scope, or maintainability concern remains.
+- **NEEDS_CONTEXT**: specific information is required before proceeding safely.
 - **BLOCKED**: task cannot be completed as assigned.
 
-Treat `DONE_WITH_CONCERNS` as requiring controller review before integration.
+These are text self-reports, not trusted schema or runtime-completion proof. The controller validates the runtime outcome, evidence, artifact identity, integration, and final checks. Treat `DONE_WITH_CONCERNS` as requiring controller review before integration.
 
 ## Common Prompt Failures
 
@@ -140,4 +145,4 @@ Treat `DONE_WITH_CONCERNS` as requiring controller review before integration.
 - missing boundaries: no files or non-goals
 - missing output contract: no way to integrate result
 - asking subagent to verify the whole project
-- asking multiple agents to own the same file
+- assigning concurrent writes to the same file without runtime-guaranteed isolation, merge, and conflict handling

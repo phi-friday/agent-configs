@@ -56,7 +56,7 @@ gh api user --jq .login
 gh pr view <number> --json number,title,state,isDraft,author,baseRefName,headRefName,headRefOid,url,reviewDecision,mergeStateStatus
 ```
 
-Record the PR author login from `author.login` and the viewer login from `gh api user --jq .login`. Use those values before composing the preview so the approved payload already shows the effective GitHub Review API event.
+Record an immutable mutation snapshot containing repository `nameWithOwner`, PR number, PR author login, viewer login, `headRefOid`, selected `PRF-*` IDs, requested and effective event, and the exact payload bytes. Use those values before composing the preview so the approved payload already shows the effective GitHub Review API event.
 
 Use these commands only to validate selected inline anchors and file paths against the PR diff:
 
@@ -107,7 +107,6 @@ Top-level review body:
 - must start with `리뷰 상태:`. Use one of these labels:
   - `리뷰 상태: 코멘트(COMMENT)`
   - `리뷰 상태: 수정 요청(REQUEST_CHANGES)`
-  - `리뷰 상태: 승인(APPROVE)` — YOLO approval only; normal Submit mode never uses `APPROVE`
 - includes selected `file` findings
 - includes selected `general` findings
 - includes excluded-context details when needed
@@ -146,25 +145,69 @@ Rules:
 - Never invent a technical resolution for an excluded item.
 - Omit the block when there are no newly excluded IDs and no carried-forward prior exclusions.
 
-## Mutation Scope
+## Mutation Protocol
 
-After the mandatory approval gate in `payload-approval.md`, submit exactly one GitHub PR review. This approval gate applies to normal Submit mode only; explicit YOLO mode follows `yolo-mode.md`.
+After the mandatory structured exact-payload approval gate in `payload-approval.md`, submit at most one GitHub PR review POST. This gate applies to normal Submit mode only; explicit YOLO mode follows `yolo-mode.md`, but it uses the same preflight, byte-preservation, post-read, and reconciliation rules.
 
-Immediately before the mutation, re-read `headRefOid`. If it differs from the approved payload's `commit_id`, do not submit; rebuild the payload and repeat the approval gate.
+### Immediate Preflight
+
+Immediately before mutation, re-read the authenticated repository identity, PR number and author, current viewer, and PR `headRefOid`. In normal Submit, re-derive the selected IDs and requested/effective event from the latest approved interaction and byte-compare the materialized payload input with the exact approved payload. In YOLO, derive them from the frozen same-run mutation snapshot and compare against its frozen payload bytes.
+
+Compare every field with the immutable mutation snapshot:
+
+- repository `nameWithOwner`
+- PR number
+- `headRefOid`
+- viewer login and PR author login
+- selected `PRF-*` IDs
+- requested and effective event
+- exact payload bytes
+
+Any difference invalidates approval. Do not POST; rebuild the payload, show a new full preview, and repeat the structured exact-payload approval gate. In YOLO mode, any difference stops the old mutation and requires rebuilding and revalidating the same-run payload.
+
+### One POST
+
+For normal Submit, the source byte sequence is the exact payload in the latest approved preview from `payload-approval.md`. For YOLO, it is the exact payload frozen in the same-run mutation snapshot. Materialize that source sequence byte-for-byte, then issue one POST:
 
 ```sh
-gh api -X POST "repos/{owner}/{repo}/pulls/<number>/reviews" --input <payload-file>
+gh api -X POST "repos/{owner}/{repo}/pulls/<number>/reviews" --input "<temporary-payload-file>"
 ```
+
+The byte-identical stdin form `--input -` is also allowed. Capture the complete provider response and command/transport status. Do not regenerate or transform the payload between preflight and POST.
 
 Rules:
 
 - Use `COMMENT` by default.
 - Use `REQUEST_CHANGES` only when the user explicitly requests it, the PR author login differs from the viewer login, and the user approves that exact effective event in the payload preview.
-- For a self-authored PR, GitHub rejects `REQUEST_CHANGES`; if the user requested request changes, set the effective event to `COMMENT`, disclose the fallback in the preview/result, and must still submit the selected findings as review comments after approval.
-- Do not approve the PR.
+- For a self-authored PR, GitHub rejects `REQUEST_CHANGES`; if the user requested request changes, set the effective event to `COMMENT`, disclose the fallback in the preview/result, and still submit the selected findings as review comments after approval.
+- Never use `APPROVE` in normal Submit mode; it is YOLO-only.
 - Do not use `gh pr review` for inline comments; it cannot submit the `comments[]` inline-review payload.
 - Do not use `gh pr comment` unless the user explicitly approves a separate fallback plan.
 - Never merge, close, reopen, label, assign, edit, commit, or push.
+
+### Provider Post-Read
+
+When POST returns a review identity, read that exact review and its comments from the provider before reporting success:
+
+```sh
+gh api "repos/{owner}/{repo}/pulls/<number>/reviews/<review-id>"
+gh api "repos/{owner}/{repo}/pulls/<number>/reviews/<review-id>/comments" --paginate
+```
+
+Verify repository and PR endpoint, review author, commit, effective event/state (`COMMENT` → `COMMENTED`, `REQUEST_CHANGES` → `CHANGES_REQUESTED`, `APPROVE` → `APPROVED` in YOLO), exact body, and the complete inline-comment multiset including body and every approved anchor field. A returned identity without an exact post-read match is not success.
+
+### Ambiguous Transport Reconciliation
+
+If the transport times out, disconnects, or otherwise leaves acceptance unknown, never blind-retry the POST. Record the attempt window, list provider reviews for that exact PR, and read each plausible candidate plus all its comments. Reconcile the one attempted POST against the exact repository, PR, viewer/author, commit, effective event/state, body, and complete comment multiset.
+
+Classify and report:
+
+- `success` — the returned review identity post-reads exactly, or reconciliation finds one exact matching provider review associated with the attempt
+- `failed` — the provider definitively rejected the request before accepting a review
+- `unknown` — reconciliation is unavailable/incomplete or cannot determine whether acceptance occurred
+- `ambiguous` — multiple exact candidates or conflicting provider evidence prevent attribution
+
+Never claim exactly-once delivery. Include the returned or candidate review identity/identities and evidence supporting the classification. Do not retry from `unknown` or `ambiguous`; ask the user to inspect/resolve the provider state before any new submission attempt. Keep the exact temporary payload through post-read/reconciliation, then remove it after the outcome classification and evidence are captured.
 
 ## Result Format
 
@@ -173,17 +216,19 @@ Answer in Korean.
 ```md
 ## 제출 결과
 
+- 상태: <success | failed | unknown | ambiguous>
 - PR: #<number> <url>
+- GitHub review identity: <returned/candidate ID and URL, or 없음>
 - 제출한 인라인 항목: <PRF-001 or 없음>
 - 제출한 상위 본문 항목: <PRF-003 or 없음>
 - 인라인 위치: <PRF-001 path/to/file.ts:42 RIGHT or 없음>
 - 제외한 항목: <PRF-002 or 없음>
 - 유지한 이전 제외 컨텍스트: <PRF-004 or 없음>
 - 요청된 제출 방식: <review comments | request changes>
-- 실제 제출 방식: <review comments | request changes>
-- GitHub Review API event: <COMMENT | REQUEST_CHANGES>
+- 실제 제출 방식: <review comments | request changes | 확인 불가>
+- GitHub Review API event: <COMMENT | REQUEST_CHANGES | 확인 불가>
 
 ## 비고
 
-- <failure details, fallback note, or omitted if not needed>
+- <post-read/reconciliation evidence, failure details, fallback note, or omitted if not needed>
 ```
