@@ -14,13 +14,29 @@ REVIEW 작업 전 DRAFT VS SUBMIT VS YOLO MODE를 먼저 결정.
 DRAFT MODE 중 GITHUB MUTATION 없음.
 YOLO MODE의 SAME-RUN DRAFT 외에는 기존 PRF-* DRAFT 없이 SUBMISSION 없음.
 explicit YOLO mode 밖에서는 user approval bypass 금지.
-`scripts/detect_mode.py`가 mode `yolo`를 반환할 때만 YOLO MODE.
+RESOLVED CLASSIFIER가 valid mode `yolo`를 반환할 때만 YOLO MODE.
 NORMAL SUBMIT MODE 중 새 FINDING 없음.
 YOLO MODE에서 ACTIONABLE FINDING이 0개면 APPROVAL이 금지되지 않는 한 PR을 APPROVE하되, self-authored PR은 COMMENT로 fallback한다.
 YOLO MODE는 REVIEW EVENT를 판단한다.
 YOLO MODE에서 blocking Must Fix가 있으면 REQUEST_CHANGES를 사용하되, self-authored PR은 COMMENT로 fallback한다.
 항상 한국어로 답변.
 ```
+
+## Required Capabilities
+
+Draft와 mode resolution에는 다음 capability가 필요하다.
+
+- authenticated `gh`를 통한 GitHub provider read access
+- `python3`와 `gh`를 위한 bounded process execution. Raw user input은 `--` 뒤의 단일 argument 또는 stdin으로 전달하고 unquoted shell interpolation을 하지 않는다.
+- active skill-resource mechanism을 통한 이 skill의 bundled `scripts/detect_mode.py` 접근
+
+Normal Submit에는 exact-payload approval을 위한 structured user-input mechanism이 추가로 필요하다. Submit 또는 YOLO mutation에는 authenticated GitHub Review API write access가 추가로 필요하다.
+
+Product-specific tool name을 가정하지 말고 노출된 capability를 기준으로 tool을 선택한다. Bundled classifier는 target repository의 working directory를 기준으로 찾지 말고 이 skill 자체의 resource에서 resolve한다. Reference에서는 그렇게 얻은 absolute 또는 runtime-resolved path를 `<classifier-path>`라고 부른다.
+
+Bounded timeout으로 `python3 "<classifier-path>" -- "<raw latest user input>"`을 실행한다. Exit code `0`과 well-formed JSON의 `mode`가 정확히 `draft`, `submit`, `yolo` 중 하나일 때만 explicit classification이다. Exit code `1`과 `"mode": null`은 explicit keyword가 없다는 뜻이며 normal Draft/Submit intent resolution을 허용한다. Interpreter/script 부재, timeout, malformed JSON, inconsistent output, 그 밖의 status는 classifier failure이며 절대 YOLO를 enable하지 않는다. User가 YOLO를 요청했다면 그 path를 중단하고, 그 외에는 Draft를 safe default로 유지하며 normal Submit barrier를 적용한다.
+
+Ambiguous request에는 사용 가능한 structured user-input mechanism으로 Draft와 Submit choice만 제시한다. Normal Submit에는 별도의 structured exact-payload approval gate를 사용한다. Structured user input을 사용할 수 없으면 Draft는 가능하지만 ambiguous publication intent와 normal Submit은 mutation 전에 중단해야 한다. 일반 prose는 어느 structured interaction도 대신할 수 없다.
 
 ## Supporting References
 
@@ -31,7 +47,7 @@ YOLO MODE에서 blocking Must Fix가 있으면 REQUEST_CHANGES를 사용하되, 
 - `references/submit-mode.md` — selected finding submission workflow와 GitHub mutation guardrail.
 - `references/yolo-mode.md` — user inspection 없는 same-run draft와 review-event submission/approval workflow.
 - `scripts/detect_mode.py` — explicit `draft`/`submit`/`yolo` mode keyword classifier.
-- `references/payload-approval.md` — normal Submit mode의 exact preview와 mandatory `ask` approval gate.
+- `references/payload-approval.md` — normal Submit mode의 exact preview와 mandatory structured exact-payload approval gate.
 
 ## Use When
 
@@ -58,15 +74,15 @@ PR inspect, diff read, payload 준비 전에 user의 latest request를 먼저 �
     └─ Submit mode
 
 첫 단어가 정확히 `yolo` 또는 `yolo,`
-    └─ YOLO mode: payload approval 없이 draft, review event 선택, submit/approve를 한 번에 수행
+    └─ YOLO mode: structured exact-payload approval gate 없이 draft, review event 선택, submit/approve를 한 번에 수행
 
 사용자가 review analysis를 원하는지 GitHub publication을 원하는지 불명확함
-    └─ Ambiguous: ask tool로 묻고, 선택된 mode를 이어서 수행
+    └─ Ambiguous: structured mode-selection interaction을 사용하고 선택된 mode를 이어서 수행
 ```
 
-Exact classifier는 `references/mode-selection.md`를 사용한다. 먼저 `scripts/detect_mode.py`를 실행한다. Explicit `draft`, `submit`, `yolo` keyword는 LLM inference보다 우선하고, explicit keyword가 없으면 기존 intent resolution으로 fallback한다.
+Exact classifier는 `references/mode-selection.md`를 사용한다. 이 skill의 bundled resource에서 `<classifier-path>`를 resolve하고 먼저 실행한다. Explicit `draft`, `submit`, `yolo` classification은 LLM inference보다 우선하고, 정의된 no-keyword result는 normal Draft/Submit intent resolution으로 fallback한다.
 
-Mode가 ambiguous하면 일반 prose로 묻고 종료하지 않는다. `ask` tool로 mode choice를 받고, answer 뒤 선택된 workflow를 계속 수행한다.
+Mode가 ambiguous하면 일반 prose로 묻고 종료하지 않는다. Draft와 Submit choice가 있는 structured mode-selection interaction을 사용하고 answer 뒤 선택된 workflow를 계속 수행한다. YOLO는 successful explicit classifier result가 필요하므로 ambiguous-mode choice가 될 수 없다.
 
 ## YOLO Mode Summary
 
@@ -74,9 +90,9 @@ YOLO mode는 Draft mode를 실행한 뒤 GitHub Review API event를 직접 판�
 
 Hard boundaries:
 
-- user의 latest input에 대해 `scripts/detect_mode.py`가 mode `yolo`를 반환할 때만 사용한다.
+- user의 latest input에 대해 resolved classifier가 valid mode `yolo` result를 반환할 때만 사용한다.
 - uppercase `YOLO`, `yolox` 같은 suffix, `XXX yolo` 같은 later word, “auto”, “바로 제출”, “검수 없이” 같은 synonym에서 YOLO mode를 infer하지 않는다. `yolo,`만 punctuation form으로 허용한다.
-- payload approval을 위해 `ask` tool을 호출하지 않는다.
+- structured exact-payload approval gate를 사용하지 않는다.
 - submit 전 PR context, anchor, file path, payload shape, GitHub mutation scope는 여전히 validate한다.
 - selected finding을 faithful하게 submit할 수 없으면 mutation 전에 멈추고 blocker를 보고한다.
 - same-run draft에서 actionable finding이 없고 validation에서 failing/pending merge-blocking check가 보이지 않으면, 같은 request가 approval을 명시적으로 금지하지 않고 아래 self-authored PR fallback이 적용되지 않는 한 approval 요청 없이 정확히 하나의 `APPROVE` review를 submit한다.
@@ -150,8 +166,8 @@ Hard boundaries:
 - 새 finding을 만들지 않는다.
 - draft finding을 materially rewrite하거나 strengthen하지 않는다.
 - Diff는 selected anchor와 file path validation에만 inspect한다.
-- `ask`를 통한 exact payload approval 뒤 정확히 하나의 GitHub PR review만 submit한다.
-- approve, merge, close, reopen, label, assign, edit, commit, push를 하지 않는다.
+- latest preview를 structured exact-payload approval gate가 authorize한 뒤 정확히 하나의 GitHub PR review만 submit한다.
+- normal Submit mode에서는 `APPROVE`를 절대 사용하지 않고 merge, close, reopen, label, assign, edit, commit, push를 하지 않는다.
 
 Submit mode는 다음을 해야 한다.
 
@@ -161,9 +177,9 @@ Submit mode는 다음을 해야 한다.
 4. submitted되지 않는 finding의 excluded review context 보존
 5. exact inline comment, top-level body, API payload compose
 6. exact preview 표시
-7. exact payload approval을 위해 `ask` tool 호출
+7. structured exact-payload approval gate 실행
 8. approval 뒤에만 submit
 9. 관찰된 submission result 보고
 
 Selection, validation, excluded-context, result rule은 `references/submit-mode.md`를 사용한다.
-Normal Submit mode의 approval preview와 `ask` gate는 `references/payload-approval.md`를 사용한다.
+Normal Submit mode의 approval preview와 structured exact-payload approval gate는 `references/payload-approval.md`를 사용한다.

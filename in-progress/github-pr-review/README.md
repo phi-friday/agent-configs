@@ -4,7 +4,7 @@
 
 `github-pr-review` is an in-progress skill for GitHub PR review drafting, controlled review submission, and explicit YOLO draft-and-submit/request-changes/approve.
 
-It treats review drafting, normal GitHub publication, and YOLO publication as separate modes. The mode is resolved from the user's input first; ambiguous requests are clarified with the `ask` tool and then continued in the selected mode.
+It treats review drafting, normal GitHub publication, and YOLO publication as separate modes. The mode is resolved from the user's input first; ambiguous requests use a structured mode-selection interaction and then continue in the selected mode.
 
 ## File Layout
 
@@ -34,8 +34,18 @@ github-pr-review/
 - `references/draft-mode.md`: Read-only PR review workflow and draft output format.
 - `references/submit-mode.md`: Selected `PRF-*` submission workflow and mutation scope.
 - `references/yolo-mode.md`: Same-run draft and review-event submit/request-changes/approve workflow, enabled only when the classifier returns explicit mode `yolo`.
-- `references/payload-approval.md`: Exact preview format and mandatory `ask` approval gate for normal Submit mode.
-- `scripts/detect_mode.py`: Runtime classifier for explicit `draft`, `submit`, and `yolo` mode keywords.
+- `references/payload-approval.md`: Exact preview format and mandatory structured exact-payload approval gate for normal Submit mode.
+- `scripts/detect_mode.py`: Bundled classifier for explicit `draft`, `submit`, and `yolo` mode keywords, resolved from this skill's own resources.
+
+## Requirements
+
+Draft requires authenticated `gh` read access, bounded `python3`/`gh` process execution, and access to the bundled classifier. Normal Submit additionally requires structured user input and GitHub Review API write access; YOLO requires write access but bypasses only the structured payload-approval gate.
+
+- Select tools by capability rather than product-specific names.
+- Resolve bundled files from the active skill's resources, never from the target repository working directory.
+- Classifier failures never enable YOLO.
+- If structured user input is unavailable, Draft remains read-only and normal Submit stops before mutation.
+- Normal Submit preserves and submits only the exact payload bytes approved through the latest structured gate; YOLO alone bypasses that gate.
 
 ## Scope
 
@@ -60,7 +70,7 @@ resolve mode
     │
     ├─ Draft mode ──▶ read context → review diff → report PRF-* findings in chat only
     │
-    ├─ Submit mode ─▶ select PRF-* → validate anchors → preview exact payload → ask approval → submit
+    ├─ Submit mode ─▶ select PRF-* → validate anchors → preview exact payload → structured approval → submit
     │
     └─ YOLO mode ───▶ draft → choose event → request changes for blockers, comment otherwise, approve when clean; self-authored PR approve/request changes fall back to comment
 ```
@@ -68,5 +78,5 @@ resolve mode
 Core rule:
 
 ```text
-resolve mode → use explicit `draft`/`submit`/`yolo` keywords when present → never bypass approval unless `detect_mode.py` returns mode `yolo`
+resolve mode → use explicit `draft`/`submit`/`yolo` keywords when present → never bypass structured approval unless the resolved classifier returns valid mode `yolo`
 ```

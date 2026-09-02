@@ -47,8 +47,10 @@ Subagents perform and report on their own tasks. The controller performs integra
 
 ## Contract note
 
-- Independent parallelization requests are handled as one `task` batch with multiple `tasks[]` entries.
-- Large review slices may optionally use a read-only reviewer; for high-impact slices, pass file-based handoff artifacts (`local://...` / `artifact://...`) containing task brief, implementation report, and review package with exact target/evidence. Small tasks are not forced into per-task review.
+- Contracts define independence, shared Goal/Constraints/Contract, per-slice Target/Change/Acceptance, dependency barriers, integration, and final verification.
+- Dispatch the complete independent set in the same controller turn and wave. Use one multi-item fan-out when supported; otherwise issue one delegation per worker through the available concurrent scheduling mechanism.
+- Ordinary concurrent non-agent operations are not a substitute for subagent fan-out. Use only exposed fields and result channels, and do not hardcode a concurrency count.
+- Large review slices may optionally use a read-only reviewer. Every handoff must be readable from the receiver's execution context and workspace, identify persistent artifacts, and assign cleanup ownership.
 
 ## Reference Sources
 

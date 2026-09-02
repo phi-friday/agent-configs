@@ -47,8 +47,10 @@ subagent는 자기 task를 수행하고 보고한다. 통합과 최종 검증은
 
 ## Contract note
 
-- 독립 병렬 요청은 하나의 `task` 배치에서 여러 `tasks[]`를 사용한다.
-- 큰 slice의 리뷰는 필요할 때만 read-only reviewer를 사용하며, task brief, implementer report, review package(정확한 target/evidence 포함)를 `local://...`/`artifact://...`으로 전달한다.
+- contract는 independence, shared Goal/Constraints/Contract, slice별 Target/Change/Acceptance, dependency barrier, integration, final verification을 정의한다.
+- 독립 작업 전체를 같은 controller turn과 wave에서 dispatch한다. 지원되면 하나의 multi-item fan-out을 사용하고, 그렇지 않으면 사용 가능한 concurrent scheduling mechanism으로 worker마다 delegation 하나를 보낸다.
+- 일반 non-agent operation의 동시 실행은 subagent fan-out을 대신하지 않는다. 노출된 field와 result channel만 사용하고 concurrency count를 hardcode하지 않는다.
+- 큰 slice의 리뷰는 필요할 때만 read-only reviewer를 사용한다. 모든 handoff는 receiver의 execution context와 workspace에서 읽을 수 있어야 하고 persistent artifact identity와 cleanup ownership을 기록해야 한다.
 
 ## 레퍼런스 출처
 

@@ -1,27 +1,29 @@
 # Review and Integration
 
-The controller owns integration. Subagent reports are inputs, not proof.
+The controller owns integration. Subagent reports and status labels are inputs, not proof.
 
 ## Dependency Barrier Before Integration
 
-Use the skill's dependency barrier before reading or dispatching any dependent review, fix, or integration step. Dispatch is not completion: wait for every required producer job to settle, then confirm each final result is readable and contract-valid. A single returned result does not release the barrier.
+Use the skill's dependency barrier before reading or dispatching any dependent review, fix, or integration step. Dispatch is not completion. Receive every required producer's foreground result, completion notification, or final runtime result through a supported channel; do not assume polling exists. Then confirm each result is readable, evidence-backed, identity-matched when applicable, and contract-valid. Scheduling state, partial text, one returned result, or a self-reported **DONE** label does not release the full barrier.
 
-For persistent handoff artifacts, verify their plan/task identity and source context before accepting them.
+For persistent handoff artifacts, verify plan/task identity, repository/worktree, and source context before accepting them.
 
 
 ## Read Every Result First
 
-Before editing or running final checks, read all returned reports.
+Before editing or running final checks, read every required report after its dependency barrier passes.
 
-Create a small integration map:
+Create a small integration map. Treat Status as best-effort report text and Runtime outcome as the authoritative delivery state:
 
 ```text
-Task                 Files touched          Status              Concern
-────────────────────────────────────────────────────────────────────────
-Auth copy update     login.tsx, copy.ts     DONE                none
-Pricing test audit   pricing.test.ts        DONE_WITH_CONCERNS  flaky setup
-Docs references      README.md              DONE                none
+Task                Files touched       Runtime outcome   Report status       Concern
+────────────────────────────────────────────────────────────────────────────────────
+Auth copy update    login.tsx, copy.ts  completed         DONE                none
+Pricing test audit  pricing.test.ts     completed         DONE_WITH_CONCERNS  flaky setup
+Docs references     README.md           failed            DONE                result unusable
 ```
+
+The controller validates runtime outcome, report evidence, artifact identity, integration, and final checks instead of trusting the label.
 
 ## Spec Compliance Before Quality
 
@@ -41,13 +43,15 @@ Only after this passes, ask:
 
 ## File-Based Large-Slice Review
 
-For larger or higher-risk slices, use one read-only task reviewer with local handoff.
+For larger or higher-risk slices, optionally use one read-only reviewer with a runtime-readable handoff.
 
 Use the Review Assignment template in `references/subagent-prompts.md` and pass:
 
-- task brief file (`local://...`) with exact target and scope
-- implementation report file (`local://...` or `artifact://...`) with concrete findings
-- review package file (`local://...` or `artifact://...`) with exact target/evidence and diff/evidence bundle
+- a task brief with exact target and scope
+- an implementation report with concrete findings and evidence
+- a review package with exact target/evidence and the relevant diff/evidence bundle
+
+Use a handoff reference the receiving agent can resolve from its execution context and workspace. Record repository/worktree, path visibility, persistent artifact identity, and cleanup ownership. The controller cleans temporary handoffs after all consumers and dependency barriers finish unless a named task accepted cleanup ownership.
 
 Do not force this flow for every small task.
 
@@ -55,15 +59,18 @@ Do not force this flow for every small task.
 
 Check for:
 
-- same file edited by multiple agents
-- same concept named differently
+- the same file or shared state concurrently written without runtime-guaranteed isolation, merge, and conflict handling
+- isolated worktrees whose outputs cannot be located or merged
+- the same concept named differently
 - duplicated helpers or abstractions
 - inconsistent error handling
 - one task invalidating another's assumptions
 - generated files or lockfiles changed unexpectedly
 - test expectations that conflict across files
 
-If conflicts exist, sequence a follow-up task rather than letting both versions stand.
+Read-only overlap is safe. Overlapping writes may be safe only when the active runtime explicitly guarantees isolation, merge, and conflict handling; the controller still reviews the merged result. Logical dependencies always sequence.
+
+If conflicts exist, sequence a follow-up task rather than letting both versions stand. Resuming the original implementer is optional and runtime-dependent: do so only when supported and its context still matches the plan, task, source context, and scope. Otherwise dispatch a fresh focused assignment. Apply the dependency barrier before consuming the fix.
 
 ## Review Loop
 
