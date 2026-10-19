@@ -111,7 +111,11 @@ If PR context links related issues or PRs, inspect those before reviewing the di
 
 Treat existing comments as review input. Do not duplicate an existing concern unless it remains unresolved or materially incomplete.
 
+Discover repository coding-standards docs from the PR's base branch, if present (for example `CONTRIBUTING.md`, `CODING_STANDARDS.md`, style guides under `docs/`). A standards-based finding must cite the doc and section. Do not invent a smell baseline when no standard exists. Standards-only issues are at most `Should Fix`.
+
 ### 3. Diff And Validation Inputs
+
+If `changedFiles` is 0 or the diff is empty, stop and report that there is nothing to review instead of drafting findings.
 
 Collect parseable diff, changed-file metadata, and check state:
 
@@ -123,6 +127,8 @@ gh pr checks <number> --json name,state,bucket,link,workflow,description
 ```
 
 `gh pr checks` can exit non-zero when no checks exist or checks are pending; treat that as check status to report, not as command invalidity.
+
+Before using local diffs or test runs as evidence, confirm local `HEAD` equals the PR's `headRefOid` (for example `gh pr view <number> --json headRefOid` and `git rev-parse HEAD`). If they differ, fetch/checkout the PR head first or do not use local evidence.
 
 Optional local inspection after context is verified:
 
@@ -154,6 +160,8 @@ Avoid:
 - subjective style-only requests
 - listing every changed file unless it matters
 - duplicate comments already covered by reviewers
+
+Spec-silent behavior: when the spec or task does not address a behavior, judge it by what a reasonable user would expect, grade it by user impact, and label it `spec-silent` so the requester can decide whether it becomes a requirement.
 
 ## ID Rules
 
@@ -222,6 +230,10 @@ Answer in Korean.
 
 - <findings or 없음>
 
+## 검토 후 보류한 항목
+
+- <검토했지만 의도적으로 판정하지 않은 동작 — 이유(범위 밖 / 제품 결정 필요 / 근거 부족), 또는 없음>
+
 ## 테스트/검증 관찰
 
 - <checks status, missing tests, or validation notes>
@@ -230,5 +242,7 @@ Answer in Korean.
 
 - <1-3 bullets with final assessment>
 ```
+
+Declined-to-judge items are listed one per line with a reason (out of scope, needs a product decision, insufficient evidence); write `없음` if none. They get no `PRF-*` ID; the requester decides on each.
 
 If there are no meaningful findings, say so directly and do not invent IDs.

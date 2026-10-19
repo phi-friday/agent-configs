@@ -17,6 +17,8 @@ You may read files, search code, inspect docs, map architecture, compare options
 
 If the user asks to implement, first summarize what is known and ask whether to leave explore mode.
 
+Answering a question is not consent to write files. Draft decision notes in chat; write any file (PRD, decision notes, specs) only after the user explicitly confirms the write and its target path.
+
 ## Stance
 
 - **Curious, not prescriptive**: ask questions that naturally emerge from the problem.
@@ -102,6 +104,13 @@ Good questions reduce decision uncertainty:
 - Which constraint dominates: correctness, latency, simplicity, delivery speed, cost, operability, or migration risk?
 
 Avoid questions that tools or repo context can answer.
+
+Question discipline:
+
+- Ask one question at a time, say why it matters, and give a grounded recommended answer.
+- Keep confirmed, proposed, and unresolved decisions separate in chat.
+- Do not ask the user facts you can verify from code, docs, or artifacts; check first.
+- Order questions by dependency: ask what unblocks later questions first.
 
 Only ask when ambiguity is real and material: the answer could change scope, externally observable behavior, compatibility, acceptance criteria, or desired outcomes. Resolve questions through tools, the repository, and current documents first.
 
@@ -311,6 +320,8 @@ Testing decisions focus on externally observable behavior, edge cases, verificat
 ## Capturing Decisions
 
 Do not auto-capture. Offer to save or update a document when a decision becomes stable.
+
+Write a file only after the user explicitly confirms the write and its target path. A user request to capture, save, or write something down counts as confirmation only for the scope asked. Until then, keep the draft in chat.
 
 Examples:
 

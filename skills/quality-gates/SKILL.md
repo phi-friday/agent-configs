@@ -90,6 +90,8 @@ Every claim needs specific proof.
 
 Run the full relevant command, not a convenient subset, unless the claim is explicitly scoped to that subset.
 
+For completion claims, a scoped subset is not enough. Before claiming completion, run the project's full test suite (the repository's standard test command), not only the tests for the files you touched. If the full suite cannot run (too slow, missing services, no access), say so explicitly and report the subset you ran as a scoped claim. Report every failure by test name, including failures you did not cause; never dismiss a failure as "unrelated" without naming it.
+
 Use `references/verification-evidence.md` for claim-to-proof rules.
 
 ### Output And Gate Coverage
@@ -102,7 +104,7 @@ Use the inventory from Phase 1:
    - **Correctness** — each output's behavior or content satisfies the applicable requirement and scenario; presence alone is not proof.
    - **Coherence** — connected outputs agree on interfaces, assumptions, references, and design decisions; a consumer or derived output must not be stale.
 
-All three are distinct required gates for the parts of the claim they cover. If a gate has no applicable input, mark it not applicable with the reason. Missing required evidence is a failure, never a pass.
+All three are distinct required gates for the parts of the claim they cover. If a gate has no applicable input, mark it **Not applicable** with the reason. A required check that was skipped, could not run, or lacks evidence is **Not verified**, never a pass. Not applicable (the check does not apply) and Not verified (the check applies but has no proof) are different states; never merge them. Missing required evidence is a failure, never a pass.
 
 ## Phase 3 — Run And Read Verification
 
@@ -135,6 +137,7 @@ Before archive, move, delete, or another hard-to-reverse follow-up:
 2. Require the latest evidence that synchronization and parity are complete across all of them after the last change. Compare producer/source and consumer/target state; do not rely on intent or a single command's exit status.
 3. If synchronization is pending, failed, partial, or its evidence is stale or missing, stop before the action.
 4. Run the destructive action only after the parity recheck passes. If no synchronization is needed, record why the affected outputs are already in parity.
+5. If a cleanup or removal command (for example worktree or branch removal) is refused because of uncommitted or untracked files, never retry with a force flag. Show the files (for example `git status --porcelain -uall`) and let the user choose to commit, move, or delete them.
 
 ## Phase 4 — Request Review When Warranted
 
@@ -160,6 +163,7 @@ A review request summary must include:
 - known risks or areas of uncertainty
 - reviewer contract:
   - default read-only reviewer
+  - no delegation: the reviewer does not delegate to subagents or start further agents, and does all of the review itself
   - no inference from hidden conversations
   - requirements, focus, and risks must be self-contained in the request itself
 - required finding contract:
@@ -204,10 +208,13 @@ For claims involving outputs, also report:
 
 - which direct, transitive required, and connected outputs were checked
 - the completeness, correctness, and coherence result for the claim
-- every skipped or not-applicable check and its reason
+- every skipped check and every Not applicable or Not verified check, each with its reason; a skipped or unverified check never counts as pass
+- every failure by test name, including failures you did not cause
 - for a destructive follow-up, the latest sync/parity evidence and the affected outputs
 
 Every statement in the report must be backed by observed evidence.
+
+Never claim "ready" or "done" while any required check is Not verified; list the Not verified checks and their reasons instead.
 
 If something was not run, say so. If review was not requested because the change was small, state the reason.
 

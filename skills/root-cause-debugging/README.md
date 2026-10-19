@@ -54,6 +54,11 @@ reproduce → observe → trace → hypothesize → instrument → fix root caus
 
 Do not add retries, timeouts, fallbacks, warning suppression, or broad refactors before confirming the root cause.
 
+## Redaction
+
+- Mask secrets as `<REDACTED>` in commands, output, logs, HAR files, payloads, and artifacts; report environment variables as SET/UNSET only.
+- If redacted output is insufficient, ask the user rather than revealing the value, and note what was redacted in the report.
+
 ## Failure Reproduction Contract
 
 - Use one command with a fixed assertion targeting the exact symptom.
@@ -86,14 +91,15 @@ Review this skill again when these files change:
 - `references/obra/superpowers/skills/systematic-debugging/test-pressure-1.md`
 - `references/obra/superpowers/skills/systematic-debugging/test-pressure-2.md`
 - `references/obra/superpowers/skills/systematic-debugging/test-pressure-3.md`
+- `references/obra/superpowers/skills/diagnosing-superpowers/references/redaction-policy.md`
 
 <!-- publish_skills:reference-commits:start -->
 ## Reference Commits
 
 Published against these submodule commits.
 
-- `references/mattpocock/skills`: `111e05eda64a7eb488231d7f4f5252bf8a2ce322`
-- `references/obra/superpowers`: `44c9b2d6e889982ac18c27d05a19fefe335194e1`
+- `references/mattpocock/skills`: `b8be62ffacb0118fa3eaa29a0923c87c8c11985c`
+- `references/obra/superpowers`: `f2cbfbefebbfef77321e4c9abc9e949826bea9d7`
 <!-- publish_skills:reference-commits:end -->
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

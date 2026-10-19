@@ -63,7 +63,11 @@ dispatch 전에 작업을 domain과 dependency로 묶고, **pre-flight conflict 
 
 앞에서 제공한 context만으로 올바르게 완료할 수 있는 task만 병렬화한다.
 
-read-only overlap은 안전하다. concurrent write는 active runtime이 isolation, merge, conflict handling을 명시적으로 보장하지 않는 한 disjoint ownership이 필요하다. 논리적 dependency는 항상 순차화한다.
+read-only overlap은 안전하다. concurrent write는 active runtime이 isolation, merge, conflict handling을 명시적으로 보장하지 않는 한 disjoint ownership이 필요하다. 논리적 dependency는 항상 순차화한다. runtime이 isolated worktree/checkout을 제공한다면 의존하기 전에 `references/task-decomposition.md`의 "Overlapping writes via isolated checkouts"를 확인한다.
+
+작고 형태가 같은 작업(예: 많은 파일에 같은 mechanical edit)은 파일마다 worker를 두지 말고 하나의 slice로 묶어 worker 하나에 맡긴다. controller나 reviewer는 slice 안의 파일을 여전히 하나씩 확인한다.
+
+게이트 결과는 task 쌍 표로 적는다: task A | task B | 공유 file/contract | verdict(parallel / sequence / 하나의 slice로 병합). template은 `references/task-decomposition.md`에 있다.
 
 게이트에서 overlap이 보이면:
 
@@ -96,6 +100,8 @@ shared context에는 batch intent, 공통 규칙, 안정된 interface, ownership
 
 지원되는 경우 shared context를 별도로 전달한다. 그렇지 않으면 각 assignment에 반복하거나, 모든 worker가 읽을 수 있는 handoff reference를 전달하거나, supported context fork를 의도적으로 사용한다. subagent에게 큰 plan을 읽고 자기 slice를 추론하게 하지 않는다.
 
+큰 내용을 prompt에 붙여 넣지 말고 worker가 읽을 수 있는 path와 reference를 전달한다. 읽을 수 있는 handoff reference가 이미 shared context를 담고 있으면 각 assignment에 중복해서 넣지 않는다.
+
 assignment template은 `references/subagent-prompts.md`를 사용한다.
 
 큰 brief, report, review package는 receiving runtime이 실제로 읽을 수 있는 handoff reference로 전달한다. repository/worktree와 path visibility를 명시한다. named task에 cleanup ownership을 배정하고 dispatch 전에 수락받지 않았다면 controller가 cleanup을 소유한다.
@@ -112,7 +118,7 @@ Consumer는 state를 읽거나 merge하기 전에 이 field들이 현재 실행�
 
 ## Phase 3 — 병렬 Dispatch
 
-독립 fan-out 전체를 같은 wave에서 dispatch한다. 임의의 limit을 맞추려고 독립 작업을 순차화하지 않으며 concurrency count를 hardcode하지 않는다. 논리적 dependency, shared-contract 결정, concurrent-write risk, 또는 active runtime boundary가 있을 때만 wave를 나눈다.
+독립 fan-out 전체를 같은 wave에서 dispatch한다. "전체 fan-out"은 독립 slice 전부를 뜻하며 작은 edit마다 worker 하나를 뜻하지 않는다. 작고 형태가 같은 작업은 먼저 하나의 slice로 묶는다(Phase 1). 임의의 limit을 맞추려고 독립 작업을 순차화하지 않으며 concurrency count를 hardcode하지 않는다. 논리적 dependency, shared-contract 결정, concurrent-write risk, 또는 active runtime boundary가 있을 때만 wave를 나눈다.
 
 ### Fan-Out Requirements
 
@@ -142,9 +148,9 @@ runtime-native communication channel이 없으면 subagent는 controller input�
 dispatch는 completion이 아니다. dependent review, aggregation, fix 또는 integration이 output을 소비하기 전에 controller는 해당 dependency set 전체에 대해 하나의 barrier를 세운다.
 
 1. 필요한 모든 producer와 각각의 runtime result channel을 식별한다.
-2. active runtime이 지원하는 channel을 통해 각 producer의 foreground result, completion notification 또는 final runtime result를 받는다. polling이 존재한다고 가정하지 않으며 scheduling, running state, partial text 또는 self-reported status label을 completion으로 취급하지 않는다.
+2. active runtime이 지원하는 channel을 통해 각 producer의 foreground result, completion notification 또는 final runtime result를 받는다. polling이나 sleep loop를 쓰지 말고 runtime의 completion signal을 기다린다. scheduling, running state, partial text 또는 self-reported status label을 completion으로 취급하지 않는다.
 3. 각 최종 result 또는 report가 사용 가능하고 읽을 수 있으며 evidence를 포함하고, persistent scratch를 쓰는 경우 identity가 일치하며, agreed output contract를 만족하는지 확인한다.
-4. 모든 required result를 소비할 수 있거나 명시적인 degraded-path policy가 계속할 방법을 정한 경우에만 진행한다. 그렇지 않으면 dependent 작업을 막고 failed, missing 또는 incompatible result를 소비하기 전에 처리한다.
+4. 진행하기 전에 dispatch한 worker 목록과 받은 result를 대조해 누락되거나 중복 집계된 worker가 없는지 확인한다. 모든 required result를 소비할 수 있거나 명시적인 degraded-path policy가 계속할 방법을 정한 경우에만 진행한다. 그렇지 않으면 dependent 작업을 막고 failed, missing 또는 incompatible result를 소비하기 전에 처리한다.
 
 무관한 work는 계속 실행할 수 있지만, 자신의 dependency barrier를 통과하기 전에는 그 output을 input으로 사용하지 않는다. 논리적 dependency는 runtime isolation과 관계없이 항상 순차화한다.
 

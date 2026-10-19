@@ -31,7 +31,7 @@ github-pr-review/
 - `README.md`: 영어 README.
 - `README.kr.md`: 한국어 README.
 - `references/mode-selection.md`: user input을 Draft, Submit, YOLO, ambiguous로 분류하는 규칙.
-- `references/draft-mode.md`: read-only PR review workflow와 draft output format.
+- `references/draft-mode.md`: read-only PR review workflow(head commit 확인, repository coding-standards 탐색, `spec-silent` 표시)와 판단 보류 항목을 포함한 draft output format.
 - `references/submit-mode.md`: selected `PRF-*` submission workflow와 mutation scope.
 - `references/yolo-mode.md`: classifier가 explicit mode `yolo`를 반환할 때만 enable되는 same-run draft and review-event submit/request-changes/approve workflow.
 - `references/payload-approval.md`: normal Submit mode의 exact preview format과 mandatory structured exact-payload approval gate.
@@ -80,3 +80,21 @@ resolve mode
 ```text
 mode resolve → explicit `draft`/`submit`/`yolo` keyword가 있으면 사용 → resolved classifier가 valid mode `yolo`를 반환하지 않으면 structured approval bypass 금지
 ```
+
+## 레퍼런스 출처
+
+이 skill의 Draft workflow는 다음 reference도 참고했다.
+
+- `mattpocock/skills/skills/engineering/code-review/SKILL.md`
+- `obra/superpowers/skills/requesting-code-review/code-reviewer.md`
+- `obra/superpowers/skills/subagent-driven-development/scripts/review-package`
+
+## 참고한 파일
+
+다음 파일이 업데이트되면 이 스킬도 다시 검토한다.
+
+- `references/mattpocock/skills/skills/engineering/code-review/SKILL.md`
+- `references/obra/superpowers/skills/requesting-code-review/code-reviewer.md`
+- `references/obra/superpowers/skills/subagent-driven-development/scripts/review-package`
+
+원본 저장소의 라이선스 고지는 루트 `NOTICE.md`를 따른다.

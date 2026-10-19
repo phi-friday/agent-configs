@@ -96,4 +96,6 @@ For review batches, track every item:
 - [ ] Item 3 — needs clarification: ...
 ```
 
+Items the reviewer listed under "Declined to judge" are ruled on by the requester, like findings; give each a status and evidence too.
+
 Do not claim “review addressed” until every item has a status and evidence.

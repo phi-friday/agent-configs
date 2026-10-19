@@ -54,6 +54,11 @@ root-cause-debugging/
 
 root cause를 확인하기 전에는 retry, timeout, fallback, warning suppression, broad refactor를 추가하지 않는다.
 
+## Redaction
+
+- command, output, log, HAR file, payload, artifact의 secret은 `<REDACTED>`로 마스킹하고, environment variable은 SET/UNSET으로만 보고한다.
+- redact된 output이 부족하면 값을 노출하지 말고 사용자에게 묻고, report에 redact한 항목을 적는다.
+
 ## 실패 재현 계약
 
 - 정밀 증상을 타겟으로 고정 assertion 하나를 갖는 명령 하나를 사용한다.
@@ -86,5 +91,6 @@ root cause를 확인하기 전에는 retry, timeout, fallback, warning suppressi
 - `references/obra/superpowers/skills/systematic-debugging/test-pressure-1.md`
 - `references/obra/superpowers/skills/systematic-debugging/test-pressure-2.md`
 - `references/obra/superpowers/skills/systematic-debugging/test-pressure-3.md`
+- `references/obra/superpowers/skills/diagnosing-superpowers/references/redaction-policy.md`
 
 원본 저장소의 라이선스 고지는 루트 `NOTICE.md`를 따른다.

@@ -34,6 +34,8 @@ It does not copy `brainstorming`’s heavy approval procedure for every task, an
 - **Freshness**: If relevant planning artifacts, decision notes, requirements, or project documents exist, re-read the current files from disk before each subsequent judgment, recommendation, or proposed update. Never rely on a stale conversational copy.
 - **Sole option**: If known constraints leave exactly one valid option, announce the option and why, then choose it automatically. Ask only when multiple materially different valid options remain.
 - **Material ambiguity**: Ask questions only when the answer could change scope, externally observable behavior, compatibility, acceptance criteria, or outcomes. Resolve what tools, repository context, and current documents can answer without asking.
+- **Write confirmation**: Answering a question is not consent to write files. Decision notes are drafted in chat; any file (PRD, notes, specs) is written only after the user explicitly confirms the write and target path. A "capture/save" request confirms only the scope asked.
+- **Question discipline**: One question at a time, with why it matters and a grounded recommended answer; confirmed / proposed / unresolved decisions kept separate; facts verifiable from code, docs, or artifacts are checked, not asked; questions ordered by dependency.
 - **Boundary**: Framing captures why/what—problem, intent, scope, and outcomes. A follow-up design step captures how, alternatives, and trade-offs. Do not settle design during framing.
 
 
@@ -66,6 +68,7 @@ Elements taken:
 - The `Use ASCII diagrams liberally` principle.
 - Visualizing problem space, current structure, options, risks, and unknowns.
 - Offering to capture decisions instead of automatically saving them.
+- The `Planning a Change` / Guardrails idea from `skills/openspec-explore/SKILL.md`: do not write artifacts or implement while exploring; capture only when the user asks. This grounds the write-confirmation rule.
 
 The visual side directly reflects these patterns:
 
@@ -174,7 +177,7 @@ Review this skill again when these files change:
 
 - `references/obra/superpowers/skills/brainstorming/SKILL.md`
 - `references/obra/superpowers/skills/brainstorming/visual-companion.md`
-- `references/obra/superpowers/skills/brainstorming/spec-document-reviewer-prompt.md`
+- ~~`references/obra/superpowers/skills/brainstorming/spec-document-reviewer-prompt.md`~~ (removed upstream; replaced by `builder-check-prompt.md`; no element of it is used here)
 - `references/Fission-AI/OpenSpec/src/core/templates/workflows/explore.ts`
 - `references/Fission-AI/OpenSpec/openspec/explorations/explore-workflow-ux.md`
 - `references/mattpocock/skills/skills/engineering/to-spec/SKILL.md`
@@ -189,9 +192,9 @@ Review this skill again when these files change:
 
 Published against these submodule commits.
 
-- `references/Fission-AI/OpenSpec`: `59bfb27a7607ebde62959a9dcbc2f563662c04ad`
-- `references/mattpocock/skills`: `111e05eda64a7eb488231d7f4f5252bf8a2ce322`
-- `references/obra/superpowers`: `44c9b2d6e889982ac18c27d05a19fefe335194e1`
+- `references/Fission-AI/OpenSpec`: `fd92ccca74cf3fe503faba59d1d862c7a9cd3581`
+- `references/mattpocock/skills`: `b8be62ffacb0118fa3eaa29a0923c87c8c11985c`
+- `references/obra/superpowers`: `f2cbfbefebbfef77321e4c9abc9e949826bea9d7`
 <!-- publish_skills:reference-commits:end -->
 
 ## License Note

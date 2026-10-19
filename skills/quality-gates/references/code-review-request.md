@@ -49,6 +49,7 @@ For very small mechanical changes, review can be skipped if verification is stro
 - Reviewer is read-only by default.
 - Do not infer context from hidden conversations or prior chat.
 - Report only against the provided target and request text.
+- Do not delegate to subagents or start further agents; do all of the review yourself, in multiple passes if the target is large, and say so in your report.
 
 # Requested Output
 
@@ -66,6 +67,7 @@ Also include strengths and final assessment:
 - Important issues
 - Minor issues
 - Assessment: approved / with fixes / not ready
+- Declined to judge: list behaviors you examined but deliberately did not rule on, one line each with the reason (out of scope, needs a product decision, insufficient evidence). Write "none" if empty. The requester decides each item.
 ```
 
 ## What Reviewer Should Check
@@ -79,6 +81,7 @@ Also include strengths and final assessment:
 - tests verify real behavior
 - no over-broad or speculative changes
 - findings include severity, `file/line` evidence, risk, and required action
+- Spec-silent behavior: when the spec or task does not address a behavior, judge it by what a reasonable user would expect, grade it by user impact, and label it `spec-silent` so the requester can decide whether it becomes a requirement.
 
 ## Acting On Review
 

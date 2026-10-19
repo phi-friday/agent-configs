@@ -51,6 +51,8 @@ This skill is based on these references:
 - `obra/superpowers/skills/verification-before-completion`
 - `obra/superpowers/skills/requesting-code-review`
 - `obra/superpowers/skills/receiving-code-review`
+- `obra/superpowers/skills/finishing-a-development-branch`
+- `obra/superpowers/skills/test-driven-development`
 
 ## Reference Files
 
@@ -60,13 +62,15 @@ Review this skill again when these files change:
 - `references/obra/superpowers/skills/requesting-code-review/SKILL.md`
 - `references/obra/superpowers/skills/requesting-code-review/code-reviewer.md`
 - `references/obra/superpowers/skills/receiving-code-review/SKILL.md`
+- `references/obra/superpowers/skills/finishing-a-development-branch/SKILL.md`
+- `references/obra/superpowers/skills/test-driven-development/SKILL.md`
 
 <!-- publish_skills:reference-commits:start -->
 ## Reference Commits
 
 Published against these submodule commits.
 
-- `references/obra/superpowers`: `44c9b2d6e889982ac18c27d05a19fefe335194e1`
+- `references/obra/superpowers`: `f2cbfbefebbfef77321e4c9abc9e949826bea9d7`
 <!-- publish_skills:reference-commits:end -->
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

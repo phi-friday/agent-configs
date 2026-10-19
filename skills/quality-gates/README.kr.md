@@ -51,6 +51,8 @@ claim 식별 → fresh evidence 확보 → 필요한 review → feedback 처리 
 - `obra/superpowers/skills/verification-before-completion`
 - `obra/superpowers/skills/requesting-code-review`
 - `obra/superpowers/skills/receiving-code-review`
+- `obra/superpowers/skills/finishing-a-development-branch`
+- `obra/superpowers/skills/test-driven-development`
 
 ## 참고한 파일
 
@@ -60,5 +62,7 @@ claim 식별 → fresh evidence 확보 → 필요한 review → feedback 처리 
 - `references/obra/superpowers/skills/requesting-code-review/SKILL.md`
 - `references/obra/superpowers/skills/requesting-code-review/code-reviewer.md`
 - `references/obra/superpowers/skills/receiving-code-review/SKILL.md`
+- `references/obra/superpowers/skills/finishing-a-development-branch/SKILL.md`
+- `references/obra/superpowers/skills/test-driven-development/SKILL.md`
 
 원본 저장소의 라이선스 고지는 루트 `NOTICE.md`를 따른다.

@@ -62,6 +62,7 @@ Use `references/interface-design.md` when the test is hard to write because the 
 
 - If test design exposes no caller-observable seam for the behavior, stop and redesign the interface before proceeding to RED.
 - Before RED, run the correct-seam gate: name one plausible production break this test must catch and define the smallest realistic mutation that triggers it, keeping fixture, mock, and setup constant.
+- For each chosen seam, write a one-line note of what a test at that seam catches and what it misses.
 - Derive expected values independently from production code, its helpers, and test setup; use literals or hand-checked fixtures, never fixture/mock output or repeated production calculations.
 - If that mutation still passes, or the test only re-checks fixed fixture/mock/setup output, source text, or implementation shape, this is a tautology or change-detector risk. Redesign the seam to a caller-visible/public interface before RED.
 
@@ -107,7 +108,9 @@ Run the same test and watch it pass.
 
 If it fails, fix production code, not the test, unless the RED failure was wrong.
 
-Then run the directly affected tests needed to catch local regressions.
+Then run the directly affected tests needed to catch local regressions. Keep using them for fast feedback during the RED/GREEN loop.
+
+Before claiming completion, run the project's full test suite (the repository's standard test command), not only the tests for the files you touched. If the full suite cannot run (too slow, missing services, no access), say so explicitly and report the subset you ran as a scoped claim. Report every failure by test name, including failures you did not cause; never dismiss a failure as "unrelated" without naming it.
 
 ## Phase 3 — REFACTOR: Improve While Green
 
@@ -159,7 +162,7 @@ Before declaring the work complete:
 - edge cases and error paths relevant to the behavior are covered
 - production code contains no test-only methods or test-only branches
 - all temporary scaffolding is removed
-- directly affected tests pass
+- full test suite passes, or the unrunnable part is stated and every failure is named by test name
 
 ## Red Flags
 

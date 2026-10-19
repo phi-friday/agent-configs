@@ -17,6 +17,18 @@ Read-only overlap is safe because it does not create a write conflict. Shared fi
 
 If any answer is uncertain, sequence the tasks or split further.
 
+Record the pre-flight conflict gate as a table of task pairs:
+
+```text
+Task A   Task B   Shared files/contracts   Verdict
+--------------------------------------------------------------
+auth     pricing  none                    parallel
+schema   api      schema.ts (A defines)   sequence: schema first
+copy-1   copy-2   same mechanical change  merge into one slice
+```
+
+Verdicts: parallel, sequence, or merge into one slice. List every pair that shares a file, symbol, or contract; omit pairs that obviously share nothing.
+
 ## Grouping Patterns
 
 Good parallel groups:
@@ -25,7 +37,7 @@ Good parallel groups:
 |---|---|
 | Failing tests | test file, feature area, or root-cause domain |
 | Codebase investigation | subsystem or question |
-| Mechanical edits | disjoint files or packages |
+| Mechanical edits | one slice per same-shape change (many files, one worker); split only by disjoint packages or differing change types |
 | Reviews | artifact, diff range, or concern type |
 | Implementation | independent plan tasks with stable interfaces |
 
@@ -36,6 +48,15 @@ Bad parallel groups:
 - several agents investigating symptoms that may share one root cause
 - broad “fix all tests” tasks
 - tasks with unclear ownership boundaries
+- one worker per tiny same-shape edit (batch them into one slice; the reviewer still checks each file)
+
+## Overlapping writes via isolated checkouts
+
+If the runtime gives each worker an isolated worktree/checkout, overlapping writes become mechanically separable, but:
+
+- Isolated checkouts do not see the controller tree's untracked or ignored files. Put handoff files at an absolute path outside the repository that every worker can read, not in the repo tree.
+- Integrate results through the controller: merge or apply each worker's changes, resolve conflicts, and verify centrally. Isolation never removes logical dependencies.
+- Without explicit merge and conflict handling, keep disjoint ownership.
 
 ## Sequencing Rules
 
@@ -48,7 +69,7 @@ Tasks need the same write-owned file or migration without guaranteed isolation/m
 One decision should govern all implementations.
 ```
 
-Dispatch is a scheduling event, not completion. If a dependent task consumes producer output, the controller must pass the dependency barrier in the main skill first: receive each foreground result, completion notification, or final runtime result through a supported channel, then confirm every required result is readable, evidence-backed, identity-matched when applicable, and contract-valid. Do not assume polling exists. A started job, partial result, or text status label is insufficient.
+Dispatch is a scheduling event, not completion. If a dependent task consumes producer output, the controller must pass the dependency barrier in the main skill first: receive each foreground result, completion notification, or final runtime result through a supported channel, then confirm every required result is readable, evidence-backed, identity-matched when applicable, and contract-valid. Never poll or sleep-loop; wait for the runtime's completion signal, then reconcile dispatched workers against received results. A started job, partial result, or text status label is insufficient.
 
 Parallelize when:
 

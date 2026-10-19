@@ -19,10 +19,13 @@ Every assignment uses **Target**, **Change**, and **Acceptance** and includes:
 - expected output format and evidence
 - whether edits are allowed or read-only
 - instruction to skip project-wide gates, formatters, and final verification
+- Do not delegate to subagents or start further agents; do all of the work yourself, in multiple passes if the target is large, and say so in your report.
 
 Deliver shared context through the active runtime: serialize it separately when supported, repeat it in each assignment, pass a runtime-readable handoff path, or intentionally use a supported context fork. If the runtime has no controller/subagent communication channel and information is missing, return **NEEDS_CONTEXT** with the exact question instead of guessing.
 
 Do not ask a subagent to infer its task from a large plan. Extract the exact slice.
+
+Pass paths and references the worker can read instead of pasting large content. Do not duplicate the shared context in each assignment when a readable handoff reference already carries it.
 
 For larger slices, use a handoff reference every receiving agent can resolve from its execution context and workspace.
 
@@ -66,6 +69,7 @@ Every task assignment uses the required `# Target`, `# Change`, and `# Acceptanc
 - Do not perform final verification; report suggested checks instead.
 - Use a runtime-native controller/subagent channel for questions; otherwise return NEEDS_CONTEXT with the exact missing information.
 - Use only a runtime-readable handoff reference for large requirement/report artifacts.
+- Do not delegate to subagents or start further agents; do all of the work yourself, in multiple passes if the target is large, and say so in your report.
 
 # Acceptance
 
@@ -93,6 +97,7 @@ Return:
 - Read-only: do not edit files.
 - Do not run project-wide gates.
 - Do not broaden beyond this subsystem unless required to answer the question.
+- Do not delegate to subagents or start further agents; do all of the work yourself, in multiple passes if the target is large, and say so in your report.
 
 # Acceptance
 
@@ -117,6 +122,7 @@ Read-only review. Include the self-contained review goal, requirements, criteria
 - Do not edit unless explicitly asked to patch in a later task.
 - Do not run project-wide gates.
 - Keep transcript size low: point to a runtime-readable handoff for larger context.
+- Do not delegate to subagents or start further agents; do all of the work yourself, in multiple passes if the target is large, and say so in your report.
 
 # Acceptance
 
@@ -125,6 +131,8 @@ For every actionable finding, return:
 - Exact `file:line` or artifact evidence
 - Concrete risk
 - Required action
+
+- Declined to judge: list behaviors you examined but deliberately did not rule on, one line each with the reason (out of scope, needs a product decision, insufficient evidence). Write "none" if empty. The requester decides each item.
 
 Also return strengths and assessment: approved | with fixes | not ready.
 ```

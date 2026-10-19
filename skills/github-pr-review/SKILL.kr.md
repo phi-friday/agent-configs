@@ -131,6 +131,7 @@ Draft mode는 다음을 해야 한다.
 4. diff와 validation evidence inspect
 5. stable `PRF-*` ID가 있는 actionable finding 보고
 6. 모든 actionable finding에 submission target 부여: `inline`, `file`, `general`
+7. 검토했지만 의도적으로 판정하지 않은 동작은 "검토 후 보류한 항목" 섹션에 `PRF-*` ID 없이 나열
 
 Full workflow와 output format은 `references/draft-mode.md`를 사용한다.
 
@@ -152,7 +153,7 @@ Rules:
 - 새 ID 부여 전에 existing `PRF-*` ID를 수집한다.
 - 새 ID는 관찰된 가장 큰 numeric suffix 다음부터 시작한다.
 - 다른 concern에 ID를 재사용하지 않는다.
-- metadata, context summary, validation observation, final assessment에는 ID를 부여하지 않는다.
+- metadata, context summary, validation observation, 판단 보류 항목, final assessment에는 ID를 부여하지 않는다.
 - faithful inline diff anchor가 없으면 `Inline anchor: unavailable`을 쓰고 이유를 설명한다.
 
 ## Submit Mode Summary
