@@ -131,6 +131,7 @@ Draft mode must:
 4. inspect the diff and validation evidence
 5. report actionable findings with stable `PRF-*` IDs
 6. attach a submission target to every actionable finding: `inline`, `file`, or `general`
+7. list behaviors reviewed but deliberately not judged under a "검토 후 보류한 항목" section, without `PRF-*` IDs
 
 Use `references/draft-mode.md` for the full workflow and output format.
 
@@ -152,7 +153,7 @@ Rules:
 - Collect existing `PRF-*` IDs before assigning new ones.
 - New IDs start after the highest observed numeric suffix.
 - Never reuse an ID for a different concern.
-- Do not assign IDs to metadata, context summaries, validation observations, or final assessment.
+- Do not assign IDs to metadata, context summaries, validation observations, declined-to-judge items, or final assessment.
 - If no faithful inline diff anchor exists, write `Inline anchor: unavailable` and explain why.
 
 ## Submit Mode Summary

@@ -62,6 +62,7 @@ interface가 쓰기 어려워 테스트도 어렵다면 `references/interface-de
 
 - 동작이 실제 caller 경로에서 관측 가능한 seam이 없다면 RED로 넘어가지 말고 인터페이스를 다시 설계한다.
 - RED 시작 전 correct-seam gate를 통과한다: 이 테스트가 잡아야 할 plausible production break 하나를 이름 붙이고, 같은 fixture, mock, setup에서 그 동작을 유발하는 최소 현실적 mutation을 정의한다.
+- 선택한 각 seam마다 그 seam의 테스트가 무엇을 잡고 무엇을 놓치는지 한 줄로 적는다.
 - expected value는 production code, 그 helper, test setup에서 독립적으로 도출한다. literal이나 손으로 확인한 fixture를 사용하고, fixture/mock output이나 production 계산 반복을 oracle로 쓰지 않는다.
 - 그 mutation에도 테스트가 통과하거나, 고정된 fixture/mock/setup 출력·source text·implementation shape만 다시 검사한다면 tautology 또는 change-detector 위험이다. RED 전 caller-facing/public interface seam을 다시 설계한다.
 
@@ -106,7 +107,9 @@ mock이나 test utility를 추가하기 전에는 `references/test-quality.md`�
 
 실패하면 RED failure 자체가 틀린 경우가 아닌 한 테스트가 아니라 production code를 고친다.
 
-그 다음 local regression을 잡기 위해 직접 영향받는 테스트를 실행한다.
+그 다음 local regression을 잡기 위해 직접 영향받는 테스트를 실행한다. RED/GREEN 루프 중에는 빠른 피드백을 위해 계속 이 테스트를 사용한다.
+
+완료를 주장하기 전에 수정한 파일의 테스트만이 아니라 프로젝트 전체 테스트 스위트(저장소의 표준 테스트 명령)를 실행한다. 전체 스위트를 실행할 수 없으면(너무 느림, 필요한 서비스 부재, 권한 없음) 그 사실을 명시하고, 실행한 부분집합은 범위가 한정된 주장으로 보고한다. 내가 원인이 아닌 실패를 포함해 모든 실패를 테스트 이름으로 보고한다. 실패를 이름 없이 "무관"하다고 넘기지 않는다.
 
 ## Phase 3 — REFACTOR: Improve While Green
 
@@ -158,7 +161,7 @@ RED test 3 → GREEN code 3 → REFACTOR
 - behavior와 관련된 edge case와 error path가 커버됐다
 - production code에 test-only method나 test-only branch가 없다
 - 모든 임시 scaffolding이 제거됐다
-- 직접 영향받는 테스트가 통과한다
+- 전체 테스트 스위트가 통과한다. 실행할 수 없는 부분은 명시했고 모든 실패를 테스트 이름으로 보고했다
 
 ## Red Flags
 

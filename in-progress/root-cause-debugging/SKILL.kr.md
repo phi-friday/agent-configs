@@ -19,6 +19,14 @@ ROOT CAUSE 전에 FIX 없음.
 
 증상을 먼저 patch하지 않는다. 실패를 재현하고 원인이 증거로 뒷받침되기 전에는 retry, timeout, fallback, warning suppression, config change, broad refactor, “while here” cleanup을 추가하지 않는다.
 
+## Redact
+
+- command, output, log, HAR file, payload, artifact를 보여주기 전에 secret을 `<REDACTED>`로 마스킹한다.
+- credential은 command에 inline으로 쓰지 않고 environment variable에 둔다. environment variable은 값이 아니라 SET/UNSET으로만 보고한다.
+- `*_KEY`, `*_TOKEN`, `*_SECRET`, `*PASSWORD*` 같은 이름, cookie, `Authorization` header, signing identity는 secret으로 취급한다.
+- redact된 output만으로 진단할 수 없으면 값을 노출하지 말고 사용자에게 묻는다.
+- report에 무엇을 redact했는지 적는다.
+
 ## Supporting References
 
 이 파일은 실행 checklist로 유지한다. 아래 파일은 해당 technique이 필요할 때만 연다.
@@ -78,7 +86,7 @@ loop를 믿기 전에 개선한다.
 
 flaky bug에서는 먼저 재현율을 올린다. 더 자주 반복하고, 병렬화하고, stress를 추가하고, timing pressure를 넣고, race를 좁혀 추론 가능한 빈도로 실패하게 만든다.
 
-loop를 만들 수 없다면 멈추고 필요한 artifact나 접근권을 정확히 말한다: environment access, log, trace, core dump, HAR file, timestamp가 있는 screen recording, captured payload, temporary instrumentation 허가.
+loop를 만들 수 없다면 멈추고 필요한 artifact나 접근권을 정확히 말한다: environment access, log, trace, core dump, HAR file, timestamp가 있는 screen recording, captured payload (redacted), temporary instrumentation 허가.
 
 test, CLI, HTTP, browser, replay, stress, differential, bisection, manual loop 중 무엇을 쓸지 고를 때는 `references/feedback-loops.md`를 사용한다.
 
@@ -210,7 +218,7 @@ correct seam이 없다면 그 사실을 문서화한다. architecture가 이 bug
 
 그 다음:
 
-1. regression test가 실패하는 것을 보거나, test seam이 없으면 captured repro를 실행한다.
+1. regression test가 실패하는 것을 보거나, test seam이 없으면 captured repro를 실행한다. 실패를 강제하려고 code나 fixture를 수정했다면, red 결과를 신뢰하기 전에 수정이 실제로 적용됐음을 증명한다(예: `git diff`, 또는 원본 사본과 `diff`).
 2. 확인된 root cause를 해결하는 가장 작은 source-level change를 만든다.
 3. 관련 없는 refactor, cleanup, retry, fallback, broad validation, behavior change를 묶지 않는다.
 4. invalid data가 여러 layer를 지나면 source를 안 뒤에만 defense-in-depth를 추가한다: boundary validation, domain invariant, environment guard, permanent observability는 각각 서로 다른 failure mode를 잡아야 한다.
@@ -237,6 +245,7 @@ crash point만 가리는 fix는 incomplete다.
 ## Root Cause
 
 ## Evidence
+<!-- redact한 항목을 적는다. -->
 
 ## Fix
 

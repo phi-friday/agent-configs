@@ -51,6 +51,8 @@ This skill is based on these references:
 - `obra/superpowers/skills/verification-before-completion`
 - `obra/superpowers/skills/requesting-code-review`
 - `obra/superpowers/skills/receiving-code-review`
+- `obra/superpowers/skills/finishing-a-development-branch`
+- `obra/superpowers/skills/test-driven-development`
 
 ## Reference Files
 
@@ -60,5 +62,7 @@ Review this skill again when these files change:
 - `references/obra/superpowers/skills/requesting-code-review/SKILL.md`
 - `references/obra/superpowers/skills/requesting-code-review/code-reviewer.md`
 - `references/obra/superpowers/skills/receiving-code-review/SKILL.md`
+- `references/obra/superpowers/skills/finishing-a-development-branch/SKILL.md`
+- `references/obra/superpowers/skills/test-driven-development/SKILL.md`
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

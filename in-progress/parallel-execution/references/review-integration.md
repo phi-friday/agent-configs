@@ -34,6 +34,10 @@ First ask:
 - Did it add unrequested behavior?
 - Did it touch files outside scope?
 
+For a slice that batches many same-shape edits, check each file in the slice individually, not just a sample or the worker's summary.
+
+If the report has a "Declined to judge" list, the controller rules on each item or carries it to the final report. Do not silently drop items.
+
 Only after this passes, ask:
 
 - Is the implementation maintainable?

@@ -63,7 +63,11 @@ For each candidate task, identify:
 
 Parallelize only when tasks can complete correctly with the context provided up front.
 
-Read-only overlap is safe. Concurrent writes require disjoint ownership unless the active runtime explicitly guarantees isolation, merge, and conflict handling; logical dependencies always sequence.
+Read-only overlap is safe. Concurrent writes require disjoint ownership unless the active runtime explicitly guarantees isolation, merge, and conflict handling; logical dependencies always sequence. If the runtime offers isolated worktrees/checkouts, see "Overlapping writes via isolated checkouts" in `references/task-decomposition.md` before relying on them.
+
+Batch small, same-shape work (for example the same mechanical edit across many files) into one slice for one worker instead of one worker per file; the controller or reviewer still checks each file in the slice individually.
+
+Write the gate result as a table of task pairs: task A | task B | shared files/contracts | verdict (parallel / sequence / merge into one slice). Template in `references/task-decomposition.md`.
 
 If the gate finds overlap:
 
@@ -96,6 +100,8 @@ Include:
 
 Deliver the shared context separately when supported; otherwise repeat it in each assignment, pass a handoff reference every worker can read, or intentionally use a supported context fork. Do not make a subagent read a large plan and infer its slice.
 
+Pass paths and references the worker can read instead of pasting large content into the prompt. Do not duplicate the shared context in each assignment when a readable handoff reference already carries it.
+
 Use `references/subagent-prompts.md` for assignment templates.
 
 For large briefs, reports, or review packages, use a handoff reference that the receiving runtime can actually read. State the repository/worktree and path visibility explicitly. The controller owns cleanup unless ownership is assigned to a named task and accepted before dispatch.
@@ -112,7 +118,7 @@ Consumers MUST verify those fields match the current run before reading or mergi
 
 ## Phase 3 — Dispatch In Parallel
 
-Dispatch the full independent fan-out in the same wave. Do not serialize independent work to satisfy an arbitrary limit, and do not hardcode a concurrency count. Split waves only for logical dependencies, shared-contract decisions, concurrent-write risk, or an active runtime boundary.
+Dispatch the full independent fan-out in the same wave. "Full fan-out" means every independent slice, not one worker per tiny edit; batch small same-shape work into one slice first (Phase 1). Do not serialize independent work to satisfy an arbitrary limit, and do not hardcode a concurrency count. Split waves only for logical dependencies, shared-contract decisions, concurrent-write risk, or an active runtime boundary.
 
 ### Fan-Out Requirements
 
@@ -142,9 +148,9 @@ Status labels such as **DONE**, **DONE_WITH_CONCERNS**, **NEEDS_CONTEXT**, and *
 Dispatch is not completion. Before any dependent review, aggregation, fix, or integration consumes output, the controller establishes one barrier for the complete dependency set:
 
 1. Identify every required producer and its runtime result channel.
-2. Receive each producer's foreground result, completion notification, or final runtime result through the active runtime's supported channel. Do not assume polling exists, and do not treat scheduling, running state, partial text, or a self-reported status label as completion.
+2. Receive each producer's foreground result, completion notification, or final runtime result through the active runtime's supported channel. Never poll or sleep-loop; wait for the runtime's completion signal. Do not treat scheduling, running state, partial text, or a self-reported status label as completion.
 3. Read each final result or report and confirm it is available, readable, evidence-backed, identity-matched when persistent scratch is used, and satisfies the agreed output contract.
-4. Proceed only when every required result is consumable or an explicit degraded-path policy says how to continue. Otherwise keep dependent work blocked and handle failed, missing, or incompatible results before consuming them.
+4. Before proceeding, reconcile the list of dispatched workers against the results received, so no worker is missing or counted twice. Proceed only when every required result is consumable or an explicit degraded-path policy says how to continue. Otherwise keep dependent work blocked and handle failed, missing, or incompatible results before consuming them.
 
 Unrelated work may continue, but its output is not an input until its own dependency barrier passes. Logical dependencies always sequence regardless of runtime isolation.
 

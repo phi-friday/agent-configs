@@ -12,6 +12,8 @@ step() {
   read -r _
 }
 
+# capture echoes what the user types into the terminal the agent reads, so use it only for
+# observations; credentials/logins are done by the user via step, never via capture.
 capture() {
   local name="$1"
   local question="$2"

@@ -50,6 +50,8 @@ subagent는 자기 task를 수행하고 보고한다. 통합과 최종 검증은
 - contract는 independence, shared Goal/Constraints/Contract, slice별 Target/Change/Acceptance, dependency barrier, integration, final verification을 정의한다.
 - 독립 작업 전체를 같은 controller turn과 wave에서 dispatch한다. 지원되면 하나의 multi-item fan-out을 사용하고, 그렇지 않으면 사용 가능한 concurrent scheduling mechanism으로 worker마다 delegation 하나를 보낸다.
 - 일반 non-agent operation의 동시 실행은 subagent fan-out을 대신하지 않는다. 노출된 field와 result channel만 사용하고 concurrency count를 hardcode하지 않는다.
+- 작고 형태가 같은 작업은 worker당 하나의 slice로 묶고(reviewer는 여전히 파일별로 확인), conflict gate 결과는 task 쌍 표로 기록하며, worker는 추가 위임을 하지 않고, 리뷰는 "Declined to judge" 항목을 나열한다.
+- 내용을 붙여 넣기보다 읽을 수 있는 path/reference로 handoff한다. isolated worktree/checkout을 쓸 때는 handoff 파일을 repo 밖 absolute path에 두고 controller를 통해 통합한다. polling이나 sleep loop를 쓰지 말고 runtime의 completion signal을 기다리며 dispatch한 worker와 받은 result를 대조한다.
 - 큰 slice의 리뷰는 필요할 때만 read-only reviewer를 사용한다. 모든 handoff는 receiver의 execution context와 workspace에서 읽을 수 있어야 하고 persistent artifact identity와 cleanup ownership을 기록해야 한다.
 
 ## 레퍼런스 출처
@@ -58,6 +60,7 @@ subagent는 자기 task를 수행하고 보고한다. 통합과 최종 검증은
 
 - `obra/superpowers/skills/subagent-driven-development`
 - `obra/superpowers/skills/dispatching-parallel-agents`
+- `mattpocock/skills/skills/engineering/implement-spec`
 
 ## 참고한 파일
 
@@ -69,5 +72,6 @@ subagent는 자기 task를 수행하고 보고한다. 통합과 최종 검증은
 - `references/obra/superpowers/skills/subagent-driven-development/scripts/task-brief`
 - `references/obra/superpowers/skills/subagent-driven-development/scripts/review-package`
 - `references/obra/superpowers/skills/dispatching-parallel-agents/SKILL.md`
+- `references/mattpocock/skills/skills/engineering/implement-spec/SKILL.md`
 
 원본 저장소의 라이선스 고지는 루트 `NOTICE.md`를 따른다.

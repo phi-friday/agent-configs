@@ -19,6 +19,14 @@ NO COMPLETION WITHOUT THE ORIGINAL SCENARIO PASSING.
 
 Never patch the symptom first. Do not add retries, timeouts, fallbacks, warning suppression, config changes, broad refactors, or “while here” cleanup until the failure has been reproduced and the cause is supported by evidence.
 
+## Redact
+
+- Before showing commands, output, logs, HAR files, payloads, or artifacts, mask secrets as `<REDACTED>`.
+- Keep credentials in environment variables, not inline in commands. Report environment variables as SET/UNSET, never their values.
+- Treat names like `*_KEY`, `*_TOKEN`, `*_SECRET`, `*PASSWORD*`, cookies, `Authorization` headers, and signing identities as secrets.
+- If redacted output is not enough to diagnose, ask the user instead of revealing the value.
+- Note in the report what was redacted.
+
 ## Supporting References
 
 Keep this file as the operating checklist. Open the supporting files only when that technique is relevant:
@@ -78,7 +86,7 @@ Improve the loop before trusting it:
 
 For flaky bugs, first raise the reproduction rate. Loop more often, parallelize, add stress, inject timing pressure, or isolate the race until the failure is common enough to reason about.
 
-If no loop is possible, stop and state exactly what artifact or access is missing: environment access, logs, trace, core dump, HAR file, screen recording with timestamps, captured payload, or permission for temporary instrumentation.
+If no loop is possible, stop and state exactly what artifact or access is missing: environment access, logs, trace, core dump, HAR file, screen recording with timestamps, captured payload (redacted), or permission for temporary instrumentation.
 
 Use `references/feedback-loops.md` when choosing between test, CLI, HTTP, browser, replay, stress, differential, bisection, or manual loops.
 
@@ -209,7 +217,7 @@ If no correct seam exists, document that finding. The architecture is preventing
 
 Then:
 
-1. Watch the regression test fail, or run the captured repro if no test seam exists.
+1. Watch the regression test fail, or run the captured repro if no test seam exists. If you modified code or fixtures to force the failure, prove the modification actually applied (for example `git diff`, or `diff` against a pristine copy) before trusting the red result.
 2. Make the smallest source-level change that addresses the confirmed root cause.
 3. Do not bundle unrelated refactors, cleanup, retries, fallbacks, broad validation, or behavior changes.
 4. If invalid data crosses multiple layers, add defense-in-depth only after the source is known: boundary validation, domain invariant, environment guard, or permanent observability must each catch a distinct failure mode.
@@ -236,6 +244,7 @@ Report in this shape:
 ## Root Cause
 
 ## Evidence
+<!-- Note what was redacted. -->
 
 ## Fix
 

@@ -50,6 +50,8 @@ Subagents perform and report on their own tasks. The controller performs integra
 - Contracts define independence, shared Goal/Constraints/Contract, per-slice Target/Change/Acceptance, dependency barriers, integration, and final verification.
 - Dispatch the complete independent set in the same controller turn and wave. Use one multi-item fan-out when supported; otherwise issue one delegation per worker through the available concurrent scheduling mechanism.
 - Ordinary concurrent non-agent operations are not a substitute for subagent fan-out. Use only exposed fields and result channels, and do not hardcode a concurrency count.
+- Batch small same-shape work into one slice per worker (the reviewer still checks each file); record the conflict gate as a task-pair table; workers must not delegate further; reviews list a "Declined to judge" section.
+- Prefer readable path/reference handoffs over pasting content; with isolated worktrees/checkouts, keep handoff files at an absolute path outside the repo and integrate through the controller; never poll or sleep-loop, wait for the runtime's completion signal and reconcile dispatched workers against results.
 - Large review slices may optionally use a read-only reviewer. Every handoff must be readable from the receiver's execution context and workspace, identify persistent artifacts, and assign cleanup ownership.
 
 ## Reference Sources
@@ -58,6 +60,7 @@ This skill is based on these references:
 
 - `obra/superpowers/skills/subagent-driven-development`
 - `obra/superpowers/skills/dispatching-parallel-agents`
+- `mattpocock/skills/skills/engineering/implement-spec`
 
 ## Reference Files
 
@@ -69,5 +72,6 @@ Review this skill again when these files change:
 - `references/obra/superpowers/skills/subagent-driven-development/scripts/task-brief`
 - `references/obra/superpowers/skills/subagent-driven-development/scripts/review-package`
 - `references/obra/superpowers/skills/dispatching-parallel-agents/SKILL.md`
+- `references/mattpocock/skills/skills/engineering/implement-spec/SKILL.md`
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

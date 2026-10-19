@@ -54,6 +54,11 @@ reproduce → observe → trace → hypothesize → instrument → fix root caus
 
 Do not add retries, timeouts, fallbacks, warning suppression, or broad refactors before confirming the root cause.
 
+## Redaction
+
+- Mask secrets as `<REDACTED>` in commands, output, logs, HAR files, payloads, and artifacts; report environment variables as SET/UNSET only.
+- If redacted output is insufficient, ask the user rather than revealing the value, and note what was redacted in the report.
+
 ## Failure Reproduction Contract
 
 - Use one command with a fixed assertion targeting the exact symptom.
@@ -86,5 +91,6 @@ Review this skill again when these files change:
 - `references/obra/superpowers/skills/systematic-debugging/test-pressure-1.md`
 - `references/obra/superpowers/skills/systematic-debugging/test-pressure-2.md`
 - `references/obra/superpowers/skills/systematic-debugging/test-pressure-3.md`
+- `references/obra/superpowers/skills/diagnosing-superpowers/references/redaction-policy.md`
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

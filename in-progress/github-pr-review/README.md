@@ -31,7 +31,7 @@ github-pr-review/
 - `README.md`: English README.
 - `README.kr.md`: Korean README.
 - `references/mode-selection.md`: Rules for classifying user input as Draft, Submit, YOLO, or ambiguous.
-- `references/draft-mode.md`: Read-only PR review workflow and draft output format.
+- `references/draft-mode.md`: Read-only PR review workflow (head-commit check, repository coding-standards discovery, `spec-silent` labeling) and draft output format including declined-to-judge items.
 - `references/submit-mode.md`: Selected `PRF-*` submission workflow and mutation scope.
 - `references/yolo-mode.md`: Same-run draft and review-event submit/request-changes/approve workflow, enabled only when the classifier returns explicit mode `yolo`.
 - `references/payload-approval.md`: Exact preview format and mandatory structured exact-payload approval gate for normal Submit mode.
@@ -80,3 +80,21 @@ Core rule:
 ```text
 resolve mode → use explicit `draft`/`submit`/`yolo` keywords when present → never bypass structured approval unless the resolved classifier returns valid mode `yolo`
 ```
+
+## Reference Sources
+
+This skill's Draft workflow also draws on these references:
+
+- `mattpocock/skills/skills/engineering/code-review/SKILL.md`
+- `obra/superpowers/skills/requesting-code-review/code-reviewer.md`
+- `obra/superpowers/skills/subagent-driven-development/scripts/review-package`
+
+## Reference Files
+
+Review this skill again when these files change:
+
+- `references/mattpocock/skills/skills/engineering/code-review/SKILL.md`
+- `references/obra/superpowers/skills/requesting-code-review/code-reviewer.md`
+- `references/obra/superpowers/skills/subagent-driven-development/scripts/review-package`
+
+License notices for the original repositories are covered by the root `NOTICE.md`.

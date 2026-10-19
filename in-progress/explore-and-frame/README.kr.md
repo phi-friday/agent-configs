@@ -34,6 +34,8 @@ to-spec (구 to-prd)                     → 정리된 결정을 PRD/결정 프�
 - **Freshness**: 관련된 기존 artifact, 결정 메모, 요구사항 또는 프로젝트 문서가 있으면 다음 판단·추천·수정 제안마다 디스크의 현재 파일을 다시 읽는다. 대화에 남은 오래된 사본에 의존하지 않는다.
 - **Sole option**: 알려진 제약 아래 유효한 선택지가 정확히 하나면 선택지와 이유를 알리고 자동으로 선택한다. 서로 material하게 다른 여러 유효 선택지가 남을 때만 질문한다.
 - **Material ambiguity**: 답이 범위, 외부에서 관찰 가능한 동작, 호환성, acceptance criteria 또는 outcome을 바꿀 때만 질문한다. 도구, 저장소 맥락, 현재 문서로 확인할 수 있는 것은 묻지 않고 해결한다.
+- **Write confirmation**: 질문에 답했다고 파일 작성에 동의한 것은 아니다. 결정 메모는 채팅에서 초안을 작성하고, 파일(PRD, 메모, spec)은 사용자가 작성과 대상 경로를 명시적으로 확인한 뒤에만 쓴다. “캡처/저장” 요청은 요청한 범위만 확인으로 본다.
+- **Question discipline**: 질문은 한 번에 하나, 왜 중요한지와 근거 있는 추천 답을 함께 제시한다. 확정/제안/미해결 결정을 분리하고, 코드·문서·artifact로 확인 가능한 사실은 묻지 않고 확인하며, 질문은 의존 순서대로 한다.
 - **Boundary**: framing은 why/what—문제, 의도, scope, outcome을 담는다. 후속 design은 how, alternatives, trade-offs를 담는다. framing 중에는 design을 확정하지 않는다.
 
 
@@ -66,6 +68,7 @@ to-spec (구 to-prd)                     → 정리된 결정을 PRD/결정 프�
 - `Use ASCII diagrams liberally` 원칙
 - 문제 공간, 현재 구조, 선택지, 리스크, unknown을 시각화하는 방식
 - 결정이 생겼을 때 자동 저장하지 않고 “캡처할까요?”라고 제안하는 태도
+- `skills/openspec-explore/SKILL.md`의 `Planning a Change` / Guardrails 아이디어: 탐색 중에는 artifact를 쓰거나 구현하지 않고, 사용자가 요청할 때만 캡처한다. 작성 확인 규칙의 근거다.
 
 특히 비주얼 측면에서 다음 패턴을 직접 반영했다.
 
@@ -174,7 +177,7 @@ to-spec (구 to-prd)                     → 정리된 결정을 PRD/결정 프�
 
 - `references/obra/superpowers/skills/brainstorming/SKILL.md`
 - `references/obra/superpowers/skills/brainstorming/visual-companion.md`
-- `references/obra/superpowers/skills/brainstorming/spec-document-reviewer-prompt.md`
+- ~~`references/obra/superpowers/skills/brainstorming/spec-document-reviewer-prompt.md`~~ (upstream에서 제거됨, `builder-check-prompt.md`로 대체됨. 이 스킬은 해당 요소를 사용하지 않음)
 - `references/Fission-AI/OpenSpec/src/core/templates/workflows/explore.ts`
 - `references/Fission-AI/OpenSpec/openspec/explorations/explore-workflow-ux.md`
 - `references/mattpocock/skills/skills/engineering/to-spec/SKILL.md`
