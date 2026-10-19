@@ -26,11 +26,12 @@
       "source": "mattpocock/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git",
-      "ref": "v1.1.0",
+      "ref": "v1.3.1",
       "skillPath": "skills/engineering/prototype/SKILL.md",
-      "skillFolderHash": "046ef7c3aae3ec1934b075b26dba1cf87c9b1d5a",
+      "skillFolderHash": "e41d92e171f074a2b6887d8f6faca4a15c83d1ca",
+      "pluginName": "mattpocock-skills",
       "installedAt": "2026-05-27T11:26:15.408Z",
-      "updatedAt": "2026-08-05T12:01:14.617Z"
+      "updatedAt": "2026-10-19T00:11:37.251Z"
     },
     "last30days": {
       "source": "mvanhorn/last30days-skill",
