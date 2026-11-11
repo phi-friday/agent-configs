@@ -65,6 +65,11 @@ manual commit으로 대체하거나 hook을 우회하지 않는다. 일반 edit 
 
 ## Reference Source
 
-이 package는 Matt Pocock의 resolving-merge-conflicts workflow를 바탕으로 한 in-progress adaptation이며, intent reconstruction과 verification을 유지하면서 mutation boundary를 명시적으로 만든다. source가 변경되면 [upstream reference](../../references/mattpocock/skills/skills/engineering/resolving-merge-conflicts/SKILL.md)를 다시 검토한다.
+이 package는 Matt Pocock의 과거 workflow를 바탕으로 독립 유지하는 adaptation이며, intent reconstruction과 verification을 유지하면서 mutation boundary를 명시적으로 만든다.
+
+- [과거 upstream 정의](https://github.com/mattpocock/skills/blob/153fc1b93de6584562765cdce299324e1ff9e661/skills/engineering/resolving-merge-conflicts/SKILL.md): 제거 직전의 실제 존재를 확인한 version에 commit을 고정했다.
+- [보관된 upstream 개요](../../references/mattpocock/skills/docs/engineering/resolving-merge-conflicts.md): 역사 설명용 자료다. upstream은 v1.3.0에서 plugin 스킬을 제거했으며 더 이상 유지하지 않고 대체 스킬도 제공하지 않는다.
+
+보관 상태가 이 로컬 스킬을 비활성화하거나 자동 operation 완료, staging, commit을 허가하지는 않는다. 로컬 실행 계약과 행위별 authorization boundary가 우선한다.
 
 원본 repository의 license notice는 root `NOTICE.md`를 따른다.

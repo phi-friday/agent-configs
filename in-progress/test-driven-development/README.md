@@ -48,6 +48,12 @@ RED → GREEN → REFACTOR
 
 See the failing behavior test before writing production code, and refactor only after the test is green.
 
+### Intentional Upstream Policy Difference
+
+This skill keeps small, behavior-preserving refactors after GREEN and its local interface-design and refactoring references. Matt Pocock's current TDD skill moves refactoring to code review; Superpowers still includes it in RED-GREEN-REFACTOR. That upstream difference does not retire our local phase or references. Behavior changes start a new RED cycle, and refactoring stops before unrelated cleanup.
+
+Seam choices follow existing requirements and repository conventions. Ask only about a materially unresolved boundary; do not add a new approval gate for every test seam.
+
 ## Reference Sources
 
 This skill is based on these references:
@@ -63,7 +69,7 @@ Review this skill again when these files change:
 - `references/mattpocock/skills/skills/engineering/tdd/tests.md`
 - `references/mattpocock/skills/skills/engineering/tdd/mocking.md`
 - `references/obra/superpowers/skills/test-driven-development/SKILL.md`
-- `references/obra/superpowers/skills/test-driven-development/testing-anti-patterns.md`
+- `references/obra/superpowers/skills/test-driven-development/writing-good-tests.md` — current guidance on concrete production breaks, independently derived expectations, and real behavior rather than source-text or mock assertions.
 
 Historical upstream paths (not current source, kept for provenance only, commit `694fa303...`):
 

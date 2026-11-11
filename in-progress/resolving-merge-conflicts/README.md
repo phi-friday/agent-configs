@@ -65,6 +65,11 @@ Do not substitute a manual commit or bypass hooks. Use compact refreshes after o
 
 ## Reference Source
 
-This package is an in-progress adaptation of Matt Pocock’s resolving-merge-conflicts workflow, retaining intent reconstruction and verification while making mutation boundaries explicit. Revisit the [upstream reference](../../references/mattpocock/skills/skills/engineering/resolving-merge-conflicts/SKILL.md) when the source changes.
+This package is an independently maintained adaptation of Matt Pocock’s historical workflow, retaining intent reconstruction and verification while making mutation boundaries explicit.
+
+- [Historical upstream definition](https://github.com/mattpocock/skills/blob/153fc1b93de6584562765cdce299324e1ff9e661/skills/engineering/resolving-merge-conflicts/SKILL.md): commit-pinned to the verified version immediately before removal.
+- [Archived upstream overview](../../references/mattpocock/skills/docs/engineering/resolving-merge-conflicts.md): historical context only. Upstream removed the plugin skill in v1.3.0, no longer maintains it, and provides no replacement.
+
+The archive does not deactivate this local skill or authorize automatic operation completion, staging, or commits. The local execution contract and its per-action authorization boundaries remain authoritative.
 
 License notices for original repositories are covered by the root `NOTICE.md`.

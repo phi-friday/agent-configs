@@ -86,11 +86,17 @@ Review this skill again when these files change:
 - `references/obra/superpowers/skills/systematic-debugging/condition-based-waiting.md`
 - `references/obra/superpowers/skills/systematic-debugging/condition-based-waiting-example.ts`
 - `references/obra/superpowers/skills/systematic-debugging/find-polluter.sh`
-- `references/obra/superpowers/skills/systematic-debugging/CREATION-LOG.md`
-- `references/obra/superpowers/skills/systematic-debugging/test-academic.md`
-- `references/obra/superpowers/skills/systematic-debugging/test-pressure-1.md`
-- `references/obra/superpowers/skills/systematic-debugging/test-pressure-2.md`
-- `references/obra/superpowers/skills/systematic-debugging/test-pressure-3.md`
+
+Upstream evaluation scenarios (provenance and skill evaluation only; not runtime instructions to install):
+
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/CREATION-LOG.md`
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/test-academic.md`
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/test-pressure-1.md`
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/test-pressure-2.md`
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/test-pressure-3.md`
+
+Additional redaction reference:
+
 - `references/obra/superpowers/skills/diagnosing-superpowers/references/redaction-policy.md`
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

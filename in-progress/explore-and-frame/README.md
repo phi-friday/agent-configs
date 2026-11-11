@@ -37,6 +37,7 @@ It does not copy `brainstorming`’s heavy approval procedure for every task, an
 - **Write confirmation**: Answering a question is not consent to write files. Decision notes are drafted in chat; any file (PRD, notes, specs) is written only after the user explicitly confirms the write and target path. A "capture/save" request confirms only the scope asked.
 - **Question discipline**: One question at a time, with why it matters and a grounded recommended answer; confirmed / proposed / unresolved decisions kept separate; facts verifiable from code, docs, or artifacts are checked, not asked; questions ordered by dependency.
 - **Boundary**: Framing captures why/what—problem, intent, scope, and outcomes. A follow-up design step captures how, alternatives, and trade-offs. Do not settle design during framing.
+- **Handoff**: When a next step or worker needs it, carry confirmed why/what, unresolved how, constraints/risks, observable verification goals, and explicit approval scope. Reuse existing artifacts; goal/scope agreement is not design, plan, implementation, or publication approval, and a handoff does not require a new planning skill or file.
 
 
 ## Elements Taken From Each Reference

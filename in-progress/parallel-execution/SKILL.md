@@ -116,6 +116,14 @@ If a task uses scratch state that survives the current dispatch or turn (for exa
 
 Consumers MUST verify those fields match the current run before reading or merging the state. Do not reuse a same-named scratch artifact from another plan or task. Ephemeral state used only within one dispatch does not need this durable identity record.
 
+### Resumable plan execution
+
+For plans spanning sessions or context resets, keep a minimal execution record in an authorized persistent location; reuse an existing durable repository or harness record rather than creating a second ledger. Do not require a ledger for short, single-pass work.
+
+Before redispatching or consuming saved completion, reconcile the record's plan/task identity, repository/worktree, source revision, actual outputs, and runtime outcomes. A saved status or job ID alone proves neither completion nor a live worker.
+
+Use [Resuming Multi-Session Plans](references/review-integration.md#resuming-multi-session-plans) for the record fields, evidence gate, and recovery rules. Recording a decision does not authorize destructive, security-sensitive, or external actions.
+
 ## Phase 3 — Dispatch In Parallel
 
 Dispatch the full independent fan-out in the same wave. "Full fan-out" means every independent slice, not one worker per tiny edit; batch small same-shape work into one slice first (Phase 1). Do not serialize independent work to satisfy an arbitrary limit, and do not hardcode a concurrency count. Split waves only for logical dependencies, shared-contract decisions, concurrent-write risk, or an active runtime boundary.

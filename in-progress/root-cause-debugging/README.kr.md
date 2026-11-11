@@ -86,11 +86,17 @@ root cause를 확인하기 전에는 retry, timeout, fallback, warning suppressi
 - `references/obra/superpowers/skills/systematic-debugging/condition-based-waiting.md`
 - `references/obra/superpowers/skills/systematic-debugging/condition-based-waiting-example.ts`
 - `references/obra/superpowers/skills/systematic-debugging/find-polluter.sh`
-- `references/obra/superpowers/skills/systematic-debugging/CREATION-LOG.md`
-- `references/obra/superpowers/skills/systematic-debugging/test-academic.md`
-- `references/obra/superpowers/skills/systematic-debugging/test-pressure-1.md`
-- `references/obra/superpowers/skills/systematic-debugging/test-pressure-2.md`
-- `references/obra/superpowers/skills/systematic-debugging/test-pressure-3.md`
+
+Upstream 평가 시나리오(출처 추적과 스킬 평가용이며 설치할 runtime 지침이 아님):
+
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/CREATION-LOG.md`
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/test-academic.md`
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/test-pressure-1.md`
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/test-pressure-2.md`
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/test-pressure-3.md`
+
+추가 redaction 참고 자료:
+
 - `references/obra/superpowers/skills/diagnosing-superpowers/references/redaction-policy.md`
 
 원본 저장소의 라이선스 고지는 루트 `NOTICE.md`를 따른다.
