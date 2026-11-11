@@ -329,6 +329,20 @@ Testing decisions는 외부에서 관찰 가능한 behavior, edge case, verifica
 - “이건 설계를 바꿉니다. decision note를 업데이트할까요?”
 - “구현에 들어갈 만큼 정리됐습니다. 먼저 계획을 쓸까요, 아니면 더 탐색할까요?”
 
+## Handoff to Design or Planning
+
+다른 단계나 worker가 탐색 결과를 필요로 할 때 새 실행 workflow 대신 짧은 boundary 요약을 전달한다.
+
+- 확정된 why/what: 문제, 의도, scope, outcome, non-goal
+- 미해결 how: 아직 열린 design 선택과 trade-off, 담당자 또는 다음 probe
+- 다음 단계가 보존해야 할 제약과 risk
+- 검증할 observable behavior와 합의된 verification boundary; 제안한 seam은 제안으로 표시
+- 승인 범위: 파일 작성이나 구현 제한을 포함해 명시적으로 허가된 사항
+
+기존 artifact와 결정을 재사용하고 저장이 허가되지 않았으면 요약은 채팅에 둔다. 목표나 scope에 동의했다고 아직 보지 않은 design, 실행 plan, 구현, 외부 게시까지 승인한 것은 아니다. 이미 명시한 승인은 유지하며 다시 묻지 않는다.
+
+이 handoff는 실행 plan이나 구현 허가가 아니다. 단순 요청에 별도 planning 스킬, 문서, 승인 절차를 강제하지 않는다.
+
 ## Completion
 
 다음 중 하나가 참이면 탐색은 완료된다.

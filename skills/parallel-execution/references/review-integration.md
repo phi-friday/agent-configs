@@ -8,6 +8,30 @@ Use the skill's dependency barrier before reading or dispatching any dependent r
 
 For persistent handoff artifacts, verify plan/task identity, repository/worktree, and source context before accepting them.
 
+## Resuming Multi-Session Plans
+
+Use a persistent execution record only when a plan spans sessions/context resets or the user requests resumability. Reuse the repository's or harness's durable record in an authorized location; do not create a duplicate ledger or impose one on short, single-pass work.
+
+Record only what recovery needs:
+
+- **Identity:** stable plan/task IDs, repository/worktree, source/spec revision, and the task's baseline revision or equivalent source identity.
+- **Progress and evidence:** pending/running/unproven/complete state, worker/result identity, actual output paths, integrated revision/range when applicable, acceptance/review evidence, and verification command, observed result, and log/artifact location tied to the verified source.
+- **Decisions:** the ruling, reason, affected task/interface, and consequence if wrong. Include deferred findings and unresolved blockers.
+- **Resume point:** the next dependency-ready work and the evidence or input still needed.
+
+Update a task to complete only after the runtime result is received, required outputs and acceptance/review gates are checked, and verification evidence covers the integrated source. A report's DONE label or a checked box is not that proof.
+
+Before dispatch after a restart:
+
+1. Match the identity header to the current plan, repository/worktree, and source context. Leave a foreign record untouched; do not reuse its task completions.
+2. Reconcile each recorded task with actual outputs, integrated changes, and saved runtime/verification evidence. Retain proven work instead of reimplementing it. If relevant source, spec, or dependencies changed, revalidate the affected evidence before relying on it.
+3. Mark a completion without required evidence as unproven. Inspect the existing work and recover the missing evidence or run the narrow missing verification; do not assume it failed or blindly redo it.
+4. Reconcile recorded running workers with the runtime's supported result/history channels. A persisted job ID is not proof of a live worker, and a missing live job is not proof its output was lost. Locate a settled result or actual output before deciding whether redispatch is necessary; do not poll.
+5. Resume dependency-ready work. Keep consumers of an unproven producer blocked, but continue unrelated ready tasks. Record the next resume point and blockers.
+
+A ledger is recovery evidence, not fresh verification for changed code, final integration proof, or permission to commit, push, publish, delete, or perform security-sensitive actions. Follow the existing scope and safety gates; keep the record until its consumers no longer need it.
+
+
 
 ## Read Every Result First
 

@@ -48,6 +48,12 @@ RED → GREEN → REFACTOR
 
 See the failing behavior test before writing production code, and refactor only after the test is green.
 
+### Intentional Upstream Policy Difference
+
+This skill keeps small, behavior-preserving refactors after GREEN and its local interface-design and refactoring references. Matt Pocock's current TDD skill moves refactoring to code review; Superpowers still includes it in RED-GREEN-REFACTOR. That upstream difference does not retire our local phase or references. Behavior changes start a new RED cycle, and refactoring stops before unrelated cleanup.
+
+Seam choices follow existing requirements and repository conventions. Ask only about a materially unresolved boundary; do not add a new approval gate for every test seam.
+
 ## Reference Sources
 
 This skill is based on these references:
@@ -63,7 +69,7 @@ Review this skill again when these files change:
 - `references/mattpocock/skills/skills/engineering/tdd/tests.md`
 - `references/mattpocock/skills/skills/engineering/tdd/mocking.md`
 - `references/obra/superpowers/skills/test-driven-development/SKILL.md`
-- `references/obra/superpowers/skills/test-driven-development/testing-anti-patterns.md`
+- `references/obra/superpowers/skills/test-driven-development/writing-good-tests.md` — current guidance on concrete production breaks, independently derived expectations, and real behavior rather than source-text or mock assertions.
 
 Historical upstream paths (not current source, kept for provenance only, commit `694fa303...`):
 
@@ -76,8 +82,8 @@ Historical upstream paths (not current source, kept for provenance only, commit 
 
 Published against these submodule commits.
 
-- `references/mattpocock/skills`: `b8be62ffacb0118fa3eaa29a0923c87c8c11985c`
-- `references/obra/superpowers`: `f2cbfbefebbfef77321e4c9abc9e949826bea9d7`
+- `references/mattpocock/skills`: `4ae2317ddb22b046e26455e4f9c9b3aaaf62212d`
+- `references/obra/superpowers`: `22f0b463e7a5e579904dd6211a520321035526f7`
 <!-- publish_skills:reference-commits:end -->
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

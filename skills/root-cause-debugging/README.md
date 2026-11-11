@@ -86,11 +86,17 @@ Review this skill again when these files change:
 - `references/obra/superpowers/skills/systematic-debugging/condition-based-waiting.md`
 - `references/obra/superpowers/skills/systematic-debugging/condition-based-waiting-example.ts`
 - `references/obra/superpowers/skills/systematic-debugging/find-polluter.sh`
-- `references/obra/superpowers/skills/systematic-debugging/CREATION-LOG.md`
-- `references/obra/superpowers/skills/systematic-debugging/test-academic.md`
-- `references/obra/superpowers/skills/systematic-debugging/test-pressure-1.md`
-- `references/obra/superpowers/skills/systematic-debugging/test-pressure-2.md`
-- `references/obra/superpowers/skills/systematic-debugging/test-pressure-3.md`
+
+Upstream evaluation scenarios (provenance and skill evaluation only; not runtime instructions to install):
+
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/CREATION-LOG.md`
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/test-academic.md`
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/test-pressure-1.md`
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/test-pressure-2.md`
+- `references/obra/superpowers/tests/systematic-debugging/pressure-scenarios/test-pressure-3.md`
+
+Additional redaction reference:
+
 - `references/obra/superpowers/skills/diagnosing-superpowers/references/redaction-policy.md`
 
 <!-- publish_skills:reference-commits:start -->
@@ -98,8 +104,8 @@ Review this skill again when these files change:
 
 Published against these submodule commits.
 
-- `references/mattpocock/skills`: `b8be62ffacb0118fa3eaa29a0923c87c8c11985c`
-- `references/obra/superpowers`: `f2cbfbefebbfef77321e4c9abc9e949826bea9d7`
+- `references/mattpocock/skills`: `4ae2317ddb22b046e26455e4f9c9b3aaaf62212d`
+- `references/obra/superpowers`: `22f0b463e7a5e579904dd6211a520321035526f7`
 <!-- publish_skills:reference-commits:end -->
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

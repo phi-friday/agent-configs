@@ -37,6 +37,7 @@ to-spec (구 to-prd)                     → 정리된 결정을 PRD/결정 프�
 - **Write confirmation**: 질문에 답했다고 파일 작성에 동의한 것은 아니다. 결정 메모는 채팅에서 초안을 작성하고, 파일(PRD, 메모, spec)은 사용자가 작성과 대상 경로를 명시적으로 확인한 뒤에만 쓴다. “캡처/저장” 요청은 요청한 범위만 확인으로 본다.
 - **Question discipline**: 질문은 한 번에 하나, 왜 중요한지와 근거 있는 추천 답을 함께 제시한다. 확정/제안/미해결 결정을 분리하고, 코드·문서·artifact로 확인 가능한 사실은 묻지 않고 확인하며, 질문은 의존 순서대로 한다.
 - **Boundary**: framing은 why/what—문제, 의도, scope, outcome을 담는다. 후속 design은 how, alternatives, trade-offs를 담는다. framing 중에는 design을 확정하지 않는다.
+- **Handoff**: 다음 단계나 worker가 필요로 할 때 확정된 why/what, 미해결 how, 제약/risk, observable 검증 목표, 명시적 승인 범위를 전달한다. 기존 artifact를 재사용하며 목표/scope 동의는 design, plan, 구현, 게시 승인이 아니다. handoff 때문에 새 planning 스킬이나 파일을 요구하지 않는다.
 
 
 ## 레퍼런스별로 가져온 요소

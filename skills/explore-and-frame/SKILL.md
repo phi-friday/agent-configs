@@ -329,6 +329,20 @@ Examples:
 - “This changes the design. Should I update the decision note?”
 - “We have enough to implement. Do you want a plan first or should we keep exploring?”
 
+## Handoff to Design or Planning
+
+When another step or worker needs the exploration outcome, pass a compact boundary summary rather than a new execution workflow:
+
+- confirmed why/what: problem, intent, scope, outcomes, and non-goals
+- unresolved how: design choices and trade-offs still open, with an owner or next probe
+- constraints and risks the next step must preserve
+- observable behaviors to verify and any agreed verification boundaries; mark proposed seams as proposed
+- approval scope: what was explicitly authorized, including any file-writing or implementation limits
+
+Reuse existing artifacts and decisions; keep the summary in chat unless saving it is authorized. Agreement on goals or scope does not approve an unseen design, an execution plan, implementation, or external publication. Preserve explicit approvals already given rather than asking for them again.
+
+This handoff is not an execution plan or permission to implement. Do not require a separate planning skill, document, or approval ceremony for a simple request.
+
 ## Completion
 
 Exploration is complete when one of these is true:

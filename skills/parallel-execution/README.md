@@ -26,7 +26,7 @@ parallel-execution/
 - `README.kr.md`: Korean translation of this README.
 - `references/task-decomposition.md`: Criteria for separating parallelizable tasks from tasks that must remain sequential.
 - `references/subagent-prompts.md`: Criteria and templates for self-contained subagent assignments.
-- `references/review-integration.md`: Standards for reviewing subagent results, checking conflicts, and doing final verification.
+- `references/review-integration.md`: Standards for reviewing subagent results, resuming multi-session plans from evidence, checking conflicts, and doing final verification.
 
 ## Scope
 
@@ -53,6 +53,7 @@ Subagents perform and report on their own tasks. The controller performs integra
 - Batch small same-shape work into one slice per worker (the reviewer still checks each file); record the conflict gate as a task-pair table; workers must not delegate further; reviews list a "Declined to judge" section.
 - Prefer readable path/reference handoffs over pasting content; with isolated worktrees/checkouts, keep handoff files at an absolute path outside the repo and integrate through the controller; never poll or sleep-loop, wait for the runtime's completion signal and reconcile dispatched workers against results.
 - Large review slices may optionally use a read-only reviewer. Every handoff must be readable from the receiver's execution context and workspace, identify persistent artifacts, and assign cleanup ownership.
+- For multi-session/context-reset plans, reuse an authorized durable execution record with identity, source-bound completion evidence, rulings, and the next dependency-ready task. Reconcile saved states before redispatch; leave foreign records untouched and treat missing evidence as unproven. Short, single-pass work needs no ledger.
 
 ## Reference Sources
 
@@ -79,8 +80,8 @@ Review this skill again when these files change:
 
 Published against these submodule commits.
 
-- `references/mattpocock/skills`: `b8be62ffacb0118fa3eaa29a0923c87c8c11985c`
-- `references/obra/superpowers`: `f2cbfbefebbfef77321e4c9abc9e949826bea9d7`
+- `references/mattpocock/skills`: `4ae2317ddb22b046e26455e4f9c9b3aaaf62212d`
+- `references/obra/superpowers`: `22f0b463e7a5e579904dd6211a520321035526f7`
 <!-- publish_skills:reference-commits:end -->
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

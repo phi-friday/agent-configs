@@ -37,6 +37,7 @@ It does not copy `brainstorming`’s heavy approval procedure for every task, an
 - **Write confirmation**: Answering a question is not consent to write files. Decision notes are drafted in chat; any file (PRD, notes, specs) is written only after the user explicitly confirms the write and target path. A "capture/save" request confirms only the scope asked.
 - **Question discipline**: One question at a time, with why it matters and a grounded recommended answer; confirmed / proposed / unresolved decisions kept separate; facts verifiable from code, docs, or artifacts are checked, not asked; questions ordered by dependency.
 - **Boundary**: Framing captures why/what—problem, intent, scope, and outcomes. A follow-up design step captures how, alternatives, and trade-offs. Do not settle design during framing.
+- **Handoff**: When a next step or worker needs it, carry confirmed why/what, unresolved how, constraints/risks, observable verification goals, and explicit approval scope. Reuse existing artifacts; goal/scope agreement is not design, plan, implementation, or publication approval, and a handoff does not require a new planning skill or file.
 
 
 ## Elements Taken From Each Reference
@@ -192,9 +193,9 @@ Review this skill again when these files change:
 
 Published against these submodule commits.
 
-- `references/Fission-AI/OpenSpec`: `fd92ccca74cf3fe503faba59d1d862c7a9cd3581`
-- `references/mattpocock/skills`: `b8be62ffacb0118fa3eaa29a0923c87c8c11985c`
-- `references/obra/superpowers`: `f2cbfbefebbfef77321e4c9abc9e949826bea9d7`
+- `references/Fission-AI/OpenSpec`: `a959be77cf045ea3156dc5089c9e2f1d6ce9ce70`
+- `references/mattpocock/skills`: `4ae2317ddb22b046e26455e4f9c9b3aaaf62212d`
+- `references/obra/superpowers`: `22f0b463e7a5e579904dd6211a520321035526f7`
 <!-- publish_skills:reference-commits:end -->
 
 ## License Note

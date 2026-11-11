@@ -116,6 +116,14 @@ assignment template은 `references/subagent-prompts.md`를 사용한다.
 
 Consumer는 state를 읽거나 merge하기 전에 이 field들이 현재 실행과 일치하는지 확인해야 한다. 다른 plan이나 task에서 만든 같은 이름의 scratch artifact를 재사용하지 않는다. 한 dispatch 안에서만 사용하는 ephemeral state에는 이 durable identity 기록이 필요하지 않다.
 
+### 재개 가능한 계획 실행
+
+여러 session이나 context reset에 걸친 plan은 허가된 persistent 위치에 최소 실행 기록을 유지한다. 이미 durable한 repository/harness 기록이 있으면 별도 ledger를 중복 생성하지 않고 재사용한다. 짧은 일회성 작업에는 ledger를 강제하지 않는다.
+
+재dispatch하거나 저장된 완료 상태를 소비하기 전에 기록의 plan/task identity, repository/worktree, source revision, 실제 output, runtime outcome을 대조한다. 저장된 status나 job ID만으로 완료 또는 worker의 생존이 증명되지는 않는다.
+
+기록 field, 증거 gate, 복구 규칙은 [Resuming Multi-Session Plans](references/review-integration.md#resuming-multi-session-plans)를 따른다. 결정을 기록했다고 destructive/security-sensitive/external action이 허가되지는 않는다.
+
 ## Phase 3 — 병렬 Dispatch
 
 독립 fan-out 전체를 같은 wave에서 dispatch한다. "전체 fan-out"은 독립 slice 전부를 뜻하며 작은 edit마다 worker 하나를 뜻하지 않는다. 작고 형태가 같은 작업은 먼저 하나의 slice로 묶는다(Phase 1). 임의의 limit을 맞추려고 독립 작업을 순차화하지 않으며 concurrency count를 hardcode하지 않는다. 논리적 dependency, shared-contract 결정, concurrent-write risk, 또는 active runtime boundary가 있을 때만 wave를 나눈다.

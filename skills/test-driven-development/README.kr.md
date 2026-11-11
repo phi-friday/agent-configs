@@ -48,6 +48,12 @@ RED → GREEN → REFACTOR
 
 production code를 쓰기 전에 실패하는 behavior test를 먼저 보고, green 이후에만 refactor한다.
 
+### 의도적으로 유지하는 Upstream 정책 차이
+
+이 스킬은 GREEN 이후의 작고 behavior-preserving한 refactor와 로컬 interface-design/refactoring 참조를 유지한다. Matt Pocock의 현재 TDD 스킬은 refactor를 code review로 옮겼지만 Superpowers는 RED-GREEN-REFACTOR에 포함한다. 이 upstream 차이는 우리 단계나 로컬 참조의 폐기 사유가 아니다. behavior 변경은 새 RED cycle로 시작하고 무관한 cleanup으로 범위가 넓어지기 전에 refactor를 멈춘다.
+
+seam 선택은 기존 요구사항과 저장소 관례를 따른다. material하게 미해결인 boundary만 질문하며 test seam마다 새 승인 gate를 추가하지 않는다.
+
 ## 레퍼런스 출처
 
 이 스킬은 다음 레퍼런스를 바탕으로 정리했다.
@@ -63,7 +69,7 @@ production code를 쓰기 전에 실패하는 behavior test를 먼저 보고, gr
 - `references/mattpocock/skills/skills/engineering/tdd/tests.md`
 - `references/mattpocock/skills/skills/engineering/tdd/mocking.md`
 - `references/obra/superpowers/skills/test-driven-development/SKILL.md`
-- `references/obra/superpowers/skills/test-driven-development/testing-anti-patterns.md`
+- `references/obra/superpowers/skills/test-driven-development/writing-good-tests.md` — 구체적인 production break, 독립적으로 도출한 기대값, source-text/mock assertion 대신 실제 behavior를 검증하는 현재 지침.
 
 과거 upstream 경로(현재 소스는 아님, 이력 저장용 `694fa303...`):
 
