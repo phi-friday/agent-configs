@@ -42,6 +42,16 @@
       "skillFolderHash": "954f0a2ca73a06dc03940c70c2f1427612a5f093",
       "installedAt": "2026-06-07T14:50:06.561Z",
       "updatedAt": "2026-07-10T15:31:27.278Z"
+    },
+    "modern-web-guidance": {
+      "source": "GoogleChrome/modern-web-guidance",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/GoogleChrome/modern-web-guidance.git",
+      "commit": "2b4aa13a72dd47cd135b06ce5abfccd92e19b24f",
+      "skillPath": "skills/modern-web-guidance/SKILL.md",
+      "skillFolderHash": "94cd548883b7cd735ee0d2bdd723c68a212a0933",
+      "installedAt": "2026-11-26T11:51:17.532Z",
+      "updatedAt": "2026-11-26T11:51:17.532Z"
     }
   },
   "dismissed": {
@@ -49,16 +59,17 @@
   },
   "lastSelectedAgents": [
     "amp",
-    "antigravity",
-    "antigravity-cli",
     "cline",
     "codex",
     "cursor",
-    "deepagents",
+    "droid",
+    "fx",
     "gemini-cli",
     "github-copilot",
+    "kilo",
     "kimi-code-cli",
     "opencode",
+    "pi",
     "warp",
     "zed"
   ]
