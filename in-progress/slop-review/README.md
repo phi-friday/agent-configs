@@ -6,9 +6,13 @@ An in-progress skill for reviewing code that adds complexity without a demonstra
 
 ## Try It
 
-Ask the agent to read [SKILL.md](SKILL.md) and give it a diff or file scope:
+Ask the agent to read [SKILL.md](SKILL.md) and name a file, directory, module, repository, or change to review. An audit works without a diff.
 
-> Review this diff for slop. Show what to fix, what to keep, and where you need more evidence. Include the case coverage. Do not edit.
+> Audit the current code in `src/importer/` for slop, including unchanged files. Show what to fix, what to keep, and where you need more evidence. Include the case coverage. Do not edit.
+
+If you want to review only a change, say so explicitly:
+
+> Review this diff for slop. Read callers and tests for context, and report problems caused or exposed by the change. Do not edit.
 
 Ask for improvements explicitly to let the agent apply confirmed changes. For example, a test that asserts an exact log message may be brittle; if an alert depends on that wording, the test protects a real contract.
 

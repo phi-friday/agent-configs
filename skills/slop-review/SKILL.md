@@ -1,6 +1,6 @@
 ---
 name: slop-review
-description: "Use to review a diff or code for low-value complexity, brittle contracts, or tests that lock down incidental details, and to decide what to keep or simplify. 코드·diff에서 가치 없는 복잡성, 취약한 계약, 구현 세부사항에 묶인 테스트를 찾아 수정 여부를 판단할 때."
+description: "Use to audit existing code in a file, module, or repository, or to review a change, for low-value complexity, brittle contracts, and tests tied to incidental details. 기존 코드나 변경 사항에서 불필요한 복잡성, 취약한 계약, 구현 세부사항에 묶인 테스트를 찾아 수정 여부를 판단할 때."
 ---
 
 # Slop Review
@@ -15,11 +15,17 @@ Find code that costs more to maintain than it gives its callers. Judge observabl
 
 ## Use When
 
-Use this skill to review a diff, audit a component for unnecessary complexity, or simplify code and tests without losing useful behavior. It is not an authorship detector or a substitute for diagnosing a failing system.
+Use this skill to audit existing code, review a change, or simplify code and tests without losing useful behavior. It is not an authorship detector or a substitute for diagnosing a failing system.
 
 ## Phase 1 — Establish Scope and Contracts
 
-Use the diff or files the user named. If no target is named, use the active diff; ask for a target if the diff is absent or ambiguous. Inspect relevant callers, tests, and contracts beyond the touched lines when needed for evidence. Keep the findings within the review scope.
+Choose the scope from the request, not from Git status.
+
+- **Existing-code audit:** Honor any named file, directory, module, or repository. Inspect the current code, including unchanged files. An existing diff can provide context but does not limit the audit; an empty diff is not a blocker.
+- **Change review:** Use the named comparison or the active diff when it represents the requested change. Inspect callers, tests, and contracts beyond the touched lines for evidence, but report only issues introduced or exposed by the change. If you cannot identify the requested change, ask for the comparison rather than reviewing an unrelated diff.
+- **Audit without a named scope:** Map the project briefly. Start with the whole project if it is small enough to assess, or a clearly relevant component, and state that scope. If there is no clear starting point, ask which area to prioritize; do not substitute the active diff for the audit.
+
+Break broad audits into components. Report the areas actually assessed and those still outstanding. Assess each of the ten cases across the scope you claim; do not count a sampled component as repository-wide coverage.
 
 Identify what must survive a cleanup: caller-visible behavior and errors, public and persisted formats, intentional lifecycle effects, and operational signals someone relies on. A search limited to the repository cannot exclude external consumers of a public API.
 
@@ -29,7 +35,7 @@ Work through the **Case Coverage Checklist** below. For each case, read its guid
 
 Mark each assessed case **checked**, including a justified **Not applicable**. A checked box records coverage, not a finding or a verified fix. Add a short outcome: **No finding** with the evidence considered, **Not applicable** with the reason the case’s subject is absent, or a reference to the relevant candidate decisions.
 
-Leave the box **unchecked** if you could not assess the case, and name the blocker. For example, absent parsing code in a fully inspected test-only diff can justify a checked **Not applicable**; a test file in scope that you cannot read does not. If you assessed the case but lack a decisive fact about one candidate, record that candidate as **Needs evidence**, not a confirmed finding.
+Leave the box **unchecked** if you could not assess the case, and name the blocker. For example, absent parsing code in a fully inspected set of test files can justify a checked **Not applicable**; a test file in scope that you cannot read does not. If you assessed the case but lack a decisive fact about one candidate, record that candidate as **Needs evidence**, not a confirmed finding.
 
 ## Phase 3 — Decide What to Change
 
