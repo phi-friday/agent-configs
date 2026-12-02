@@ -19,8 +19,8 @@
 ## 파일 구성
 
 - [SKILL.md](SKILL.md)와 [SKILL.kr.md](SKILL.kr.md)는 같은 작업 흐름과 케이스 점검 체크리스트를 담고 있습니다.
-- `references/`에는 원문 케이스마다 가이드를 하나씩 둡니다. 하위 항목인 **Insanity-Driven Tests**도 별도 가이드입니다. 각 가이드는 실제 Before/After 코드로 무엇이 문제인지, 왜 그렇게 고치는지, 어떻게 검증하는지를 보여줍니다. [약한 테스트 단언](references/paranoia-driven-tests.md#code-example)이나 [XML 파싱](references/parsing-xml-with-regexes.md#code-example) 예시부터 볼 수 있습니다.
+- `references/`에는 원문 케이스마다 가이드를 하나씩 둡니다. 하위 항목인 **Insanity-Driven Tests**도 별도 가이드입니다. 각 가이드는 해당 케이스의 원문 코드 블록을 인용하고, 수정 방향과 검증 방법은 별도로 설명합니다. [약한 테스트 단언](references/paranoia-driven-tests.md#code-example)이나 [XML 파싱](references/parsing-xml-with-regexes.md#code-example) 예시부터 볼 수 있습니다.
 
 ## 출처
 
-Ohad Ravid의 [The Big List of Slop](https://ohadravid.github.io/posts/2026-11-list-of-slop/)을 바탕으로 작성했습니다. 케이스 이름은 원문에서 가져왔고, 가이드는 해당 아이디어를 코드 리뷰에 적용할 수 있도록 정리했습니다. 우선순위는 원문 등급 대신 실제 코드에 미치는 영향으로 판단합니다.
+Ohad Ravid의 [The Big List of Slop](https://ohadravid.github.io/posts/2026-11-list-of-slop/)을 바탕으로 작성했습니다. 케이스 이름과 코드 예시는 원문에서 가져왔습니다. 코드 블록은 원문 순서대로 인용했으며, 줄 끝 공백과 블록 앞뒤의 빈 줄만 정리했습니다. 원문에 없는 Before나 After를 덧붙이지 않았습니다. 탐지·수정·검증 설명은 이 스킬의 해설이며, 저장소의 MIT 라이선스가 원문 발췌에 적용되는 것은 아닙니다. 우선순위는 원문 등급 대신 실제 코드에 미치는 영향으로 판단합니다.

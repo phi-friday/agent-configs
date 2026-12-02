@@ -1,40 +1,40 @@
 # Disposable Reusable {Closure,Struct,Interface}
 
-A one-use closure, struct, or interface can add indirection without naming a useful concept or protecting a boundary.
+A one-use closure, struct, or interface adds indirection without necessarily naming useful behavior or protecting a boundary.
 
-[Source case](https://ohadravid.github.io/posts/2026-11-list-of-slop/#-disposable-reusable-closurestructinterface)
+[Source case in Ohad Ravid’s *The Big List of Slop*](https://ohadravid.github.io/posts/2026-11-list-of-slop/#-disposable-reusable-closurestructinterface)
 
 ## Recognize the Pattern
 
-A closure that only forwards its argument to the same service method may force the reader to jump to an extra definition. One use is not proof of waste: a well-named extraction can make a complex operation readable, enforce an invariant, or provide a real substitution boundary. Inspect captures, evaluation timing, identity, visibility, and side effects; a closure that captures a snapshot may not be equivalent to inline code that reads current state.
+The source shows a local Rust conversion helper and a Go closure that forwards directly to `s.actuallyDoSomething`. One use alone does not make a helper unnecessary. Examine whether it owns a useful concept, capture, lifecycle, or substitution boundary.
 
 ## Decide What to Change
 
-Keep a one-use abstraction whose purpose can be named. Inline a pass-through helper when that makes the caller clearer and preserves its behavior. If an existing abstraction already supplies the required behavior, prefer it over a second wrapper.
+Inline a pass-through only if it makes the caller easier to follow and preserves behavior. In the Go example, the loop can call the method directly if forwarding is the closure’s only purpose. Keep the extraction if it names an important operation or protects a real boundary.
 
 ## Code Example
 
-The application supplies a `processor` with a `normalize` method. A local closure forwards one argument unchanged; it is not a separate boundary or a deferred operation.
+Code excerpts from the linked case, in the order they appear in the article.
 
-### Before
+### A local conversion helper in Rust
 
-```python
-def normalize_items(processor, items):
-    def normalize(item):
-        return processor.normalize(item)
-
-    return [normalize(item) for item in items]
+```rust
+let make_i32 = |v| { v as i32 };
+return optional_string.map(|s| make_i32(&s))
 ```
 
-### After
+### A forwarding closure in Go
 
-```python
-def normalize_items(processor, items):
-    return [processor.normalize(item) for item in items]
+```go
+process := func(x int) {
+    s.actuallyDoSomething(x)
+}
+
+for _, item := range items {
+    process(item)
+}
 ```
-
-The direct call gives the same values in the same order, with one call to the processor for each item. Keep an extraction when it names a real operation, handles lifecycle, or deliberately captures state to use later.
 
 ## Verify the Change
 
-Exercise the affected caller. In the closure example, check evaluation count, timing, captured values, and observable side effects as applicable. Confirm that any required substitution seam or supported interface still works.
+Exercise the caller and verify evaluation count, order, captures, and observable effects as applicable. Preserve any supported interface or deliberate test seam.

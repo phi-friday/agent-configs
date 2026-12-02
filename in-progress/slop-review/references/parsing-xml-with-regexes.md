@@ -1,45 +1,40 @@
 # Parsing XML with Regexes
 
-Regex extraction or chained replacements can implement part of a structured format by assuming one particular spelling or layout.
+Regex extraction and chained replacements assume one representation of a structured format without handling the format itself.
 
-[Source case](https://ohadravid.github.io/posts/2026-11-list-of-slop/#-parsing-xml-with-regexes)
+[Source case in Ohad Ravid’s *The Big List of Slop*](https://ohadravid.github.io/posts/2026-11-list-of-slop/#-parsing-xml-with-regexes)
 
 ## Recognize the Pattern
 
-Trace the value back to its producer and identify the variation the contract permits. A regex that extracts text from a `<name>` element may return the literal `&amp;` instead of an ampersand or take a nested element with the same name. A regex that checks a bounded token after parsing is a separate responsibility. Establish the intended error behavior for malformed input before replacing the existing code.
+Despite the section title, the source examples are a regex searching a JSON string and a Terraform expression that combines manual escaping with URL encoding. Trace the format at each boundary; a check of an already parsed token is different from decoding or encoding the whole document.
 
 ## Decide What to Change
 
-Keep data structured across the producer and consumer if that removes an unnecessary round trip. Otherwise use a maintained parser, serializer, or encoder for the exact format and context. For the XML example, decode with the XML parser and select the name at its expected path; keep a token check only when it does not have to understand the enclosing syntax.
+Avoid turning structured values into strings and then reparsing them when the producer can pass structured data. Otherwise use the format’s parser or encoder. In the Terraform example, first establish what inner format must be escaped and how the resulting text is used in the URL; one generic replacement cannot be assumed to match both contracts.
 
 ## Code Example
 
-The application expects the text of a direct child `<name>`, or `None` if there is no such child. Malformed XML should be rejected.
+Code excerpts from the linked case, in the order they appear in the article.
 
-### Before
-
-```python
-import re
-
-
-def read_name(document: str) -> str | None:
-    match = re.search(r"<name>(.*?)</name>", document)
-    return match.group(1) if match else None
-```
-
-### After
+### Extracting a field from a JSON string
 
 ```python
-import xml.etree.ElementTree as ET
-
-
-def read_name(document: str) -> str | None:
-    root = ET.fromstring(document)
-    return root.findtext("name")
+data = '{"name": "Bob"}'
+name = re.search(r'"name"\s*:\s*"([^"]*)"', data).group(1)
 ```
 
-For `<person><name>A &amp; B</name></person>`, the original returns `"A &amp; B"`; the parser returns `"A & B"`. The parser also ignores names nested below another child and rejects malformed XML. Keep regex for bounded tokens when it does not have to understand the document structure.
+### Chained replacements inside URL encoding
+
+```terraform
+replace(
+    var.some_url,
+    var.some_str_template,
+    urlencode(
+        replace(replace(replace(var.some_value, "\\", "\\\\"), "\"", "\\\""), "\n", "\\n")
+    )
+)
+```
 
 ## Verify the Change
 
-Compare representative valid variants, including escapes, nesting, or optional elements as applicable. Exercise malformed input against the intended error contract and confirm that any generated output is still compatible with downstream readers.
+Try valid input with escaped quotes, backslashes, and other variation allowed by the format. Check malformed input and compare the output as read by its actual consumer.

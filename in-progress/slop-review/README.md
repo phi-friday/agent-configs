@@ -19,8 +19,8 @@ Ask for improvements explicitly to let the agent apply confirmed changes. For ex
 ## Files
 
 - [SKILL.md](SKILL.md) and [SKILL.kr.md](SKILL.kr.md) describe the same workflow and contain the case coverage checklist.
-- `references/` has one guide per source case, including the nested **Insanity-Driven Tests** case. Each guide includes a concrete Before/After code example, the reason for the change, and how to verify it. Start with the [weak assertion example](references/paranoia-driven-tests.md#code-example) or the [XML parsing example](references/parsing-xml-with-regexes.md#code-example).
+- `references/` has one guide per source case, including the nested **Insanity-Driven Tests** case. Each guide quotes the article’s code blocks for that case and separately explains what to change and how to verify it. Start with the [weak assertion example](references/paranoia-driven-tests.md#code-example) or the [XML parsing example](references/parsing-xml-with-regexes.md#code-example).
 
 ## Source
 
-Inspired by Ohad Ravid’s [The Big List of Slop](https://ohadravid.github.io/posts/2026-11-list-of-slop/). The case names come from the post; the guides adapt the ideas for code review. Judge severity from the effect on the code under review, not the post’s ratings.
+Inspired by Ohad Ravid’s [The Big List of Slop](https://ohadravid.github.io/posts/2026-11-list-of-slop/). The case names and code examples come from the article. The code blocks are quoted in source order, with only trailing whitespace and surrounding blank lines removed. A missing before or after is not filled in. The detection, improvement, and verification guidance is this skill’s own commentary. The repository’s MIT license does not relicense the excerpts. Judge severity from the effect on the code under review, not the post’s ratings.

@@ -1,45 +1,33 @@
 # Thesaurus-Oriented Naming
 
-Different words for one domain concept make readers look for a distinction that might not exist. The issue is the competing terms, not their length.
+Several words for the same concept, or qualifiers without a meaningful contrast, make readers infer distinctions that do not exist.
 
-[Source case](https://ohadravid.github.io/posts/2026-11-list-of-slop/#-thesaurus-oriented-naming)
+[Source case in Ohad Ravid’s *The Big List of Slop*](https://ohadravid.github.io/posts/2026-11-list-of-slop/#-thesaurus-oriented-naming)
 
 ## Recognize the Pattern
 
-Trace names through definitions, callers, and the team’s domain language. If `member` and `user` refer to the same entity, readers may spend time looking for a difference. If membership actually describes a user’s relationship with a group, keep both terms. Treat qualifiers the same way: keep one only if its contrast conveys something real.
+The source prefers `connect` and `Connection` over synonyms when all callers mean the same thing. It considers `connect_mid` and `MiddleConnection` only for a real connection variant. Trace the codebase’s definitions and calls before concluding two labels mean the same thing.
 
 ## Decide What to Change
 
-Use the established domain term for private names that describe the same concept. For example, rename a private `memberEmail` to `userEmail` only when there is no membership distinction. Preserve public API names, persisted keys, and configuration names unless a migration is approved.
+Use the established domain term for one concept. Keep a qualifier when callers need it to distinguish two real behaviors or roles. Preserve public names, stored keys, and configuration unless a migration is approved.
 
 ## Code Example
 
-The application’s domain calls the recipient a `user`. The private helper introduces `member` without representing membership; the `user` object already has an `email`.
+Code excerpts from the linked case, in the order they appear in the article.
 
-### Before
-
-```python
-def build_notice(user):
-    return f"Notice sent to {_member_email(user)}"
-
-
-def _member_email(user):
-    return user.email
-```
-
-### After
+### The ordinary term
 
 ```python
-def build_notice(user):
-    return f"Notice sent to {_user_email(user)}"
-
-
-def _user_email(user):
-    return user.email
+def connect(source, dest) -> Connection: ...
 ```
 
-Only the terminology changes; the same user produces the same notice. If a member is a user with a specific group relationship, keep the distinction rather than renaming both to the same thing.
+### A qualifier for a real distinction
+
+```python
+def connect_mid(source, dest) -> MiddleConnection: ...
+```
 
 ## Verify the Change
 
-Check definitions, call sites, and documentation for consistent language. Run the affected checks and confirm that real distinctions and external spellings remain intact.
+Check that definitions, call sites, and docs use consistent words, distinct concepts remain distinct, and no external spelling changed unintentionally.

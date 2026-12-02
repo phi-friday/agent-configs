@@ -31,7 +31,7 @@ Identify what must survive a cleanup: caller-visible behavior and errors, public
 
 ## Phase 2 — Assess All Ten Cases
 
-Work through the **Case Coverage Checklist** below. For each case, read its guide and assess the scoped code using the evidence it calls for. Use the Before/After code example to compare the contract and behavior, not as a rewrite to apply automatically. Search can locate candidates, but read the relevant code and contracts before deciding; the absence of a keyword is not a negative result.
+Work through the **Case Coverage Checklist** below. For each case, read its guide and assess the scoped code using the evidence it calls for. Use the quoted source examples to recognize the pattern. Some are incomplete sketches; assess your code against its own contracts rather than treating the excerpts as runnable fixes. Search can locate candidates, but read the relevant code and contracts before deciding; the absence of a keyword is not a negative result.
 
 Mark each assessed case **checked**, including a justified **Not applicable**. A checked box records coverage, not a finding or a verified fix. Add a short outcome: **No finding** with the evidence considered, **Not applicable** with the reason the case’s subject is absent, or a reference to the relevant candidate decisions.
 

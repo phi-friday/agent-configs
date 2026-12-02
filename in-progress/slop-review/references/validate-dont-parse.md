@@ -1,62 +1,53 @@
 # Validate, Don’t Parse
 
-Code prepares a value for a required invariant, but consumers recheck it because the guarantee does not travel with the value.
+A producer establishes a property, but downstream code rechecks it because the value itself does not carry the guarantee.
 
-[Source case](https://ohadravid.github.io/posts/2026-11-list-of-slop/#-validate-dont-parse)
+[Source case in Ohad Ravid’s *The Big List of Slop*](https://ohadravid.github.io/posts/2026-11-list-of-slop/#-validate-dont-parse)
 
 ## Recognize the Pattern
 
-Follow the value from every producer to the consumer that needs the invariant. If an internal producer already constructs positive IDs and the values cannot change, each consumer testing positivity may be redundant. However, a route that accepts arbitrary IDs from a request must still reject invalid input. Also look for alternate constructors and mutation between validation and use.
+The source shows a sorted list passed to `bisect`, then a patch that sorts a copy just to assert the original order. Trace how the list is constructed and whether it can be mutated or replaced before the search. Do not mistake a necessary check on untrusted input for a redundant internal check.
 
 ## Decide What to Change
 
-Remove a repeat check when construction and local flow already guarantee the property. If several consumers depend on it, enforce the invariant at parsing or construction and carry it in an immutable value or a type that controls construction. Keep validation wherever the guarantee does not hold. Do not replace rejection with silent normalization unless the contract explicitly requires it.
+If the producer and local flow already guarantee order, remove only the redundant check. If more than one producer or caller needs the guarantee, establish it at the boundary and carry it in a type or representation that preserves it. The source’s `SortedVec` is a type sketch: a real implementation must control construction and any mutation that could break ordering.
 
 ## Code Example
 
-A request supplies a user ID as text. Downstream lookup code needs a positive integer.
+Code excerpts from the linked case, in the order they appear in the article.
 
-### Before
-
-```python
-def parse_user_id(raw: str) -> int:
-    value = int(raw)
-    if value <= 0:
-        raise ValueError("user ID must be positive")
-    return value
-
-
-def lookup_key(user_id: int) -> str:
-    if user_id <= 0:
-        raise ValueError("user ID must be positive")
-    return f"user:{user_id}"
-```
-
-### After
+### Sorted data used by the caller
 
 ```python
-from dataclasses import dataclass
+def make_sorted_list():
+    return [1,2,4]
 
-
-@dataclass(frozen=True)
-class UserId:
-    value: int
-
-    def __post_init__(self) -> None:
-        if type(self.value) is not int or self.value <= 0:
-            raise ValueError("user ID must be positive")
-
-
-def parse_user_id(raw: str) -> UserId:
-    return UserId(int(raw))
-
-
-def lookup_key(user_id: UserId) -> str:
-    return f"user:{user_id.value}"
+data = make_sorted_list()
+bisect(data, 3)
 ```
 
-`lookup_key(parse_user_id("7"))` still yields `"user:7"`. Malformed and nonpositive input is still rejected. The constructor checks the invariant once even when called directly, so consumers need not repeat it. If the whole flow already guarantees the property locally, deleting a redundant check may be enough without adding a type.
+### The extra validation patch
+
+```diff
+ def make_sorted_list():
+     return [1,2,4]
+
++def validate_list_is_sorted(input):
++    assert sorted(input) == input
+
+ data = make_sorted_list()
++validate_list_is_sorted(data)
+ bisect(data, 3)
+```
+
+### An invariant carried by the type
+
+```rust
+struct SortedVec<T>(Vec<T>);
+fn make_sorted_list(...) -> SortedVec<u8> { ... }
+fn bisect(data: SortedVec<u8>, needle: u8) -> usize { ... }
+```
 
 ## Verify the Change
 
-Exercise valid requests and malformed requests through the boundary. If callers rely on a new validated value, check that other construction paths and mutation cannot bypass its invariant, and that invalid input still yields the expected error.
+Compare search results for ordered data and boundary handling of invalid data. If introducing a sorted representation, verify that alternate constructors and mutation cannot violate its ordering guarantee.

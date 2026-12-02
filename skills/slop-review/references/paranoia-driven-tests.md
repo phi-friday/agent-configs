@@ -1,37 +1,41 @@
 # Paranoia-Driven Tests
 
-A negative assertion can look protective while ruling out an arbitrary outcome. The issue is a lack of meaningful protection, not the use of a negative assertion.
+A test rules out something arbitrary instead of protecting a clear behavior or detecting a plausible regression.
 
-[Source case](https://ohadravid.github.io/posts/2026-11-list-of-slop/#-paranoia-driven-tests)
+[Source case in Ohad Ravid’s *The Big List of Slop*](https://ohadravid.github.io/posts/2026-11-list-of-slop/#-paranoia-driven-tests)
 
 ## Recognize the Pattern
 
-Name the caller-visible rule and one plausible production mistake the assertion should catch. A lookup test that accepts any non-null account will still pass if the function returns the wrong account. In contrast, asserting that rejection creates no account protects a real boundary. Also check whether other tests exercise the same inputs and outcome.
+The source’s `sum(1, 2) != 5` still passes if the function returns `4`. The check for `"boogieman"` has little value unless excluding it is a real promise. Decide what each assertion is meant to protect; invalid-input rejection can be a meaningful test when the contract requires it.
 
 ## Decide What to Change
 
-Replace weak assertions with the expected result or state. In the lookup example, assert the expected account ID rather than just a non-null result. Keep negative tests for rejected inputs, forbidden side effects, or known regressions. Remove an entire test only if it adds no distinct protection.
+Assert the expected result when one is defined. For the sum, that is `3`, not one arbitrarily disallowed answer. Retain meaningful negative tests, including those that prevent forbidden effects or guard known regressions. Remove an assertion only after checking what distinct coverage it provides.
 
 ## Code Example
 
-The fixture supplies `lookup`, which returns an account with an `id` when found. The contract is to return the requested account, not just any account.
+Code excerpts from the linked case, in the order they appear in the article.
 
-### Before
-
-```python
-def test_lookup_returns_requested_account(lookup):
-    assert lookup("acct-7") is not None
-```
-
-### After
+### A weak negative assertion alongside input rejection
 
 ```python
-def test_lookup_returns_requested_account(lookup):
-    assert lookup("acct-7").id == "acct-7"
+def sum(a, b): ...
+
+def test_sum():
+    with pytest.raises(ValueError, match="must be a number"):
+        sum("1", None)
+    assert sum(1, 2) != 5
 ```
 
-Returning `acct-8` for `acct-7` passes the original test and fails the new one. This does not make every negative assertion suspect: a separate test that asserts no account for an unknown ID protects a different contract.
+### An absence check without a stated contract
+
+```python
+def validate_stuff() -> str: ...
+
+def test_validate_stuff():
+    assert "boogieman" not in validate_stuff()
+```
 
 ## Verify the Change
 
-Run the affected tests. When safe in a scratch copy, introduce the plausible mistake with the fixture fixed: returning the wrong account should fail the new assertion. Confirm any relevant rejection or prohibited side effect is still covered.
+Run the affected tests with valid input and any documented rejection cases. For the sum assertion, a wrong result such as `4` should fail while the correct result passes.

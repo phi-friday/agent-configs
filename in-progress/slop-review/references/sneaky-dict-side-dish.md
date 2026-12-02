@@ -1,54 +1,41 @@
 # Sneaky Dict Side Dish
 
-An auxiliary map can carry important inputs or results outside the main API contract, leaving their meaning implicit.
+An auxiliary map carries part of the real API without stating which keys matter or what they mean.
 
-[Source case](https://ohadravid.github.io/posts/2026-11-list-of-slop/#-sneaky-dict-side-dish)
+[Source case in Ohad Ravid’s *The Big List of Slop*](https://ohadravid.github.io/posts/2026-11-list-of-slop/#-sneaky-dict-side-dish)
 
 ## Recognize the Pattern
 
-Suppose a function returns a status and an `extras` map containing `retry_after`. If callers depend on the key’s type or the meaning of its absence, that map carries part of the API without expressing it. Trace keys from producer to consumer. Compare stable fields with truly dynamic data, such as plugin metadata with defined ownership and semantics for unknown keys.
+The source contrasts a dictionary used as the whole result with a dictionary passed alongside an otherwise explicit API. Trace which consumers need keys such as `task_took_ms` and `missed`, their types or units, and their behavior when absent. A dynamic extension point with defined semantics is different from an undeclared contract.
 
 ## Decide What to Change
 
-Give stable fields named parameters, a result type, or a schema; for the example, expose a named optional retry interval with explicit units and missing-value semantics. Use an adapter if callers already depend on the old representation. Keep intentional extension maps and remove a field only if it is neither used nor promised. If a field is strictly diagnostic, consider the existing telemetry path before adding it to the contract.
+Give stable fields a named parameter, result type, or schema. Retain intentional extension maps; remove data only when it is neither used nor promised. Preserve any external representation that consumers already rely on.
 
 ## Code Example
 
-An internal result carries an optional retry interval. Callers read it by guessing a dictionary key and knowing its unit from convention.
+Code excerpts from the linked case, in the order they appear in the article.
 
-### Before
-
-```python
-def attempt_result(status):
-    return status, {"retry_after": 30} if status == 429 else {}
-
-
-status, extras = attempt_result(429)
-retry_seconds = extras.get("retry_after")
-```
-
-### After
+### A dictionary as the primary result
 
 ```python
-from dataclasses import dataclass
-
-
-@dataclass(frozen=True)
-class AttemptResult:
-    status: int
-    retry_after_seconds: int | None
-
-
-def attempt_result(status: int) -> AttemptResult:
-    return AttemptResult(status, 30 if status == 429 else None)
-
-
-result = attempt_result(429)
-retry_seconds = result.retry_after_seconds
+# Party like it’s 2005.
+def foo(): return {"foo": 1}
+def foo_with_db(): return {"foo": 1, "db": ...}
 ```
 
-Both representations give 30 seconds for status 429 and no interval for status 200. The named field makes that contract explicit. This is an internal result; keep an adapter if external callers expect the old tuple and dictionary.
+### An unstructured map beside the main API
+
+```python
+# Party like it’s 2025.
+def foo_with_extra_stuff(idx: int, stuff: dict):
+     return Foo(idx, db, stuff=stuff)
+
+def process_bar(bar: Bar) -> (int, dict):
+    ...
+    return 1, {"task_took_ms": now() - t0, "missed": ...}
+```
 
 ## Verify the Change
 
-Exercise affected consumers with required, optional, and intentionally unknown fields where relevant. Compare serialized or persisted representations and missing-key behavior so modeling the fields does not inadvertently change the contract.
+Exercise consumers for required, optional, and deliberately unknown keys where applicable. If results cross a boundary, compare serialized or persisted shape and the behavior of missing fields.
