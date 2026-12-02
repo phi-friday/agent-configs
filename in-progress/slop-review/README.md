@@ -1,0 +1,22 @@
+# slop-review
+
+[English](README.md) | [한국어](README.kr.md)
+
+An in-progress skill for reviewing code that adds complexity without a demonstrated benefit. It helps reviewers decide when a pattern warrants a fix, serves a real purpose, or needs more evidence. The case coverage checklist records which of the ten patterns were assessed; it is not a list of fixes.
+
+## Try It
+
+Ask the agent to read [SKILL.md](SKILL.md) and give it a diff or file scope:
+
+> Review this diff for slop. Show what to fix, what to keep, and where you need more evidence. Include the case coverage. Do not edit.
+
+Ask for improvements explicitly to let the agent apply confirmed changes. For example, a test that asserts an exact log message may be brittle; if an alert depends on that wording, the test protects a real contract.
+
+## Files
+
+- [SKILL.md](SKILL.md) and [SKILL.kr.md](SKILL.kr.md) describe the same workflow and contain the case coverage checklist.
+- `references/` has one guide per source case, including the nested **Insanity-Driven Tests** case. Each guide includes a concrete Before/After code example, the reason for the change, and how to verify it. Start with the [weak assertion example](references/paranoia-driven-tests.md#code-example) or the [XML parsing example](references/parsing-xml-with-regexes.md#code-example).
+
+## Source
+
+Inspired by Ohad Ravid’s [The Big List of Slop](https://ohadravid.github.io/posts/2026-11-list-of-slop/). The case names come from the post; the guides adapt the ideas for code review. Judge severity from the effect on the code under review, not the post’s ratings.
