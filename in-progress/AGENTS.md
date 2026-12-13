@@ -6,7 +6,7 @@ This repository is a personal AI-agent configuration and first-party skill autho
 
 ## Architecture & Data Flow
 
-- `scripts/publish-skills.ts` is the main orchestration script. It discovers publishable skills under `in-progress/*/SKILL.md`, checks `.skill-lock.json`, removes unmanaged skill outputs from `skills/`, copies publishable skill directories into `skills/` without their tests (`tests/` directories, `test_*.py`, `conftest.py`, `*.test.*`) or tool caches (`__pycache__`, `*.pyc`, `.pytest_cache`, `.ruff_cache`, `.cache`), and updates each published `README.md` with referenced submodule commit metadata.
+- `scripts/publish-skills.ts` is the main orchestration script. It discovers publishable skills under `in-progress/*/SKILL.md`, checks `.skill-lock.json`, removes unmanaged skill outputs from `skills/`, copies publishable skill directories into `skills/` without their tests (`tests/` directories, `test_*.py`, `conftest.py`, `*.test.*`) or tool caches (`__pycache__`, `*.pyc`, `.pytest_cache`, `.ruff_cache`, `.cache`), and updates each published `README.md` with the commits this repository records for the submodules it references (the index entry `git add references/<path>` sets, not a newer commit merely checked out in the submodule).
 - Publishing is intentionally file-based and deterministic: skill lists are sorted, and independent file and git work runs concurrently (`Promise.all`).
 - External material flows through `references/` only. If custom skill content copies or substantially derives from a reference repo, preserve the relevant MIT notice in `NOTICE.md` and document reference paths in the skill docs.
 - Runtime consumption is via `scripts/setup-agents.ts`, which links this repository to `~/.agents` and installs lock-managed skills.
@@ -83,7 +83,7 @@ The repository scripts in `scripts/` are Bun TypeScript with no dependencies bey
 - Bun runs the repository scripts in `scripts/`; prefer `uv` for Python script/tool execution and lockfile-backed environments.
 - Prefer `uv run poe lint` for the configured aggregate check. Use direct `uv run ruff ...`, `uv run pyrefly ...`, or `uv run flake8 ...` for narrow file- or tool-specific checks.
 - Node/npm is required only for lock-managed skill installation through `npx skills add`.
-- Keep `references/` initialized when updating skills that cite upstream material; publishing records referenced submodule commits in generated README marker blocks.
+- Keep `references/` initialized when updating skills that cite upstream material. Publishing stamps the submodule commit the repository records, so pulling a submodule changes nothing published; run `git add references/<path>` once the skills reflect the newer upstream, then publish.
 - Do not run checks over `references/**` or generated `skills/**` unless intentionally working inside external/generated trees.
 
 ## Testing & QA

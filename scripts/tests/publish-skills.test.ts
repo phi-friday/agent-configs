@@ -6,6 +6,7 @@ import node_path from "node:path";
 import { readmeWithReferenceCommits } from "../publish-skills.ts";
 import {
   commitAll,
+  gitIn,
   listTree,
   newTempDirectory,
   removeTempDirectories,
@@ -139,6 +140,9 @@ describe("publish-skills.ts", () => {
     await symlink("SKILL.md", node_path.join(root, "in-progress/alpha/link.md"));
     await chmod(node_path.join(root, "in-progress/alpha/scripts/run.ts"), 0o755);
     const commit = commitAll(node_path.join(root, "references/up/lib"));
+    // The repository records that commit for the submodule, as `git add references/up/lib` does.
+    gitIn(root, "init", "--quiet");
+    gitIn(root, "update-index", "--add", "--cacheinfo", `160000,${commit},references/up/lib`);
     return { root, commit };
   }
 
@@ -243,7 +247,20 @@ describe("publish-skills.ts", () => {
     expect(await listTree(node_path.join(root, "skills"))).toEqual(before);
   });
 
-  test("fails before changing skills/ when a submodule's commit cannot be read", async () => {
+  test("records the commit the repository has for a submodule, not a newer checkout", async () => {
+    const { root, commit } = await makePublishRepo();
+    const lib = node_path.join(root, "references/up/lib");
+    await writeTree(lib, { "CHANGELOG.md": "newer upstream\n" });
+    const newer = commitAll(lib);
+
+    await runScript(SCRIPT, { REPO_ROOT: root });
+
+    const readme = await readFile(node_path.join(root, "skills/alpha/README.md"), "utf8");
+    expect(readme).toContain(`- \`references/up/lib\`: \`${commit}\``);
+    expect(readme).not.toContain(newer);
+  });
+
+  test("fails before changing skills/ when the repository records no commit for a submodule", async () => {
     const { root } = await makePublishRepo();
     await writeTree(root, {
       ".gitmodules":
@@ -254,11 +271,11 @@ describe("publish-skills.ts", () => {
 
     const result = await runScript(SCRIPT, { REPO_ROOT: root });
 
-    expect(result.exitCode).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toMatch(
-      /\[publish-skills\] cannot read the commit of submodule references\/gone\/repo \(\d+\)\n$/u
-    );
+    expect(result).toEqual({
+      exitCode: 1,
+      stdout: "",
+      stderr: "[publish-skills] no commit recorded for submodule references/gone/repo\n",
+    });
     expect(await listTree(node_path.join(root, "skills"))).toEqual(before);
   });
 

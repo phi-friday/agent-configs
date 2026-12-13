@@ -125,23 +125,30 @@ export async function listTree(root: string): Promise<string[]> {
 }
 
 /**
- * Makes a directory a git repository with one commit of everything in it.
+ * Runs git in a directory, with a fixed identity and no signing.
+ * @param directory Where git runs.
+ * @param args git's arguments.
+ * @returns Its trimmed stdout.
+ */
+export function gitIn(directory: string, ...args: string[]): string {
+  const settings = ["user.name=test", "user.email=test@example.com", "commit.gpgsign=false"];
+  const result = Bun.spawnSync(["git", ...settings.flatMap(s => ["-c", s]), ...args], {
+    cwd: directory,
+  });
+  if (result.exitCode !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${result.stderr.toString()}`);
+  }
+  return result.stdout.toString().trim();
+}
+
+/**
+ * Commits everything in a directory, making it a git repository first if it is not one.
  * @param directory The directory.
- * @returns The commit's hash.
+ * @returns The new commit's hash.
  */
 export function commitAll(directory: string): string {
-  const settings = ["user.name=test", "user.email=test@example.com", "commit.gpgsign=false"];
-  const git = (...args: string[]): string => {
-    const result = Bun.spawnSync(["git", ...settings.flatMap(s => ["-c", s]), ...args], {
-      cwd: directory,
-    });
-    if (result.exitCode !== 0) {
-      throw new Error(`git ${args.join(" ")} failed: ${result.stderr.toString()}`);
-    }
-    return result.stdout.toString().trim();
-  };
-  git("init", "--quiet");
-  git("add", "--all");
-  git("commit", "--quiet", "--message", "initial");
-  return git("rev-parse", "HEAD");
+  gitIn(directory, "init", "--quiet");
+  gitIn(directory, "add", "--all");
+  gitIn(directory, "commit", "--quiet", "--message", "update");
+  return gitIn(directory, "rev-parse", "HEAD");
 }

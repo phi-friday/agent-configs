@@ -22,6 +22,10 @@ const LICENSE_LINE = /\nLicense notices for the original repositories are covere
 const REFERENCE_PATH = /`(references\/[^`]+)`/gu;
 // One `git config --get-regexp` output line: the key, whitespace, then the value.
 const GIT_CONFIG_VALUE = /^\S+\s+(.+)$/u;
+// One `git ls-files --stage -z` entry: mode, object, stage, then the path.
+const GIT_INDEX_ENTRY = /^(\d+) ([0-9a-f]+) \d+\t(.+)$/su;
+// The index mode of a submodule entry; its object is the recorded commit.
+const GITLINK_MODE = "160000";
 
 /**
  * Picks the submodules a README names in backticks, by their path or a path inside them.
@@ -136,7 +140,10 @@ async function runGit(args: string[], cwd: string): Promise<{ exitCode: number; 
 }
 
 /**
- * Reads each submodule's checked-out commit.
+ * Reads the commit the repository records for each submodule: its index entry, which
+ * `git add references/<path>` moves once the skills reflect a newer upstream. A newer commit merely
+ * checked out in the submodule is not reflected yet, so it is not what the skills were published
+ * against.
  * @param repoRoot The repository root, holding `.gitmodules`.
  * @returns Submodule path → commit; empty without `.gitmodules`.
  */
@@ -152,21 +159,22 @@ async function submoduleCommits(repoRoot: string): Promise<Map<string, string>> 
   const submodules = (config.exitCode === 0 ? config.stdout.split("\n") : [])
     .map(line => GIT_CONFIG_VALUE.exec(line)?.[1])
     .filter(path => path !== undefined);
-  const commits = await Promise.all(
-    submodules.map(async submodule => {
-      const head = await runGit(
-        ["-C", node_path.join(repoRoot, submodule), "rev-parse", "HEAD"],
-        repoRoot
-      );
-      if (head.exitCode !== 0) {
-        throw new ScriptError(
-          `cannot read the commit of submodule ${submodule} (${head.exitCode})`
-        );
-      }
-      return [submodule, head.stdout] as const;
-    })
-  );
-  return new Map(commits);
+  if (submodules.length === 0) {
+    return new Map();
+  }
+  const index = await runGit(["ls-files", "--stage", "-z", "--", ...submodules], repoRoot);
+  const recorded = new Map<string, string>();
+  for (const entry of index.stdout.split("\0")) {
+    const [, mode, commit, path] = GIT_INDEX_ENTRY.exec(entry) ?? [];
+    if (mode === GITLINK_MODE && commit !== undefined && path !== undefined) {
+      recorded.set(path, commit);
+    }
+  }
+  const unrecorded = submodules.find(submodule => !recorded.has(submodule));
+  if (unrecorded !== undefined) {
+    throw new ScriptError(`no commit recorded for submodule ${unrecorded}`);
+  }
+  return recorded;
 }
 
 /**
