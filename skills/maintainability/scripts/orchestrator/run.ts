@@ -6,6 +6,7 @@ import { duplicateDeclarations, duplicateShapes, smallModules } from "./declarat
 import {
   type EngineFinding,
   groupRecords,
+  MIN_SHAPE_SIZE,
   type SpecifierRecord,
   type ValueRecord,
 } from "./engines.ts";
@@ -26,7 +27,14 @@ import { type PythonRequest, runPython } from "./python.ts";
 import { type Finding, frameworkDocs } from "./report.ts";
 import { readRuffConfig, type RuffConfig, sourceRoots, targetVersionFindings } from "./ruff.ts";
 import { multipleRevisions, newTables } from "./schema.ts";
-import { isChecked, isTestExempt, isTestFile, readSettings, type Settings } from "./settings.ts";
+import {
+  isChecked,
+  isShapeIgnored,
+  isTestExempt,
+  isTestFile,
+  readSettings,
+  type Settings,
+} from "./settings.ts";
 import { countLines, maxLines } from "./size.ts";
 
 export interface CheckOptions {
@@ -123,6 +131,7 @@ function pythonRequest(repository: Repository, checked: readonly string[]): Pyth
     codes: engineCodes(repository),
     modules: files.filter(file => languageOf(file) === "python"),
     src: sourceRoots(ruff, files),
+    minShapeSize: MIN_SHAPE_SIZE,
     ...prefilters(repository),
   };
 }
@@ -196,7 +205,12 @@ async function runRules(repository: Repository): Promise<Finding[]> {
   const judged = [
     ...facts.findings,
     ...duplicateDeclarations(facts.declarations),
-    ...duplicateShapes(facts.values, targets, file => isTestFile(settings, file)),
+    ...duplicateShapes(
+      facts.values,
+      targets,
+      file => isTestFile(settings, file),
+      name => isShapeIgnored(settings, name)
+    ),
     ...classLocation(settings, facts.classes),
     ...functionLocation(settings, facts.functions),
     ...bannedApi(settings, facts.apis),

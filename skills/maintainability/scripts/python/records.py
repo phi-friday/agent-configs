@@ -58,8 +58,26 @@ class DeclarationRecord(TypedDict):
     """
 
 
+type Form = Literal["value", "function"]
+"""What a declaration is compared as: a value (`type` aliases too) or a function."""
+
+# `from` is a keyword: the functional form names the key.
+Subtree = TypedDict(
+    "Subtree",
+    {
+        "from": tuple[int, int],
+        "to": tuple[int, int],
+        "line": int,
+        "span": Span,
+        "extent": Span,
+    },
+)
+"""A sub-expression from the minimum compared size up: where it starts and ends in
+`parts` (`(part, offset)`, end exclusive), and the statement it sits in."""
+
+
 class ValueRecord(TypedDict):
-    """A module-level constant's value (MNT304 is judged from these across files)."""
+    """A module-level constant or function (MNT304 judges these across files)."""
 
     kind: Literal["value"]
     file: str
@@ -68,12 +86,14 @@ class ValueRecord(TypedDict):
     extent: Span
     """Lines of the whole statement, for `--base`."""
     name: str
+    form: Form
     size: int
-    """Syntax nodes in the value as written; a name it refers to counts as one."""
+    """Syntax nodes in the shape as written; a literal counts two, a ref one."""
     parts: list[str]
-    """The value's shape, split at each module-level name it refers to."""
+    """The shape, split at each module-level name it refers to."""
     refs: list[tuple[str, str]]
     """`(module, name)` per gap; an empty module is this file, else a repo file."""
+    subtrees: list[Subtree]
 
 
 class FunctionRecord(TypedDict):

@@ -63,8 +63,41 @@ export interface DeclarationRecord {
 }
 
 /**
- * A module-level constant's value; MNT304 is judged from these across the files of one
- * language, after the orchestrator inlines the constants each value refers to.
+ * Shapes smaller than this are not compared: a literal, a bare alias or a one-call schema
+ * (`z.string().min(1)`) says too little to be a copied policy. Size counts syntax nodes as
+ * written, a literal as two (its value is the policy) and a name it refers to as one. Engines
+ * record the sub-expressions of a shape from this size up.
+ */
+export const MIN_SHAPE_SIZE = 12;
+
+/**
+ * What a module-level declaration is compared as: a constant's value, a function, or a TS type
+ * alias or interface. TS keeps types and values in two namespaces, so a ref from a type to
+ * a name reads that name's type.
+ */
+export type ShapeForm = "value" | "function" | "type";
+
+/**
+ * A sub-expression of a shape, from `MIN_SHAPE_SIZE` up, and the statement it sits in: MNT304
+ * reports one that spells out another declaration's shape in place.
+ */
+export interface Subtree {
+  /** TS string-to-string branches that pass other inputs through unchanged. */
+  conversion?: string;
+  /** Where it starts in `parts`: `[part, offset]`. */
+  from: [number, number];
+  /** Where it ends in `parts`, exclusive: `[part, offset]`. */
+  to: [number, number];
+  line: number;
+  /** The span of the innermost statement around it, where its noqa goes. */
+  span: [number, number];
+  /** Every line of that statement, for `--base`. */
+  extent: [number, number];
+}
+
+/**
+ * A module-level constant, function, or TS type; MNT304 is judged from these across the files
+ * of one language, after the orchestrator inlines the declarations each shape refers to.
  */
 export interface ValueRecord {
   kind: "value";
@@ -74,15 +107,18 @@ export interface ValueRecord {
   /** Lines of the whole statement, for `--base`. */
   extent: [number, number];
   name: string;
-  /** Syntax nodes in the value as written; a name it refers to counts as one. */
+  form: ShapeForm;
+  /** Syntax nodes in the shape as written (see `MIN_SHAPE_SIZE`). */
   size: number;
-  /** The value's shape, split at each module-level name it refers to: one more than `refs`. */
+  /** The shape, split at each module-level name it refers to: one more than `refs`. */
   parts: string[];
   /**
    * Each name the shape refers to, as `[module, name]`. The module is empty for a name of the
-   * same file; a repository file for Python; the specifier as written for a TS import.
+   * same file; a repository file for Python; the specifier as written for a TS import. A TS
+   * type's name is written `type:Name`.
    */
   refs: [string, string][];
+  subtrees: Subtree[];
 }
 
 /** A module-level function; MNT305 is judged from these. */
@@ -321,6 +357,22 @@ const isBoolean: Check = value => typeof value === "boolean";
 const isOptionalString: Check = value => value === null || isString(value);
 const isOptionalSpan: Check = value => value === undefined || isSpan(value);
 const LOCATED = { file: isString, line: isNumber };
+const isForm: Check = value => value === "value" || value === "function" || value === "type";
+const isSubtree: Check = value =>
+  typeof value === "object" &&
+  value !== null &&
+  (!("conversion" in value) || isString(value.conversion)) &&
+  "from" in value &&
+  isSpan(value.from) &&
+  "to" in value &&
+  isSpan(value.to) &&
+  "line" in value &&
+  isNumber(value.line) &&
+  "span" in value &&
+  isSpan(value.span) &&
+  "extent" in value &&
+  isSpan(value.extent);
+const isSubtrees: Check = value => Array.isArray(value) && value.every(item => isSubtree(item));
 
 const isCodeValue: Check = value => typeof value === "string" && isCode(value);
 
@@ -351,9 +403,11 @@ const FIELDS: Fields = {
     span: isSpan,
     extent: isSpan,
     name: isString,
+    form: isForm,
     size: isNumber,
     parts: isStringList,
     refs: isStringPairs,
+    subtrees: isSubtrees,
   },
   class: { ...LOCATED, span: isSpan, extent: isSpan, name: isString, bases: isStringList },
   function: { ...LOCATED, span: isSpan, extent: isSpan, name: isString },

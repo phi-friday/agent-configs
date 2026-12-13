@@ -98,7 +98,7 @@ API, or pin the reason in a noqa when the library offers no public path.
 | MNT301 | duplicate-declaration | Py, TS | A module-level name declared in two modules of the same language, tests included. |
 | MNT302 | class-location | Py, TS | A public class whose direct base matches `[[class-location]] extends`, in the wrong file. |
 | MNT303 | banned-api | Py, TS | A use of a `[[banned-api]]` name outside its `allow` files. |
-| MNT304 | duplicate-shape | Py, TS | Two module-level constants, under different names, whose values have one shape once the constants they refer to are written out. |
+| MNT304 | duplicate-shape | Py, TS | Different names for the same value, function or type shape, or an inline copy of a named shape. |
 | MNT305 | function-location | Py, TS | A module-level function whose name matches `[[function-location]] names`, in the wrong file. |
 
 **MNT301.** Checked names: Python `class`, `def`, `type` aliases, and
@@ -120,24 +120,38 @@ not import the production value, since the test would then compare the code
 with itself. Rename the test's name to say it is the expectation
 (`EXPECTED_REPO_ROOT`).
 
-**MNT304.** Compared: Python one-name module-level assignments (not lambdas
-or dunders) and TS module-level `const` values (not functions or classes), in
-any file of the same language, tests included. Before comparing, every
-constant a value names is replaced by its own value, through imports and
-`import * as ns` (`ns.NAME`), and numbers are read by value
-(`2_147_483_647` is `2147483647`); call keywords and object or dict keys are
-compared in key order, and TS type annotations and assertions are left out.
-Not compared: values under 12 syntax nodes (a literal, a bare alias,
-`z.string().min(1)`); a test value against a production one (a test builds
-its expectation on its own, see MNT301); one name in two modules, which is
-MNT301's; a value that reads its own module (`__file__`, `import.meta`,
-`__dirname`), which differs per file. Classes, functions, type aliases and
-interfaces are not compared. Fix: when one must change with the other, keep
-the one in the owning module and import it (a copy in a test moves to the
-package's fixtures module). When they state two policies that only look
-alike now, keep both and say in a noqa how they differ. Known noise:
-migrations, which freeze a copy of each value on purpose; pass their folder
-with `[per-file-ignores]`, as for MNT301.
+**MNT304.** Compares module-level declarations within one language: Python
+single-name assignments, `type` aliases, functions and lambdas (not dunders);
+TS `const` values, functions, type aliases and interfaces. It also checks
+expressions inside them against those declarations. A named schema copied
+twice in one statement produces one finding at the first copy. A reported
+outer copy covers its contents. Two inline expressions with no matching
+module-level declaration are not compared in general.
+
+One TS exception: two functions or callbacks can share a string conversion
+even if only one validates its input first. The rule compares a final sequence
+of at least two strict string checks that return string literals and pass
+other inputs through unchanged. It recognizes early returns and a final
+ternary in a block body. Share the conversion, not the surrounding validation.
+
+The rule expands constant references through imports (including `ns.NAME`),
+not calls to different functions. It compares numbers by value, simple object
+and dict keys and Python call keywords in key order, and TS union and
+intersection members without regard to order. Parameter names can differ:
+`name => name.trim()` matches `value => value.trim()`. Property names still
+matter. Value comparisons omit type annotations and TS assertions.
+
+Not compared: classes, shapes under 12 syntax nodes as written (literals
+count twice; a bare alias or `z.string().min(1)` is too small), tests against
+production, and same-name pairs (MNT301). Module-specific values such as
+`__file__` and `import.meta` differ per file.
+
+When the copies must change together, import the owning declaration. Move
+a shared test value to the package's fixtures module. When policies only
+look alike today, keep both and explain the distinction in a noqa. For a
+family of independently owned declarations, see `[duplicate-shape]` in
+`configuration.md`. For migrations that freeze values, use
+`[per-file-ignores]` as for MNT301.
 
 **MNT302.** Move the class to the owning place (`configuration.md`
 `[[class-location]]` for how bases match).

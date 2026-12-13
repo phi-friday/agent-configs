@@ -22,6 +22,8 @@ export interface PythonRequest {
   apis: readonly Affix[];
   /** Module-level-only prefilters, in the same form. */
   calls: readonly Affix[];
+  /** Shapes from this size up are compared (MNT304). */
+  minShapeSize: number;
 }
 
 /**

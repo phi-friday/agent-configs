@@ -1,7 +1,7 @@
-"""Module-level names: MNT301 declarations, MNT304 values and MNT104 small modules.
+"""Module-level names: MNT301 declarations, MNT304 shapes and MNT104 small modules.
 
 The orchestrator judges all three from these facts: which names need one owner,
-which values share a shape, and whether a module is new (`--base`).
+which constants and functions share a shape, and whether a module is new (`--base`).
 """
 
 import ast
@@ -17,7 +17,7 @@ from .walker import (
 )
 
 if TYPE_CHECKING:
-    from .records import DeclarationRecord, ModuleRecord, ValueRecord
+    from .records import DeclarationRecord, Form, ModuleRecord, Subtree, ValueRecord
     from .walker import FileState
 
 
@@ -69,47 +69,130 @@ _MODULE_IDENTITY = frozenset({
     "__path__",
     "__spec__",
 })
+# Nodes that open a scope of their own names.
+_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 
 
-def _constant(statement: ast.stmt) -> tuple[ast.Name, ast.expr] | None:
-    """The name and value of a one-name module-level assignment that is not a lambda."""
-    if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
-        target, value = statement.targets[0], statement.value
-    elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
-        target, value = statement.target, statement.value
-    else:
+def _compared(statement: ast.stmt) -> tuple[str, ast.AST, Form] | None:
+    """The name, shape root and form of a declaration MNT304 compares.
+
+    Compared: one-name assignments and `type` aliases (values) and `def`, `async def`
+    and lambda assignments (functions). Dunders are left out.
+    """
+    root: ast.AST
+    match statement:
+        case ast.FunctionDef(name=name) | ast.AsyncFunctionDef(name=name):
+            root = statement
+        case ast.TypeAlias(name=ast.Name(id=name), value=value):
+            root = value
+        case ast.Assign(targets=[ast.Name(id=name)], value=value):
+            root = value
+        case ast.AnnAssign(target=ast.Name(id=name), value=ast.expr() as value):
+            root = value
+        case _:
+            return None
+    if name.startswith("__"):
         return None
-    if (
-        not isinstance(target, ast.Name)
-        or target.id.startswith("__")
-        or isinstance(value, ast.Lambda)
-    ):
-        return None
-    return target, value
+    form: Form = "function" if isinstance(root, _FUNCTIONS) else "value"
+    return name, root, form
+
+
+def _bound_names(node: ast.AST) -> dict[str, int]:
+    """Number bindings in this scope alone, never in a nested function or class."""
+    bound: dict[str, int] = {}
+    shared: set[str] = set()
+    pending = list(ast.iter_child_nodes(node))
+    while pending:
+        each = pending.pop()
+        match each:
+            case (
+                ast.FunctionDef(name=name)
+                | ast.AsyncFunctionDef(name=name)
+                | ast.ClassDef(name=name)
+            ):
+                bound.setdefault(name, len(bound))
+                continue
+            case (
+                ast.Lambda()
+                | ast.ListComp()
+                | ast.SetComp()
+                | ast.DictComp()
+                | ast.GeneratorExp()
+            ):
+                continue
+            case ast.arg(arg=name) | ast.Name(id=name, ctx=ast.Store() | ast.Del()):
+                bound.setdefault(name, len(bound))
+            case ast.ExceptHandler(name=str(name)) | ast.MatchAs(name=str(name)):
+                bound.setdefault(name, len(bound))
+            case ast.MatchStar(name=str(name)) | ast.MatchMapping(rest=str(name)):
+                bound.setdefault(name, len(bound))
+            case ast.alias(name=name, asname=asname):
+                bound.setdefault(asname or name.partition(".")[0], len(bound))
+            case ast.Global(names=names) | ast.Nonlocal(names=names):
+                shared.update(names)
+            case _:
+                pass
+        pending.extend(ast.iter_child_nodes(each))
+    return {name: index for name, index in bound.items() if name not in shared}
+
+
+def _without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
+    """A function body without its docstring, which says nothing about what it does."""
+    match body:
+        case [ast.Expr(value=ast.Constant(value=str())), *rest]:
+            return rest
+        case _:
+            return body
 
 
 class _Shape:
-    """Writes a value's shape, leaving each module-level name it refers to as a ref.
+    """Writes a shape, leaving each module-level name it refers to as a ref.
 
     Node types and constant values are written, numbers by value (`2_147_483_647` is
     `2147483647`); call keywords and dict entries with constant keys are written in key
-    order, which does not change what a field type or lookup table means.
+    order, which does not change what a field type or lookup table means. A parameter or
+    local is a numbered placeholder, so `lambda name: name.strip()` and
+    `lambda value: value.strip()` read the same. A function is one function whether it
+    is a `def` or a lambda: a lambda is the body that returns its expression, and a
+    def's docstring and annotations are left out. Sub-expressions from the minimum
+    compared size up are recorded with the statement each sits in.
     """
 
-    def __init__(self, state: FileState, local: frozenset[str]) -> None:
-        """Writes for the file `state` walks, whose module-level names are `local`."""
+    def __init__(
+        self, state: FileState, local: frozenset[str], statement: ast.stmt
+    ) -> None:
+        """Writes for `statement` of the file `state` walks; `local` is its names."""
         self.state = state
         self.local = local
         self.size = 0
         self.parts = [""]
+        self._offset = 0
         self.refs: list[tuple[str, str]] = []
+        self.subtrees: list[Subtree] = []
+        self._root: ast.AST | None = None
+        self._statements = [statement]
+        self._scopes: list[tuple[ast.AST, dict[str, int]]] = []
 
     def _text(self, more: str) -> None:
         self.parts[-1] += more
+        # Offsets are consumed by JavaScript String.slice, in UTF-16 code units.
+        self._offset += (
+            len(more) if more.isascii() else len(more.encode("utf-16-le")) // 2
+        )
 
     def _ref(self, module: str, name: str) -> None:
         self.refs.append((module, name))
         self.parts.append("")
+        self._offset = 0
+
+    def _position(self) -> tuple[int, int]:
+        return (len(self.parts) - 1, self._offset)
+
+    def _local(self, name: str) -> str | None:
+        for depth, (_, bindings) in enumerate(reversed(self._scopes)):
+            if name in bindings:
+                return f"${depth}:{bindings[name]}"
+        return None
 
     def _module_file(self, dotted: str | None) -> str | None:
         """The repository file of a dotted module name."""
@@ -118,6 +201,9 @@ class _Shape:
         return self.state.modules.find(dotted, self.state.place)
 
     def _name(self, node: ast.Name) -> None:
+        if (local := self._local(node.id)) is not None:
+            self._text(local)
+            return
         # `__file__` and its kind are this file's own names: their values never match.
         if node.id in self.local or node.id in _MODULE_IDENTITY:
             self._ref("", node.id)
@@ -160,6 +246,77 @@ class _Shape:
             return [("keys", sorted_keys), ("values", sorted_values)]
         return fields
 
+    def _generic(self, item: ast.AST) -> None:
+        self._text(f"({type(item).__name__}")
+        for field, value in self._fields(item):
+            self._text(f" {field}=")
+            # Defaults and the first iterable are evaluated in the enclosing scope.
+            if (
+                isinstance(item, ast.arguments) and field in {"defaults", "kw_defaults"}
+            ) or (
+                isinstance(item, ast.comprehension)
+                and field == "iter"
+                and self._scopes
+                and isinstance(
+                    scope := self._scopes[-1][0],
+                    ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp,
+                )
+                and scope.generators[0] is item
+            ):
+                current = self._scopes.pop()
+                self.write(value)
+                self._scopes.append(current)
+            else:
+                self.write(value)
+        self._text(")")
+
+    def _function(
+        self, item: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
+    ) -> None:
+        """Writes a def or lambda; decorators belong to the enclosing scope."""
+        self._text(f"(Function async={isinstance(item, ast.AsyncFunctionDef)}")
+        if not isinstance(item, ast.Lambda) and item.decorator_list:
+            decorators: list[ast.AST] = [*item.decorator_list]
+            self._text(" decorators=")
+            self.write(decorators)
+        self._scopes.append((item, _bound_names(item)))
+        self._text(" args=")
+        self.write(item.args)
+        self._text(" body=")
+        if isinstance(item, ast.Lambda):
+            self._text("[(Return value=")
+            self.write(item.body)
+            self._text("),]")
+        else:
+            body: list[ast.AST] = [*_without_docstring(item.body)]
+            self.write(body)
+        self._scopes.pop()
+        self._text(")")
+
+    def _node(self, item: ast.AST) -> None:
+        self.size += 2 if isinstance(item, ast.Constant) else 1
+        match item:
+            case ast.Name():
+                self._name(item)
+            case ast.Constant():
+                self._text(repr(item.value))
+            case ast.arg():
+                # Its annotation says nothing about what the function does.
+                self._text(f"(arg arg={self._local(item.arg)})")
+            case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.Lambda():
+                self._function(item)
+            case ast.ListComp() | ast.SetComp() | ast.DictComp() | ast.GeneratorExp():
+                self._scopes.append((item, _bound_names(item)))
+                self._generic(item)
+                self._scopes.pop()
+            case ast.Attribute(value=value) if not (
+                isinstance(value, ast.Name) and self._local(value.id) is not None
+            ) and (file := self._module_file(self.state.resolve(value))):
+                # `module.NAME` through `import module`: that module's own name.
+                self._ref(file, item.attr)
+            case _:
+                self._generic(item)
+
     def write(self, item: Value) -> None:
         """Writes a node, a list of them, or a field's plain value."""
         if isinstance(item, list):
@@ -172,33 +329,35 @@ class _Shape:
         if not isinstance(item, ast.AST):
             self._text(repr(item))
             return
-        self.size += 1
-        if isinstance(item, ast.Name):
-            self._name(item)
-            return
-        if isinstance(item, ast.Constant):
-            self._text(repr(item.value))
-            return
-        if isinstance(item, ast.Attribute):
-            file = self._module_file(self.state.resolve(item.value))
-            if file is not None:
-                # `module.NAME` through `import module`: that module's own name.
-                self._ref(file, item.attr)
-                return
-        self._text(f"({type(item).__name__}")
-        for field, value in self._fields(item):
-            self._text(f" {field}=")
-            self.write(value)
-        self._text(")")
+        if self._root is None:
+            self._root = item
+        statement = isinstance(item, ast.stmt)
+        if statement:
+            self._statements.append(item)
+        start, before = self._position(), self.size
+        self._node(item)
+        if item is not self._root and self.size - before >= self.state.min_shape_size:
+            around = self._statements[-1]
+            self.subtrees.append({
+                "from": start,
+                "to": self._position(),
+                "line": (
+                    item.lineno
+                    if isinstance(item, ast.expr | ast.stmt | ast.arg | ast.keyword)
+                    else around.lineno
+                ),
+                "span": statement_span(around),
+                "extent": statement_extent(around),
+            })
+        if statement:
+            self._statements.pop()
 
 
 class Values(Rule):
-    """MNT304 facts: the shape of each module-level constant's value.
+    """MNT304 facts: the shape of each module-level constant and function.
 
-    A constant is a one-name assignment whose value is not a lambda; dunders are
-    left out. The orchestrator inlines the constants each shape refers to and
-    compares the results. Shapes are written after the walk, once every import is
-    known.
+    The orchestrator inlines the constants each shape refers to and compares the
+    results. Shapes are written after the walk, once every import is known.
     """
 
     def __init__(self, state: FileState) -> None:
@@ -212,7 +371,7 @@ class Values(Rule):
 
     @override
     def finish(self) -> None:
-        """Writes one record per constant."""
+        """Writes one record per compared declaration."""
         if self._module is None:
             return
         body = self._module.body
@@ -220,22 +379,24 @@ class Values(Rule):
             name for statement in body for name in defined_names(statement)
         )
         for statement in body:
-            constant = _constant(statement)
-            if constant is None:
+            compared = _compared(statement)
+            if compared is None:
                 continue
-            target, value = constant
-            shape = _Shape(self.state, local)
-            shape.write(value)
+            name, root, form = compared
+            shape = _Shape(self.state, local, statement)
+            shape.write(root)
             record: ValueRecord = {
                 "kind": "value",
                 "file": self.state.path,
                 "line": statement.lineno,
                 "span": statement_span(statement),
                 "extent": statement_extent(statement),
-                "name": target.id,
+                "name": name,
+                "form": form,
                 "size": shape.size,
                 "parts": shape.parts,
                 "refs": shape.refs,
+                "subtrees": shape.subtrees,
             }
             self.state.records.append(record)
 

@@ -114,6 +114,8 @@ class FileState:
     """Banned-api prefilters (MNT303)."""
     calls: tuple[Affix, ...] = ()
     """Module-level-only prefilters (MNT402)."""
+    min_shape_size: int = 0
+    """Shapes from this size up are compared (MNT304); smaller ones are not recorded."""
     suppressions: list[tuple[int, int]] = field(default_factory=list[tuple[int, int]])
     """Type-suppression comments: (comment line, line of the code it covers)."""
     records: list[Record] = field(default_factory=list[Record])
