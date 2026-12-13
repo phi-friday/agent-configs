@@ -11,6 +11,7 @@ interface CodeSpec {
     | "default"
     | "layers"
     | "class-location"
+    | "function-location"
     | "banned-api"
     | "module-level-only";
   /** Test files are exempt: they may reach across layers, wrap, and set up inside functions. */
@@ -35,9 +36,12 @@ const CODE_SPECS = {
   MNT301: { name: "duplicate-declaration", on: "default" },
   MNT302: { name: "class-location", on: "class-location", testExempt: true },
   MNT303: { name: "banned-api", on: "banned-api" },
+  MNT304: { name: "duplicate-shape", on: "default" },
+  MNT305: { name: "function-location", on: "function-location", testExempt: true },
   MNT401: { name: "thin-wrapper", on: "default", testExempt: true },
   MNT402: { name: "module-level-only", on: "module-level-only", testExempt: true },
   MNT501: { name: "type-bypass", on: "default" },
+  MNT502: { name: "error-message-comparison", on: "default", testExempt: true },
   MNT601: { name: "new-table", changeOnly: true },
   MNT602: { name: "unused-column" },
   MNT603: { name: "multiple-revisions", changeOnly: true },

@@ -106,7 +106,8 @@ not in the router that first returned it. A shape declared next to its first
 consumer is invisible to the second one, which then
 declares its own copy.
 
-**Script.** MNT302 (only the bases the config names), MNT303.
+**Script.** MNT302 (only the bases the config names), MNT303, MNT305 (only
+the function names the config names).
 
 **Check.** Find the home of each kind the change adds before writing it:
 
@@ -214,7 +215,8 @@ for input the framework accepts natively.
 **Keep:** dependency-injection providers that inject what the caller cannot
 declare itself; public operations wrapping their internal composable op;
 `from_*` constructors; overload stubs; injection defaults that bind a global;
-type predicates; a function that names a contract several modules share.
+type predicates; a named listener that is added and later removed (both calls
+need one reference); a function that names a contract several modules share.
 Being private to one module, having a docstring that names a policy, or being
 "the only place for this rule" does not exempt a wrapper: write the
 comparison at each call site (or `in` a constant set when the policy covers
@@ -228,7 +230,7 @@ owning module, and imported everywhere else. Search before writing a utility.
 **Why.** The function for a role usually exists already: find it instead of
 writing another, and never copy one. Copies drift.
 
-**Script.** MNT301, MNT303.
+**Script.** MNT301, MNT303, MNT304.
 
 **Check.**
 
@@ -263,15 +265,22 @@ message text.
 contract. An assertion moves the type error to run time, where it shows up as
 a wrong output.
 
-**Script.** MNT501.
+**Script.** MNT501, MNT502 (inside `catch` and `except` blocks).
 
 **Check.**
 
 ```bash
 # suppressions without a reason
 rg -n 'oxlint-disable|eslint-disable|# type: ignore|# pyrefly: ignore' . | rg -v ' -- '
-# branching on error message text in production code
-rg -n 'message\.(includes|startsWith|endsWith|match)\(|in str\(e\)|str\(exc?\)\.' --glob '!**/*.test.*' --glob '!**/test_*' .
+# branching on error message text in production code: message methods, a set or
+# regex over the message, comparisons, switch; Python str(e) and e.args[0].
+# MNT502 covers catch and except blocks; this also finds .catch(error => ...)
+# callbacks and errors handed to another function
+rg -n --glob '!**/*.test.*' --glob '!**/test_*' \
+  -e '\.message\??\.(includes|startsWith|endsWith|match)\(' \
+  -e '\.(has|includes|get|test|match)\(\s*\w+\??\.message\b' \
+  -e '\.message\s*[!=]==?|[!=]==?\s*\w+\??\.message\b|switch \(\w+\??\.message\)' \
+  -e '\bin str\((e|err|error|exc|exception)\)|str\((e|err|error|exc|exception)\)(\.\w+\(| *[!=]=| in )|\.args\[0\] *([!=]=|in )' .
 ```
 
 **Judge.**

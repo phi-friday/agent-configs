@@ -21,6 +21,8 @@ const COMPARISONS: ReadonlySet<string> = new Set([
   "in",
   "instanceof",
 ]);
+// Two uses by reference (add, then remove) need one shared identity.
+const SHARED_USES = 2;
 
 /**
  * A name, property read, `this` or constant: nothing is computed.
@@ -69,6 +71,21 @@ function isPureForward(value: Node): boolean {
 }
 
 /**
+ * Whether a call or property read starts at `globalThis`: the function binds the global at
+ * each call, so a test or polyfill that replaces it later still takes effect (an injection
+ * default).
+ * @param value The returned expression.
+ * @returns True for `globalThis.fetch(...)`, `globalThis.performance.now()` and the like.
+ */
+function readsGlobalThis(value: Node): boolean {
+  let root: Node = value;
+  while (root.type === "CallExpression" || root.type === "MemberExpression") {
+    root = root.type === "CallExpression" ? root.callee : root.object;
+  }
+  return root.type === "Identifier" && root.name === "globalThis";
+}
+
+/**
  * The expression a function body only returns: an arrow's expression body, or a block that
  * is one `return <expression>`. A returned `await` counts as what it awaits.
  * @param fn A function node.
@@ -112,6 +129,43 @@ function named(node: Candidate): { name: string; fn: FunctionNode } | undefined 
   }
 }
 
+/**
+ * Whether the file passes a local function by reference two or more times and never calls or
+ * exports it: those uses need one identity (`addEventListener`, then `removeEventListener`), so
+ * an inline callback at each would break the pairing.
+ * @param state The file being walked.
+ * @param node A candidate; a method is reached through its object, so it never is one.
+ * @param name The function's name.
+ * @returns True when the function is such a shared reference.
+ */
+function isSharedReference(state: FileState, node: Candidate, name: string): boolean {
+  if (node.type !== "FunctionDeclaration" && node.type !== "VariableDeclarator") {
+    return false;
+  }
+  const holder = node.type === "VariableDeclarator" ? node.parent.parent : node.parent;
+  if (holder?.type === "ExportNamedDeclaration" || holder?.type === "ExportDefaultDeclaration") {
+    return false;
+  }
+  const variable = state.context.sourceCode
+    .getDeclaredVariables(node)
+    .find(declared => declared.name === name);
+  let passed = 0;
+  for (const { identifier, init } of variable?.references ?? []) {
+    const { parent } = identifier;
+    if (init) {
+      continue;
+    }
+    if (
+      (parent.type === "CallExpression" && parent.callee === identifier) ||
+      parent.type === "ExportSpecifier"
+    ) {
+      return false;
+    }
+    passed += 1;
+  }
+  return passed >= SHARED_USES;
+}
+
 function checkCandidate(state: FileState, node: Candidate): void {
   const found = named(node);
   // `fromX` builds a value from another kind of input: a factory, not a wrapper. A type
@@ -132,10 +186,13 @@ function checkCandidate(state: FileState, node: Candidate): void {
   let what: string;
   if (value.type === "Identifier" && parameters.has(value.name)) {
     what = `${found.name}() returns its argument unchanged`;
-  } else if (isPureForward(value)) {
+  } else if (isPureForward(value) && !readsGlobalThis(value)) {
     const source = state.context.sourceCode.getText(value).replaceAll(/\s+/gu, " ");
     what = `${found.name}() only returns ${source.slice(0, 80)}`;
   } else {
+    return;
+  }
+  if (isSharedReference(state, node, found.name)) {
     return;
   }
   state.records.push({
@@ -154,7 +211,8 @@ function checkCandidate(state: FileState, node: Candidate): void {
 /**
  * MNT401 thin-wrapper: named functions whose whole body forwards one call, reads one property
  * or compares. Callbacks passed inline, accessors, constructors, decorated methods, `fromX`
- * factories and type predicates are not checked.
+ * factories, type predicates, local functions only passed by reference (twice or more) and
+ * reads through `globalThis` are not checked.
  * @param state The file being walked.
  * @returns The rule's handlers.
  */

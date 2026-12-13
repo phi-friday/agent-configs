@@ -32,13 +32,16 @@ MNT003 off; a file that must not parse (a fixture) goes in
 
 | Code | Name | Lang | Reports |
 | --- | --- | --- | --- |
-| MNT101 | shared-prefix | Py, TS | Two or more sibling modules whose names share the first word: `detail_client.py` beside `detail_model.py`, `foo-bar-target.ts` beside `foo-bar-web-url.ts`. |
+| MNT101 | shared-prefix | Py, TS | Two or more sibling modules, folders counted, whose names share the first word: `detail_client.py` beside `detail_model.py`, `foo-bar-target.ts` beside `foo-bar-web-url.ts`. |
 | MNT102 | stutter | Py, TS | A module whose name is its folder's name or starts with it: `issue/issue.ts`, `issue/issue-create.ts`. |
 | MNT103 | max-lines | Py, TS | A module longer than `[max-lines] max` (1000), tests included. |
 | MNT104 | small-module | Py, TS | A new module (with `--base`) whose public surface is one name or none. |
 
 **MNT101.** A module and its test are one unit (`cache.py`, `test_cache.py`,
-`_cache.py`; `cache.ts`, `cache.test.ts`). Python modules whose first word is
+`_cache.py`; `cache.ts`, `cache.test.ts`). A sibling folder is a unit too
+(`chat/ylw-dev-tools/` beside `chat/ylw-dev-command.ts`), and a folder and a
+module of one name (`issue.ts`, `issue/`) are one; the findings sit on the
+modules, so sibling folders with no module among them are not reported. Python modules whose first word is
 `init`, `main`, `conftest`, `test` or a number, and `index.*` in JS/TS, are not
 grouped. Fix: merge the siblings into one module, or move them into a package
 named for the shared words (`foo-bar/target.ts`, `foo-bar/web-url.ts`).
@@ -50,14 +53,20 @@ prefix"); set it for their folders with `[[shared-prefix]]`
 
 **MNT103.** Split by responsibility. A test file over the limit follows its
 module; when the module cannot split, split its tests by behavior inside the
-module's package. Generated files go in `[per-file-ignores]`.
+module's package. Generated files go in `[per-file-ignores]`. A file that
+mirrors another language's package one to one (a TS types file for a Python
+package's models, which must change in the same change as each model) splits
+along its source's module boundaries: a folder named for the package, one
+file per source module, and an `index.ts` that re-exports them, so each
+mirror still sits beside the model it follows.
 
 **MNT104.** Python counts module-level `def`, `class`, `type` aliases and
 assignments whose names do not start with `_`; TypeScript counts exported
 names (`export *` is not checked). `@overload` and TS overloads of one name count once.
 Not checked: `__init__.py` and `index.*`; entry scripts (`__main__.py`, a file
 that starts with `#!`, a Python module with a module-level
-`if __name__ == "__main__":`); and JS/TS tool configs (`*.config.*`) whose only
+`if __name__ == "__main__":`, a JS/TS module with a top-level
+`if (import.meta.main)`); and JS/TS tool configs (`*.config.*`) whose only
 export is the default one the tool reads. The finding sits on the one
 public definition, or on the first statement when there is none. Fix: move the
 code into the module that owns it. Keep a one-name module when it is a role
@@ -89,16 +98,19 @@ API, or pin the reason in a noqa when the library offers no public path.
 | MNT301 | duplicate-declaration | Py, TS | A module-level name declared in two modules of the same language, tests included. |
 | MNT302 | class-location | Py, TS | A public class whose direct base matches `[[class-location]] extends`, in the wrong file. |
 | MNT303 | banned-api | Py, TS | A use of a `[[banned-api]]` name outside its `allow` files. |
+| MNT304 | duplicate-shape | Py, TS | Two module-level constants, under different names, whose values have one shape once the constants they refer to are written out. |
+| MNT305 | function-location | Py, TS | A module-level function whose name matches `[[function-location]] names`, in the wrong file. |
 
 **MNT301.** Checked names: Python `class`, `def`, `type` aliases, and
 assignments to `UPPER_SNAKE`, `PascalCase` or a `lambda`; TypeScript
 `UPPER_SNAKE` and PascalCase constants, functions, function-valued bindings,
 types, interfaces, classes and enums. Other bindings are compared only against
-those. Decide whether the two are one concept (keep one in the owning module
+those. `main` in an entry script (see MNT104) is not checked: every script
+names its own. Decide whether the two are one concept (keep one in the owning module
 and import it) or two (rename both so each states its meaning). Known noise: a
 framework convention that every file declares the same name (file routes
-exporting `Route`, migrations declaring `upgrade` and `downgrade`, scripts
-each declaring `main`); pass those folders with `[per-file-ignores]` and say
+exporting `Route`, migrations declaring `upgrade` and `downgrade`); pass
+those folders with `[per-file-ignores]` and say
 which convention it is. Test files are not noise: two tests that each declare
 the same constant or helper should share it from the package's fixtures
 module (`conftest.py`, `fixtures.ts`; checklist C).
@@ -108,11 +120,36 @@ not import the production value, since the test would then compare the code
 with itself. Rename the test's name to say it is the expectation
 (`EXPECTED_REPO_ROOT`).
 
+**MNT304.** Compared: Python one-name module-level assignments (not lambdas
+or dunders) and TS module-level `const` values (not functions or classes), in
+any file of the same language, tests included. Before comparing, every
+constant a value names is replaced by its own value, through imports and
+`import * as ns` (`ns.NAME`), and numbers are read by value
+(`2_147_483_647` is `2147483647`); call keywords and object or dict keys are
+compared in key order, and TS type annotations and assertions are left out.
+Not compared: values under 12 syntax nodes (a literal, a bare alias,
+`z.string().min(1)`); a test value against a production one (a test builds
+its expectation on its own, see MNT301); one name in two modules, which is
+MNT301's; a value that reads its own module (`__file__`, `import.meta`,
+`__dirname`), which differs per file. Classes, functions, type aliases and
+interfaces are not compared. Fix: when one must change with the other, keep
+the one in the owning module and import it (a copy in a test moves to the
+package's fixtures module). When they state two policies that only look
+alike now, keep both and say in a noqa how they differ. Known noise:
+migrations, which freeze a copy of each value on purpose; pass their folder
+with `[per-file-ignores]`, as for MNT301.
+
 **MNT302.** Move the class to the owning place (`configuration.md`
 `[[class-location]]` for how bases match).
 
 **MNT303.** Go through the owner the config names (a settings object, an HTTP
 client). Also reports the prefix of a longer chain (`os.environ.get`).
+
+**MNT305.** Move the function to the file that owns its role
+(`configuration.md` `[[function-location]]` for how names match). When the
+name means another role than the table's, such as a `render*` that fills a
+template instead of drawing output, rename it: one name, one meaning
+(checklist D).
 
 ## Functions (MNT4xx)
 
@@ -126,19 +163,31 @@ functions (except `staticmethod`, `classmethod`), Protocol members,
 constructors, accessors and inline callbacks; type guards (TS `value is T` and
 `asserts value is T`, Python `TypeIs` and `TypeGuard`), because a type narrows
 only through a function; in Python a function a `Depends(...)` names, unless it
-returns its own argument. Fix: call the target at each call site, and move the
-reason the name carried into a comment there or onto a constant. Keep, with a
-noqa: injection defaults that bind a global or a process API, and a function
-that names a contract several modules share.
+returns its own argument. Also not checked: a function no other module can
+reach (TS: not exported; Python: nested, or `_private` at module level) that
+its scope never calls and passes by reference two or more times, as a listener
+added and later removed is, because the uses need one identity; and in TS a
+function whose call or read starts at `globalThis` (`globalThis.fetch(input,
+init)`), an injection default that binds the global at each call. Fix: call
+the target at each call site, and move the reason the name carried into a
+comment there or onto a constant. Keep, with a noqa: injection defaults that
+bind a process API, or a global not reached through `globalThis`, and a
+function that names a contract several modules share.
 
 **MNT402.** Build the value once at module level. A call whose shape depends
 on input that cannot be enumerated stays, with a noqa that says which input.
+Not checked: a private module-level function (Python `_name`, TypeScript not
+exported) that only import-time code calls, and a hybrid property's SQL side
+(`@x.expression`, `@x.inplace.expression`, `@x.update_expression`). A public
+builder that only import-time code calls still gets a line noqa: the script
+cannot see the callers in other files.
 
 ## Types (MNT5xx)
 
 | Code | Name | Lang | Reports |
 | --- | --- | --- | --- |
 | MNT501 | type-bypass | Py, TS | Python `typing.cast`, `# type: ignore`, `# pyrefly: ignore`; TypeScript `as any`, `<any>`, `as unknown as T`, `as any as T`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`. |
+| MNT502 | error-message-comparison | Py, TS | In a `catch` or `except` block, the caught error's text compared, matched by a string method or regex, looked up in a set or map, or switched on. |
 
 **MNT501.** Narrow with a check (`isinstance`, a type predicate, a schema
 parse), or fix the declared type. `sqlalchemy.cast` and other same-named calls
@@ -147,6 +196,17 @@ narrowing assertions (`value as Foo`); the repository's linter (ruff ANN401,
 oxlint `no-explicit-any`, `typescript/no-unsafe-type-assertion`) owns those. A
 repository whose linter already reports these bypasses under its own code can
 turn MNT501 off with `[rules] ignore`.
+
+**MNT502.** Branch on the error's class (`instanceof`, `except NotFound`) or
+on a code field it carries; an error your code raises gets one. The text is
+TypeScript `error.message`, Python `str(exc)`, `exc.args[...]` and
+`exc.message`, also after `.toLowerCase()`, `.lower()` and the like. Logging,
+returning or re-raising the text is not reported, nor is a test checking the
+message it expects. Not seen: an error read
+outside its `catch` block (a promise `.catch(error => ...)` callback, an error
+passed to another function, an `error.message` field of a response); the
+search in checklist G finds those. Keep, with a noqa that names the library:
+an error whose library offers neither a class nor a code.
 
 ## Schema (MNT6xx, off by default)
 

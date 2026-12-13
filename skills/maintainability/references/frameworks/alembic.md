@@ -23,8 +23,9 @@ extend-select = ["MNT603"]
 version-locations = ["migrations/versions/**"]
 
 [per-file-ignores]
-# Generated migrations can be long; the size rule does not apply to them.
-"migrations/versions/**" = ["MNT103"]
+# Generated migrations can be long, and each freezes its own copy of the names
+# and values it uses: the size and duplicate rules do not apply to them.
+"migrations/versions/**" = ["MNT103", "MNT301", "MNT304"]
 ```
 
 Without `version-locations`, every module that assigns both `revision` and

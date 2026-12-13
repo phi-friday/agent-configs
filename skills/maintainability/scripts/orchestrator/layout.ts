@@ -76,6 +76,30 @@ function moduleOf(file: string): Module | undefined {
   return undefined;
 }
 
+/**
+ * The folders on a module's path, each as a unit of the folder that holds it: a package is a
+ * sibling of the modules beside it (MNT101).
+ * @param module A source module.
+ * @returns One unit per folder, innermost first.
+ */
+function foldersOf(module: Module): Module[] {
+  const folders: Module[] = [];
+  for (
+    let directory = module.directory;
+    directory !== "." && directory !== "";
+    directory = node_path.posix.dirname(directory)
+  ) {
+    const name = node_path.posix.basename(directory);
+    folders.push({
+      ...module,
+      file: directory,
+      directory: node_path.posix.dirname(directory),
+      unit: module.language === "python" ? name.replace(/^_+/u, "") : name,
+    });
+  }
+  return folders;
+}
+
 function head(module: Module): string | undefined {
   const first = module.unit.split(module.separator)[0] ?? "";
   if (module.language === "javascript") {
@@ -110,20 +134,38 @@ export function sharedPrefix(
   files: readonly string[],
   entries: readonly SharedPrefix[]
 ): Finding[] {
-  const groups = new Map<string, { prefix: string; modules: Module[] }>();
+  const groups = new Map<string, { prefix: string; modules: Module[]; folders: Set<string> }>();
+  const groupOf = (unit: Module): { modules: Module[]; folders: Set<string> } | undefined => {
+    const first = head(unit);
+    if (first === undefined) {
+      return undefined;
+    }
+    const key = `${unit.directory}\0${unit.language}\0${first}`;
+    const group = groups.get(key) ?? {
+      prefix: `${first}${unit.separator}`,
+      modules: [],
+      folders: new Set<string>(),
+    };
+    groups.set(key, group);
+    return group;
+  };
   for (const module of files.map(file => moduleOf(file))) {
-    const first = module === undefined ? undefined : head(module);
-    if (module === undefined || first === undefined) {
+    if (module === undefined) {
       continue;
     }
-    const key = `${module.directory}\0${module.language}\0${first}`;
-    const group = groups.get(key) ?? { prefix: `${first}${module.separator}`, modules: [] };
-    group.modules.push(module);
-    groups.set(key, group);
+    groupOf(module)?.modules.push(module);
+    for (const folder of foldersOf(module)) {
+      groupOf(folder)?.folders.add(folder.unit);
+    }
   }
-  return [...groups.values()].flatMap(({ prefix, modules }) => {
-    const units = [...new Set(modules.map(module => module.unit))].sort();
-    return units.length < minSiblings(entries, modules)
+  return [...groups.values()].flatMap(({ prefix, modules, folders }) => {
+    const named = new Set(modules.map(module => module.unit));
+    // A folder named like a module of the group (`issue.ts` beside `issue/`) is that unit.
+    const units = [
+      ...named,
+      ...[...folders].filter(folder => !named.has(folder)).map(folder => `${folder}/`),
+    ].sort();
+    return modules.length === 0 || units.length < minSiblings(entries, modules)
       ? []
       : modules.map(module => ({
           code: "MNT101",

@@ -122,6 +122,8 @@ class FileState:
     statements: list[ast.stmt] = field(default_factory=list[ast.stmt])
     function_depth: int = 0
     classes: list[ast.ClassDef] = field(default_factory=list[ast.ClassDef])
+    scopes: list[ast.AST] = field(default_factory=list[ast.AST])
+    """The class and function definitions around the node, innermost last."""
 
     def span(self) -> Span:
         """Span of the innermost statement around the node being visited."""
@@ -156,35 +158,42 @@ class Rule:
 
 
 class Scope(Rule):
-    """Keeps `state.classes` and `state.function_depth` current.
+    """Keeps `state.classes`, `state.function_depth` and `state.scopes` current.
 
     It runs first, so on a class or function node the other rules already see that
-    node counted: `classes[-1]` is the class itself; the depth includes the function.
+    node counted: `classes[-1]` and `scopes[-1]` are the node itself; the depth
+    includes the function.
     """
 
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
         """Enters a class body."""
         self.state.classes.append(node)
+        self.state.scopes.append(node)
 
     def leave_ClassDef(self, node: ast.ClassDef) -> None:  # noqa: ARG002
         """Leaves a class body."""
         self.state.classes.pop()
+        self.state.scopes.pop()
 
-    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:  # noqa: ARG002
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         """Enters a function."""
         self.state.function_depth += 1
+        self.state.scopes.append(node)
 
     def leave_FunctionDef(self, node: ast.FunctionDef) -> None:  # noqa: ARG002
         """Leaves a function."""
         self.state.function_depth -= 1
+        self.state.scopes.pop()
 
-    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:  # noqa: ARG002
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
         """Enters an async function."""
         self.state.function_depth += 1
+        self.state.scopes.append(node)
 
     def leave_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:  # noqa: ARG002
         """Leaves an async function."""
         self.state.function_depth -= 1
+        self.state.scopes.pop()
 
 
 class Walker(ast.NodeVisitor):

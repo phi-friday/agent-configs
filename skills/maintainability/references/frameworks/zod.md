@@ -20,8 +20,26 @@ rg -n 'z\.(object|strictObject|discriminatedUnion)\(' --type ts --glob '!**/*mod
 ```
 
 **Script support.** MNT301 (duplicate-declaration) reports a PascalCase schema
-constant declared under the same name in two modules, tests included. It does
-not see the same shape under two names; read for that.
+constant declared under the same name in two modules, tests included. MNT304
+(duplicate-shape) reports two schemas under different names that build one
+shape once the constants and schemas they name are written out; it skips
+small ones (`z.string().min(1)`), so read for those.
+
+MNT303 (banned-api) reports a schema built outside a model module once the
+config bans the object builders everywhere else:
+
+```toml
+[[banned-api]]
+names = ["zod.{z.,}{object,strictObject,looseObject,discriminatedUnion}"]
+allow = ["**/{*-model,model}.{ts,mts}"]
+message = "a schema lives in the model module of the package that owns the data"
+```
+
+`zod.z.object` is `z.object` after `import { z } from "zod"`; `zod.object` is
+the same call after `import * as z from "zod"`. Add to `allow` the other files
+the repository lets build schemas (command argument parsers, tests). When the
+repository keeps its schemas in model modules and its config has no such
+entry, propose the entry to the user.
 
 ## Untrusted data is parsed, not asserted (G)
 

@@ -22,6 +22,8 @@ export interface Settings {
   compositionRoots: readonly Bun.Glob[];
   /** `[[class-location]]` (MNT302), in file order. */
   classLocations: readonly ClassLocation[];
+  /** `[[function-location]]` (MNT305), in file order. */
+  functionLocations: readonly FunctionLocation[];
   /** `[[banned-api]]` (MNT303), in file order. */
   bannedApis: readonly BannedApi[];
   /** `[[module-level-only]]` (MNT402), in file order. */
@@ -70,12 +72,22 @@ export interface SharedPrefix {
   minSiblings: number;
 }
 
-/** One `[[class-location]]`. */
-export interface ClassLocation {
-  extends: readonly Bun.Glob[];
+/** Where a `*-location` table's declarations may be defined. */
+export interface Placement {
   /** Exactly one of `allow` and `deny` is set. */
   allow: readonly Pattern[] | undefined;
   deny: readonly Pattern[] | undefined;
+}
+
+/** One `[[class-location]]`. */
+export interface ClassLocation extends Placement {
+  extends: readonly Bun.Glob[];
+}
+
+/** One `[[function-location]]`. */
+export interface FunctionLocation extends Placement {
+  /** Globs over a module-level function's name, a leading `_` left off. */
+  names: readonly Pattern[];
 }
 
 export interface Layer {
@@ -150,6 +162,11 @@ export function readSettings(raw: Record<string, unknown>): Settings {
     compositionRoots: globs(table(raw, "layer-boundary"), "composition-roots"),
     classLocations: tables(raw, "class-location").map(entry => ({
       extends: globs(entry, "extends"),
+      allow: patterns(entry, "allow"),
+      deny: patterns(entry, "deny"),
+    })),
+    functionLocations: tables(raw, "function-location").map(entry => ({
+      names: patterns(entry, "names") ?? [],
       allow: patterns(entry, "allow"),
       deny: patterns(entry, "deny"),
     })),
