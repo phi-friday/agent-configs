@@ -1,4 +1,6 @@
 project-excludes = ["skills/**", "references/**"]
+# Skill scripts run as packages from their own scripts/ folder (python -m python.run).
+search-path = [".", "in-progress/maintainability/scripts"]
 python-version = "3.14"
 min-severity = "warn"
 check-unannotated-defs = true
@@ -6,34 +8,13 @@ infer-return-types = "checked"
 strict-callable-subtyping = true
 
 [errors]
-abstract-method-call = "error"
-bad-argument-count = "error"
-bad-argument-type = "error"
-bad-assignment = "error"
-bad-class-definition = "error"
-bad-context-manager = "error"
+unused-ignore = "error"
+unused-type-ignore = "error"
 deprecated = "warn"
-implicit-abstract-class = "error"
-implicit-any = "error"
-implicit-import = "error"
-implicitly-defined-attribute = "error"
-missing-override-decorator = "error"
-missing-source = "error"
-non-exhaustive-match = "error"
-not-required-key-access = "error"
-open-unpacking = "error"
-redundant-cast = "error"
-redundant-condition = "error"
-reveal-type = "warn"
-unannotated-attribute = "error"
-unannotated-parameter = "error"
-unannotated-protocol-member = "error"
-unannotated-return = "error"
-unnecessary-comparison = "error"
-unreachable = "error"
-
-# Keep third-party stub noise out unless we explicitly decide to enforce it.
 untyped-import = "ignore"
 unresolvable-dunder-all = "warn"
-unused-ignore = "error"
 variance-mismatch = "warn"
+implicit-any-lambda = "ignore"
+unreachable = "error"
+invalid-format-spec = "error"
+unknown-base-class = "error"

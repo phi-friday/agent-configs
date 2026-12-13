@@ -1,0 +1,287 @@
+import { afterEach, describe, expect, test } from "bun:test";
+
+import { makeRepo, removeRepos, runCheck } from "./repo.ts";
+
+afterEach(removeRepos);
+
+/** Every declaration kind MNT301 checks. */
+const DECLARATION_KINDS = [
+  "RESPONSE_LIMIT = 10",
+  "RetryPolicy = dict",
+  "is_record = lambda value: isinstance(value, dict)",
+  "",
+  "",
+  "def contains_secret(text: str) -> bool:",
+  "    return len(text) > RESPONSE_LIMIT",
+  "",
+  "",
+  "type Target = dict[str, str]",
+  "",
+  "",
+  "class Registry:",
+  "    pass",
+  "",
+].join("\n");
+
+describe("MNT301 duplicate-declaration (python)", () => {
+  test("rejects every checked declaration kind declared in two modules", async () => {
+    const repo = await makeRepo({
+      "app/first.py": DECLARATION_KINDS,
+      "app/second.py": DECLARATION_KINDS,
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.filter(({ path }) => path === "app/first.py")).toEqual(
+      (
+        [
+          [1, "RESPONSE_LIMIT"],
+          [2, "RetryPolicy"],
+          [3, "is_record"],
+          [6, "contains_secret"],
+          [10, "Target"],
+          [13, "Registry"],
+        ] satisfies [number, string][]
+      ).map(([line, name]) => ({
+        code: "MNT301",
+        path: "app/first.py",
+        line,
+        message:
+          `${name} is also declared at module level in app/second.py; ` +
+          "import it from one owning module, or rename it to state its distinct meaning.",
+      }))
+    );
+    expect(result.findings.filter(({ path }) => path === "app/second.py")).toHaveLength(6);
+  });
+
+  test("leaves snake_case values and nested declarations to their modules", async () => {
+    const source = [
+      "settings = {'retries': 3}",
+      "",
+      "",
+      "def wrap() -> int:",
+      "    LIMIT = 1",
+      "",
+      "    def inner() -> int:",
+      "        return LIMIT",
+      "",
+      "    return inner() + settings['retries']",
+      "",
+    ].join("\n");
+    const repo = await makeRepo({ "app/first.py": source, "app/second.py": source });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, path, line }) => [code, path, line])).toEqual([
+      ["MNT301", "app/first.py", 4],
+      ["MNT301", "app/second.py", 4],
+    ]);
+  });
+
+  test("checks tests too, and a checked name sees plain bindings elsewhere", async () => {
+    const repo = await makeRepo({
+      ".maintainability.toml": '[files]\ntests = ["tests/**"]\n',
+      "tests/test_view.py": 'TOKEN = "token"\nSEED = 1\n',
+      "tests/test_edit.py": 'TOKEN = "token"\nSTEP = 2\n',
+      "app/log.py": "def logger() -> None:\n    pass\n",
+      "app/views.py": "import logging\n\nlogger = logging.getLogger(__name__)\n",
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ path, message }) => [path, message.split(";")[0]])).toEqual([
+      ["app/log.py", "logger is also declared at module level in app/views.py"],
+      ["tests/test_edit.py", "TOKEN is also declared at module level in tests/test_view.py"],
+      ["tests/test_view.py", "TOKEN is also declared at module level in tests/test_edit.py"],
+    ]);
+  });
+
+  test("names one finding per name and module, on its first declaration", async () => {
+    const overloads = [
+      "from typing import overload",
+      "",
+      "",
+      "@overload",
+      "def parse(value: int) -> int: ...",
+      "@overload",
+      "def parse(value: str) -> str: ...",
+      "def parse(value: int | str) -> int | str:",
+      "    return value * 2",
+      "",
+    ].join("\n");
+    const repo = await makeRepo({
+      "app/first.py": overloads,
+      "app/second.py": "def parse(value: str) -> str:\n    return value * 2\n",
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, path, line }) => [code, path, line])).toEqual([
+      ["MNT301", "app/first.py", 5],
+      ["MNT301", "app/second.py", 1],
+    ]);
+  });
+});
+
+/** Every declaration kind MNT301 checks in TypeScript. */
+const TYPESCRIPT_DECLARATION_KINDS = [
+  "const RESPONSE_LIMIT = 10;",
+  "let RETRY_COUNT = 1;",
+  "function containsSecret(text: string): boolean {",
+  "  return text.length > RESPONSE_LIMIT + RETRY_COUNT;",
+  "}",
+  "const isRecord = (value: unknown): boolean => typeof value === 'object';",
+  "const isText = function (value: unknown): boolean {",
+  "  return typeof value === 'string';",
+  "};",
+  "type Target = { url: string };",
+  "interface Reader { read(): string }",
+  "class Registry {}",
+  "enum Mode { Read }",
+  "const TargetSchema = { parse: (value: unknown): unknown => value };",
+  "export { containsSecret, isRecord, isText, Mode, Registry, RESPONSE_LIMIT, RETRY_COUNT, TargetSchema };",
+  "export type { Reader, Target };",
+  "",
+].join("\n");
+
+describe("MNT301 duplicate-declaration in TypeScript", () => {
+  test("rejects every checked declaration kind declared in two modules", async () => {
+    const repo = await makeRepo({
+      "src/first.ts": TYPESCRIPT_DECLARATION_KINDS,
+      "src/second.ts": TYPESCRIPT_DECLARATION_KINDS,
+    });
+
+    const { findings } = await runCheck(repo);
+
+    expect(findings.filter(({ path }) => path === "src/first.ts")).toEqual(
+      (
+        [
+          [1, "RESPONSE_LIMIT"],
+          [2, "RETRY_COUNT"],
+          [3, "containsSecret"],
+          [6, "isRecord"],
+          [7, "isText"],
+          [10, "Target"],
+          [11, "Reader"],
+          [12, "Registry"],
+          [13, "Mode"],
+          [14, "TargetSchema"],
+        ] satisfies [number, string][]
+      ).map(([line, name]) => ({
+        code: "MNT301",
+        path: "src/first.ts",
+        line,
+        message:
+          `${name} is also declared at module level in src/second.ts; ` +
+          "import it from one owning module, or rename it to state its distinct meaning.",
+      }))
+    );
+    expect(findings.filter(({ path }) => path === "src/second.ts")).toHaveLength(10);
+  });
+
+  test("leaves snake_case value bindings and nested declarations to their modules", async () => {
+    const source = [
+      "const temporary_paths: string[] = [];",
+      "const settings = { retries: 3 };",
+      "function wrap(): number {",
+      "  const LIMIT = 1;",
+      "  function inner(): number {",
+      "    return LIMIT;",
+      "  }",
+      "  return inner() + temporary_paths.length + settings.retries;",
+      "}",
+      "export { wrap as first };",
+      "",
+    ].join("\n");
+    const repo = await makeRepo({
+      "src/first.ts": source,
+      "src/second.ts": source.replace("wrap as first", "wrap as second"),
+    });
+
+    const { findings } = await runCheck(repo);
+
+    expect(findings.map(({ code, path, line }) => [code, path, line])).toEqual([
+      ["MNT301", "src/first.ts", 3],
+      ["MNT301", "src/second.ts", 3],
+    ]);
+  });
+
+  test("checks tests and scripts and skips declaration files", async () => {
+    const repo = await makeRepo({
+      "src/view/client.test.ts": 'const PAT = "token";\nexport { PAT };\n',
+      "src/edit/client.test.ts": 'const PAT = "token";\nexport { PAT };\n',
+      "scripts/lint/plugin.mjs": "function readPolicy() {}\nexport { readPolicy };\n",
+      "src/policy.ts": "function readPolicy(): void {}\nexport { readPolicy };\n",
+      "src/text-asset.d.ts": "type TextAsset = string;\n",
+      "src/asset.ts": "type TextAsset = string;\nexport type { TextAsset };\n",
+    });
+
+    const { findings } = await runCheck(repo);
+
+    expect(findings.map(({ path, message }) => [path, message.split(";")[0]])).toEqual([
+      ["scripts/lint/plugin.mjs", "readPolicy is also declared at module level in src/policy.ts"],
+      [
+        "src/edit/client.test.ts",
+        "PAT is also declared at module level in src/view/client.test.ts",
+      ],
+      ["src/policy.ts", "readPolicy is also declared at module level in scripts/lint/plugin.mjs"],
+      [
+        "src/view/client.test.ts",
+        "PAT is also declared at module level in src/edit/client.test.ts",
+      ],
+    ]);
+  });
+
+  test("exported, ambient and asserted function declarations count too", async () => {
+    const source = [
+      "export const parse = ((value: string): number => Number(value)) as (value: string) => number;",
+      "export declare function load(): void;",
+      "export function save(): void {}",
+      "",
+    ].join("\n");
+    const repo = await makeRepo({ "src/first.ts": source, "src/second.ts": source });
+
+    const { findings } = await runCheck(repo);
+
+    expect(
+      findings
+        .filter(({ path }) => path === "src/first.ts")
+        .map(({ code, line, message }) => [code, line, message.split(" ")[0]])
+    ).toEqual([
+      ["MNT301", 1, "parse"],
+      ["MNT301", 2, "load"],
+      ["MNT301", 3, "save"],
+    ]);
+  });
+
+  test("a noqa in the body of an exported declaration does not cover its header", async () => {
+    const shared = [
+      "export function shared(): number {",
+      "  const total = 1; // noqa: MNT301 -- a body comment covers its own statement",
+      "  return total;",
+      "}",
+      "",
+    ].join("\n");
+    const repo = await makeRepo({ "src/first.ts": shared, "src/second.ts": shared });
+
+    const { findings } = await runCheck(repo);
+
+    expect(findings.map(({ code, path, line }) => [code, path, line])).toEqual([
+      ["MNT301", "src/first.ts", 1],
+      ["MNT001", "src/first.ts", 2],
+      ["MNT301", "src/second.ts", 1],
+      ["MNT001", "src/second.ts", 2],
+    ]);
+  });
+
+  test("Python and TypeScript names live in separate namespaces", async () => {
+    const repo = await makeRepo({
+      "app/config.py": "class Config:\n    pass\n",
+      "src/config.ts": "export interface Config {\n  name: string;\n}\n",
+    });
+
+    const { findings } = await runCheck(repo);
+
+    expect(findings).toEqual([]);
+  });
+});

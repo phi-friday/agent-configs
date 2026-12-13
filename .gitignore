@@ -29,3 +29,7 @@ htmlcov/
 *.pem
 
 /AGENTS.md
+# bun / TypeScript tooling
+node_modules
+.cache
+*.tsbuildinfo

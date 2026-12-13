@@ -1,0 +1,52 @@
+# Example config for a Python web backend (FastAPI, SQLAlchemy, Alembic) with a TypeScript
+# frontend. Run from the repository root: bun <skill>/scripts/check.ts --config <this file> --base
+
+[files]
+tests = ["backend/tests/**", "**/test_*.py", "**/conftest.py", "**/*.test.{ts,tsx}", "e2e/**"]
+
+[rules]
+extend-select = ["MNT601", "MNT602", "MNT603"]
+
+[per-file-ignores]
+# Migrations are generated and run once: their size, inline SQL and the upgrade/downgrade
+# pair every revision declares are not reviewed for structure. MNT603 still counts them.
+"backend/foo/migrations/**" = ["MNT103", "MNT104", "MNT301", "MNT402"]
+
+# The frontend gives a subject its own folder from five files, tests included. MNT101
+# counts a module and its test once, so this is a little looser than that rule.
+[[shared-prefix]]
+files = ["src/**"]
+min-siblings = 5
+
+[layers.router]
+files = ["backend/foo/routers/**"]
+
+[layer-boundary]
+# Nothing outside the routers imports one, except the app factory, which registers them all.
+unlayered-can-import = []
+composition-roots = ["backend/foo/main.py"]
+
+# Exceptions live in an exceptions package.
+[[class-location]]
+extends = ["*Error", "*Exception"]
+allow = ["**/exceptions/**"]
+
+# Request and response models are not defined in routers.
+[[class-location]]
+extends = ["pydantic.BaseModel", "pydantic.RootModel"]
+deny = ["backend/foo/routers/**"]
+
+# Settings are read from the environment in one place.
+[[banned-api]]
+names = ["os.environ", "os.getenv"]
+allow = ["backend/foo/env/**"]
+message = "read settings through the settings object"
+
+# Fixed-shape SQL is built once at module level.
+[[module-level-only]]
+names = ["sqlalchemy.select", "sqlalchemy.insert", "sqlalchemy.update", "sqlalchemy.delete", "sqlalchemy.text"]
+allow-args = ["BEGIN*", "PRAGMA*", "SET *", "SAVEPOINT*", "RELEASE*", "COMMIT*", "ROLLBACK*"]
+message = "build fixed-shape SQL statements once, as module-level stmt_* and bind_*"
+
+[alembic]
+version-locations = ["backend/foo/migrations/versions/**"]

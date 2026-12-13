@@ -41,6 +41,15 @@ uv run ruff format in-progress
 uv run ruff check in-progress
 uv run pyrefly check in-progress
 uv run flake8 in-progress
+uv run pytest          # pytest suites under in-progress/ ([tool.pytest] in pyproject.toml); also `uv run poe test`
+
+# TypeScript skill scripts (bun; dev tools live in the root package.json, never inside a skill)
+bun install
+bun run lint          # oxlint -c oxlint.config.ts (type-aware)
+bun run typecheck     # tsc -p tsconfig.json
+bun run format        # oxfmt, TS/JS files only
+bun run format:check
+bun test              # bun:test, rooted at in-progress/ (bunfig.toml)
 ```
 
 For root Python script edits, run narrow direct checks with project-local tools, e.g. `uv run ruff check publish_skills.py install_locked_skills.py`. Use tools installed from `pyproject.toml` via `uv run` or Poe.
@@ -77,7 +86,7 @@ For root Python script edits, run narrow direct checks with project-local tools,
 
 ## Testing & QA
 
-- No first-party automated test suite or root `test` task is configured.
+- TypeScript skill scripts have `bun test` suites (`in-progress/<skill>/scripts/tests/`); run `bun run lint`, `bun run typecheck`, and `bun run format:check` with them. Python skill scripts have pytest suites (`in-progress/<skill>/scripts/**/tests/test_*.py`); run `uv run pytest` with the Ruff/Pyrefly/Flake8 checks.
 - For Python/script changes, run the narrowest relevant Ruff/Pyrefly/Flake8 checks and exercise changed behavior directly.
 - For `publish_skills.py`, prefer temporary directories via `REPO_ROOT`, `IN_PROGRESS_DIR`, `SKILLS_DIR`, and `LOCK_FILE` instead of mutating real skill outputs.
 - For `install_locked_skills.py`, verify lock parsing/missing-skill behavior with temporary `REPO_ROOT`/`LOCK_FILE`; avoid real global installs unless that is the behavior under test.

@@ -32,7 +32,7 @@ class LockedSkill:
 
 type CommandRunner = Callable[[list[str]], None]
 type JsonValue = (
-    str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
+    str | int | float | bool | list[JsonValue] | dict[str, JsonValue] | None
 )
 
 

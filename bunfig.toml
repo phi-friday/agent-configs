@@ -1,0 +1,34 @@
+telemetry = false
+
+[test]
+# Only first-party skill tests; skills/ and references/ hold copies and vendored code.
+root = "in-progress"
+timeout = 5000
+
+[install]
+minimumReleaseAge = 259200 # 3 days in seconds
+minimumReleaseAgeExcludes = [
+  "typescript",
+  # oxlint
+  "oxlint",
+  "oxlint-tsgolint",
+  "@oxlint/binding-darwin-arm64",
+  "@oxlint/binding-android-arm64",
+  "@oxlint/binding-win32-arm64-msvc",
+  "@oxlint/binding-linux-arm64-gnu",
+  "@oxlint/binding-linux-arm64-musl",
+  "@oxlint/binding-openharmony-arm64",
+  "@oxlint/binding-android-arm-eabi",
+  "@oxlint/binding-linux-arm-gnueabihf",
+  "@oxlint/binding-linux-arm-musleabihf",
+  "@oxlint/binding-win32-ia32-msvc",
+  "@oxlint/binding-linux-ppc64-gnu",
+  "@oxlint/binding-linux-riscv64-gnu",
+  "@oxlint/binding-linux-riscv64-musl",
+  "@oxlint/binding-linux-s390x-gnu",
+  "@oxlint/binding-darwin-x64",
+  "@oxlint/binding-win32-x64-msvc",
+  "@oxlint/binding-freebsd-x64",
+  "@oxlint/binding-linux-x64-gnu",
+  "@oxlint/binding-linux-x64-musl",
+]

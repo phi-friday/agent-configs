@@ -1,0 +1,6 @@
+# agent-configs: first-party skill sources live in in-progress/, plus the root scripts.
+# skills/ is published output and references/ holds external submodules; neither is checked.
+[files]
+include = ["in-progress/**", "*.py", "*.ts"]
+# Test suites and their helpers (scripts/tests/repo.ts) live in tests/ folders.
+tests = ["**/tests/**"]

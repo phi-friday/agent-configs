@@ -5,11 +5,12 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "flake8==7.3.0",
+    "flake8==7.5.0",
     "flake8-agents==0.2.0",
-    "poethepoet==0.46.0",
-    "pyrefly==1.1.1",
-    "ruff==0.15.18",
+    "poethepoet==0.49.0",
+    "pyrefly==1.5.3",
+    "pytest==9.2.0",
+    "ruff==0.17.7",
 ]
 
 [tool.poe.tasks.pyrefly]
@@ -24,3 +25,10 @@ cmd = "ruff check in-progress"
 cmd = "flake8 in-progress"
 [tool.poe.tasks.lint]
 sequence = ["format", "_lint", "pyrefly", "_flake"]
+[tool.poe.tasks.test]
+cmd = "pytest"
+
+[tool.pytest]
+# Same base as ylw-open-webui; no xdist: these tests run in-process and finish fast.
+addopts = ["-ra", "--color=yes"]
+testpaths = ["in-progress"]

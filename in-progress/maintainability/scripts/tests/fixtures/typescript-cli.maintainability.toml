@@ -1,0 +1,48 @@
+# Example config for a TypeScript CLI whose file names state their role (command.ts,
+# foo-client.ts). Run from the repository root: bun <skill>/scripts/check.ts --config <this file>
+
+[files]
+tests = ["**/*.test.{ts,mts,js,mjs}"]
+
+[max-lines]
+max = 1000
+
+[layers.group]
+files = ["**/{*-group,group}.{ts,mts,js,mjs}"]
+can-import = ["group", "command", "handler", "client", "model", "failure", "renderer", "input"]
+
+[layers.command]
+files = ["**/{*-command,command}.{ts,mts,js,mjs}"]
+can-import = ["command", "handler", "failure", "renderer", "input", "client", "model"]
+
+[layers.handler]
+files = ["**/{*-handler,handler}.{ts,mts,js,mjs}"]
+can-import = ["handler", "client", "model"]
+
+[layers.client]
+files = ["**/{*-client,client}.{ts,mts,js,mjs}"]
+can-import = ["client", "model"]
+
+[layers.model]
+files = ["**/{*-model,model}.{ts,mts,js,mjs}"]
+can-import = ["model"]
+
+[layers.failure]
+files = ["**/{*-failure,failure}.{ts,mts,js,mjs}"]
+can-import = ["failure", "model"]
+
+[layers.renderer]
+files = ["**/{*-renderer,renderer}.{ts,mts,js,mjs}"]
+can-import = ["renderer", "model"]
+
+[layers.input]
+files = ["**/{*-input,input}.{ts,mts,js,mjs}"]
+can-import = ["input", "model"]
+
+# No can-import: fixtures may import anything.
+[layers.fixtures]
+files = ["**/{*-fixtures,fixtures}.{ts,mts,js,mjs}"]
+
+[layer-boundary]
+unlayered-can-import = ["client", "model"]
+composition-roots = ["src/index.ts", "src/foo/bar.ts"]

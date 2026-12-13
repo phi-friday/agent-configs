@@ -5,6 +5,9 @@ extend-exclude = ["skills/**", "references/**"]
 
 [lint]
 select = ["ALL"]
+# flake8-agents codes (flake8 select = AGT) and the maintainability skill's codes (MNT); lets
+# `# noqa: AGT200` and `# noqa: MNT301 -- reason` pass RUF100 and RUF102.
+external = ["AGT", "MNT"]
 fixable = [
     "D",
     "UP",
@@ -88,6 +91,8 @@ ignore = [
     # pydocstyle # TODO
     "D100", # undocumented-public-module
     "D104", # undocumented-public-package
+    #
+    "CPY001", # missing-copyright-notice
 ]
 task-tags = ["TODO", "FIXME", "XXX", "COMMENT", "fixme", "comment"]
 
@@ -99,6 +104,14 @@ skip-magic-trailing-comma = true
 docstring-code-format = true
 docstring-code-line-length = "dynamic"
 line-ending = 'auto'
+
+[lint.per-file-ignores]
+# pytest tests (as in ylw-open-webui): plain asserts, literal expectations, no docstrings.
+"in-progress/**/tests/**/*.py" = ["S101", "PLR2004", "D101", "D102", "D103"]
+
+[lint.pep8-naming]
+# ast.NodeVisitor handler convention (visit_Import), also on non-visitor rule classes.
+extend-ignore-names = ["visit_*", "leave_*"]
 
 [lint.pylint]
 max-args = 10
