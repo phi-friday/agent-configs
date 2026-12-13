@@ -65,12 +65,12 @@ Review this skill again when these files change:
 - `references/obra/superpowers/skills/finishing-a-development-branch/SKILL.md`
 - `references/obra/superpowers/skills/test-driven-development/SKILL.md`
 
-<!-- publish_skills:reference-commits:start -->
+<!-- publish-skills:reference-commits:start -->
 ## Reference Commits
 
 Published against these submodule commits.
 
 - `references/obra/superpowers`: `22f0b463e7a5e579904dd6211a520321035526f7`
-<!-- publish_skills:reference-commits:end -->
+<!-- publish-skills:reference-commits:end -->
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

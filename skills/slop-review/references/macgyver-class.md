@@ -20,8 +20,8 @@ Code excerpts from the linked case, in the order they appear in the article.
 
 ```python
 class LockableSocket:
-   socket: socket.Socket
-   lock: threading.Lock
+    socket: socket.Socket
+    lock: threading.Lock
 ```
 
 ## Verify the Change

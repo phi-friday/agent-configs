@@ -24,6 +24,7 @@ def do_request():
     request_took_metric.observe(took_ms)
     logger.info("Request done.")
 
+
 def test_request():
     do_request()
     assert request_took_metric.get_value() > 0

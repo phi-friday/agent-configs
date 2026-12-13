@@ -5,10 +5,10 @@ YOLO mode drafts a PR review, then submits actionable findings, approves the PR 
 Use it only when the mandatory classifier script confirms the user's latest raw input has explicit mode `yolo`. Resolve this skill's bundled `scripts/detect_mode.py` through the active skill-resource mechanism, never relative to the target repository working directory, and call the resulting absolute or runtime-resolved path `<classifier-path>`:
 
 ```sh
-python3 "<classifier-path>" -- "<raw latest user input>"
+uv run --script --python 3.15t "<classifier-path>" -- "<raw latest user input>"
 ```
 
-Use bounded process execution and safe argument/stdin handling. Only exit code `0` and well-formed, internally consistent JSON whose `"mode"` is exactly `"yolo"` permit YOLO mode. A missing interpreter/script, timeout, malformed JSON, inconsistent output, or unexpected status is fail-closed: do not enter YOLO or mutate GitHub.
+Use bounded process execution and safe argument/stdin handling. Only exit code `0` and well-formed, internally consistent JSON whose `"mode"` is exactly `"yolo"` permit YOLO mode. A missing `uv`/interpreter/script, timeout, malformed JSON, inconsistent output, or unexpected status is fail-closed: do not enter YOLO or mutate GitHub.
 
 The script's match is case-sensitive and word-exact: the first whitespace-delimited word equals lowercase `yolo` or exactly `yolo,`.
 

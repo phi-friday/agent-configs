@@ -75,13 +75,13 @@ Review this skill again when these files change:
 - `references/obra/superpowers/skills/dispatching-parallel-agents/SKILL.md`
 - `references/mattpocock/skills/skills/engineering/implement-spec/SKILL.md`
 
-<!-- publish_skills:reference-commits:start -->
+<!-- publish-skills:reference-commits:start -->
 ## Reference Commits
 
 Published against these submodule commits.
 
 - `references/mattpocock/skills`: `4ae2317ddb22b046e26455e4f9c9b3aaaf62212d`
 - `references/obra/superpowers`: `22f0b463e7a5e579904dd6211a520321035526f7`
-<!-- publish_skills:reference-commits:end -->
+<!-- publish-skills:reference-commits:end -->
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

@@ -20,7 +20,8 @@ Code excerpts from the linked case, in the order they appear in the article.
 
 ```python
 def make_sorted_list():
-    return [1,2,4]
+    return [1, 2, 4]
+
 
 data = make_sorted_list()
 bisect(data, 3)

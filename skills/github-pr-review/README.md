@@ -39,7 +39,7 @@ github-pr-review/
 
 ## Requirements
 
-Draft requires authenticated `gh` read access, bounded `python3`/`gh` process execution, and access to the bundled classifier. Normal Submit additionally requires structured user input and GitHub Review API write access; YOLO requires write access but bypasses only the structured payload-approval gate.
+Draft requires authenticated `gh` read access, bounded `uv` (Python 3.15t)/`gh` process execution, and access to the bundled classifier. Normal Submit additionally requires structured user input and GitHub Review API write access; YOLO requires write access but bypasses only the structured payload-approval gate.
 
 - Select tools by capability rather than product-specific names.
 - Resolve bundled files from the active skill's resources, never from the target repository working directory.
@@ -97,13 +97,13 @@ Review this skill again when these files change:
 - `references/obra/superpowers/skills/requesting-code-review/code-reviewer.md`
 - `references/obra/superpowers/skills/subagent-driven-development/scripts/review-package`
 
-<!-- publish_skills:reference-commits:start -->
+<!-- publish-skills:reference-commits:start -->
 ## Reference Commits
 
 Published against these submodule commits.
 
 - `references/mattpocock/skills`: `4ae2317ddb22b046e26455e4f9c9b3aaaf62212d`
 - `references/obra/superpowers`: `22f0b463e7a5e579904dd6211a520321035526f7`
-<!-- publish_skills:reference-commits:end -->
+<!-- publish-skills:reference-commits:end -->
 
 License notices for the original repositories are covered by the root `NOTICE.md`.

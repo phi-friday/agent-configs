@@ -20,11 +20,15 @@ Code excerpts from the linked case, in the order they appear in the article.
 
 ```python
 class Bar: ...
+
+
 class Foo:
     bar: Bar
 
+
 def make_bar() -> Bar: ...
 def make_foo(bar: Bar) -> Foo: ...
+
 
 # `get_foo` is a facade.
 def get_foo() -> Foo:

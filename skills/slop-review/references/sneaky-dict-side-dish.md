@@ -20,8 +20,12 @@ Code excerpts from the linked case, in the order they appear in the article.
 
 ```python
 # Party like it’s 2005.
-def foo(): return {"foo": 1}
-def foo_with_db(): return {"foo": 1, "db": ...}
+def foo():
+    return {"foo": 1}
+
+
+def foo_with_db():
+    return {"foo": 1, "db": ...}
 ```
 
 ### An unstructured map beside the main API
@@ -29,7 +33,8 @@ def foo_with_db(): return {"foo": 1, "db": ...}
 ```python
 # Party like it’s 2025.
 def foo_with_extra_stuff(idx: int, stuff: dict):
-     return Foo(idx, db, stuff=stuff)
+    return Foo(idx, db, stuff=stuff)
+
 
 def process_bar(bar: Bar) -> (int, dict):
     ...

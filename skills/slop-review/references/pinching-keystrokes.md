@@ -26,9 +26,9 @@ int *x, *p, *q, **dd;
 ### A conventional alias versus an opaque alias
 
 ```python
-import numpy as np # good, honorable, classy
+import numpy as np  # good, honorable, classy
 
-import json as j # evil, lazy, rowdy
+import json as j  # evil, lazy, rowdy
 ```
 
 ## Verify the Change

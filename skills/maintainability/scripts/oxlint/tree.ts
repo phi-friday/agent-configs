@@ -1,0 +1,181 @@
+/**
+ * oxlint's own plugin API types and the statement spans the rules share.
+ *
+ * The types come from the published `RuleTester.run(name, rule, tests)` signature of the
+ * `oxlint` package, which declares but does not name them. The import is type-only and erased
+ * at run time, so the skill still runs without node_modules. In the source repository,
+ * `tests/oxlint.test.ts` (not published) keeps the typed version equal to the one the engine
+ * runs (versions.ts).
+ */
+import type { RuleTester } from "oxlint/plugins-dev";
+
+type PluginRule = Parameters<RuleTester["run"]>[1];
+type Create = NonNullable<PluginRule["create"]>;
+
+export type Context = Parameters<Create>[0];
+export type Visitor = ReturnType<Create>;
+type SourceCode = Context["sourceCode"];
+export type Comment = ReturnType<SourceCode["getAllComments"]>[number];
+type Scope = SourceCode["scopeManager"]["scopes"][number];
+export type Variable = Scope["variables"][number];
+/** Any ESTree node oxlint passes to a plugin. */
+export type Node = Scope["block"];
+/** The nodes whose `type` can be `T` (some node interfaces share one with a TS variant). */
+export type NodeOf<T extends Node["type"]> = Node extends infer Each
+  ? Each extends { type: infer Type }
+    ? T extends Type
+      ? Each
+      : never
+    : never
+  : never;
+export type FunctionNode = NodeOf<"FunctionDeclaration" | "ArrowFunctionExpression">;
+
+/** Statements that are not `*Statement`/`*Declaration` nodes: class and interface members. */
+const MEMBERS: ReadonlySet<string> = new Set([
+  "AccessorProperty",
+  "MethodDefinition",
+  "PropertyDefinition",
+  "StaticBlock",
+  "TSAbstractAccessorProperty",
+  "TSAbstractMethodDefinition",
+  "TSAbstractPropertyDefinition",
+  "TSExportAssignment",
+  "TSIndexSignature",
+  "TSMethodSignature",
+  "TSPropertySignature",
+]);
+
+function isStatement(node: Node): boolean {
+  return (
+    MEMBERS.has(node.type) ||
+    (/(?:Statement|Declaration)$/u.test(node.type) && node.type !== "BlockStatement")
+  );
+}
+
+/**
+ * Whether a node is a function, declared or as a value.
+ * @param node Any node, or nothing.
+ * @returns True for function declarations and expressions, arrows and overload signatures.
+ */
+export function isFunction(node: Node | null | undefined): node is FunctionNode {
+  return (
+    node?.type === "FunctionDeclaration" ||
+    node?.type === "FunctionExpression" ||
+    node?.type === "ArrowFunctionExpression"
+  );
+}
+
+/**
+ * A function's block body; arrows with an expression body have none.
+ * @param node A node that may be a function.
+ * @returns The body block, or undefined.
+ */
+function blockBody(node: Node | null | undefined): Node | undefined {
+  const body = isFunction(node) ? node.body : undefined;
+  return body?.type === "BlockStatement" ? body : undefined;
+}
+
+/**
+ * The node whose first line ends a compound statement's header.
+ * @param node A statement.
+ * @returns The body, or undefined for a simple statement.
+ */
+function headerEnd(node: Node): Node | undefined {
+  switch (node.type) {
+    case "IfStatement": {
+      return node.consequent;
+    }
+    case "TryStatement": {
+      return node.block;
+    }
+    case "SwitchStatement": {
+      return node.cases[0];
+    }
+    case "MethodDefinition":
+    case "PropertyDefinition": {
+      return blockBody(node.value);
+    }
+    case "VariableDeclaration": {
+      return blockBody(node.declarations.at(-1)?.init);
+    }
+    case "ExportNamedDeclaration":
+    case "ExportDefaultDeclaration": {
+      // `export` starts the header; the declared function or class decides where it ends.
+      return node.declaration === null ? undefined : headerEnd(node.declaration);
+    }
+    default: {
+      // Functions, classes, loops, interfaces, namespaces and enums.
+      return "body" in node && !Array.isArray(node.body) ? (node.body ?? undefined) : undefined;
+    }
+  }
+}
+
+/**
+ * Lines a noqa comment may sit on for a statement (decision 35). A compound statement counts
+ * its header only: from its first line to the line its body opens on (`{` ends the header
+ * line), so a noqa inside the body does not suppress the header's findings.
+ * @param node A statement.
+ * @returns First and last line.
+ */
+export function statementSpan(node: Node): [number, number] {
+  const start = node.loc.start.line;
+  const body = headerEnd(node);
+  if (body === undefined) {
+    return [start, node.loc.end.line];
+  }
+  const opens = body.loc.start.line;
+  // A switch's first case starts on the line after `{`.
+  return [start, Math.max(start, node.type === "SwitchStatement" ? opens - 1 : opens)];
+}
+
+/**
+ * The innermost statement around a node, itself included.
+ * @param node Any node.
+ * @returns The statement, or undefined at program level.
+ */
+function statementOf(node: Node): Node | undefined {
+  for (let current: Node | null = node; current !== null; current = current.parent) {
+    if (isStatement(current)) {
+      return current;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Every line of the innermost statement around a node, body included: `--base` reports a
+ * finding about a definition when any of them changed.
+ * @param node Any node.
+ * @returns First and last line.
+ */
+export function extentOf(node: Node): [number, number] {
+  const statement = statementOf(node) ?? node;
+  return [statement.loc.start.line, statement.loc.end.line];
+}
+
+/**
+ * The span of the innermost statement around a node.
+ * @param node Any node.
+ * @returns First and last line; the node's own line at program level.
+ */
+export function spanOf(node: Node): [number, number] {
+  const statement = statementOf(node);
+  return statement === undefined
+    ? [node.loc.start.line, node.loc.start.line]
+    : statementSpan(statement);
+}
+
+/**
+ * The text of a string literal, or of a template literal without substitutions.
+ * @param node An expression.
+ * @returns The text, or undefined when the value is computed.
+ */
+export function staticString(node: Node | null | undefined): string | undefined {
+  if (node?.type === "Literal" && typeof node.value === "string") {
+    return node.value;
+  }
+  if (node?.type === "TemplateLiteral" && node.expressions.length === 0) {
+    return node.quasis[0]?.value.cooked ?? undefined;
+  }
+  return undefined;
+}

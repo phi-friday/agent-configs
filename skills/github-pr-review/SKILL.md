@@ -27,14 +27,14 @@ ALWAYS ANSWER THE USER IN KOREAN.
 Draft and mode resolution require:
 
 - authenticated GitHub provider read access through `gh`
-- bounded process execution for `python3` and `gh`; pass raw user input as one argument after `--` or over stdin, never by unquoted shell interpolation
+- bounded process execution for `uv` (runs the classifier on Python 3.15t) and `gh`; pass raw user input as one argument after `--` or over stdin, never by unquoted shell interpolation
 - access to this skill's bundled `scripts/detect_mode.py` through the active skill-resource mechanism
 
 Normal Submit additionally requires a structured user-input mechanism for exact-payload approval. Any Submit or YOLO mutation additionally requires authenticated GitHub Review API write access.
 
 Choose tools by their exposed capability, not by an assumed product-specific name. Resolve the bundled classifier from this skill's own resources, never relative to the target repository's working directory; references call the resulting absolute or runtime-resolved path `<classifier-path>`.
 
-Run `python3 "<classifier-path>" -- "<raw latest user input>"` with a bounded timeout. Only exit code `0` plus well-formed JSON whose `mode` is exactly `draft`, `submit`, or `yolo` is an explicit classification. Exit code `1` plus `"mode": null` means no explicit keyword and permits normal Draft/Submit intent resolution. A missing interpreter or script, timeout, malformed JSON, inconsistent output, or any other status is a classifier failure: it never enables YOLO. If the user requested YOLO, stop that path; otherwise retain Draft as the safe default and require normal Submit barriers.
+Run `uv run --script --python 3.15t "<classifier-path>" -- "<raw latest user input>"` with a bounded timeout. Only exit code `0` plus well-formed JSON whose `mode` is exactly `draft`, `submit`, or `yolo` is an explicit classification. Exit code `1` plus `"mode": null` means no explicit keyword and permits normal Draft/Submit intent resolution. A missing `uv`, interpreter, or script, timeout, malformed JSON, inconsistent output, or any other status is a classifier failure: it never enables YOLO. If the user requested YOLO, stop that path; otherwise retain Draft as the safe default and require normal Submit barriers.
 
 An ambiguous request uses the available structured user-input mechanism with only Draft and Submit choices. Normal Submit uses a separate structured exact-payload approval gate. If structured user input is unavailable, Draft remains available, but ambiguous publication intent and normal Submit must stop before mutation. Ordinary prose is never a substitute for either structured interaction.
 

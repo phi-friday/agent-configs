@@ -1,0 +1,190 @@
+"""Records the engine prints, one JSON object per line (decision 33)."""
+
+from typing import Literal, NotRequired, TypedDict
+
+type Span = tuple[int, int]
+"""First and last line of the statement a noqa comment may sit on (decision 17)."""
+
+
+class EngineFinding(TypedDict):
+    """A rule result the engine judges by itself."""
+
+    kind: Literal["finding"]
+    file: str
+    line: int
+    span: Span
+    extent: NotRequired[Span]
+    """Lines of the whole definition the finding is about, for `--base`."""
+    code: str
+    message: str
+
+
+class NoqaRecord(TypedDict):
+    """A noqa comment that names MNT codes; the orchestrator matches it to findings."""
+
+    kind: Literal["noqa"]
+    file: str
+    line: int
+    codes: list[str]
+    misplaced: bool
+
+
+class ImportRecord(TypedDict):
+    """An import that resolves to a repository file (MNT201 is judged from these)."""
+
+    kind: Literal["import"]
+    file: str
+    line: int
+    span: Span
+    module: str
+    target: str
+
+
+class DeclarationRecord(TypedDict):
+    """A module-level name (MNT301 is judged from these across files)."""
+
+    kind: Literal["declaration"]
+    file: str
+    line: int
+    span: Span
+    extent: Span
+    """Lines of the whole statement, body included, for `--base`."""
+    name: str
+    definition: bool
+    """A def, class, `type` alias or lambda value, which needs one owning module.
+
+    The orchestrator also gives UPPER_SNAKE_CASE and PascalCase names one owner. Any
+    declaration, checked or not, counts as the other module's.
+    """
+
+
+class ClassRecord(TypedDict):
+    """A public class and its direct bases (MNT302 is judged from these)."""
+
+    kind: Literal["class"]
+    file: str
+    line: int
+    span: Span
+    extent: Span
+    """Lines of the whole statement, body included, for `--base`."""
+    name: str
+    bases: list[str]
+    """Dotted names the bases resolve to through imports, else as written."""
+
+
+class ApiRecord(TypedDict):
+    """A name that may be a banned API; the orchestrator matches it (MNT303)."""
+
+    kind: Literal["api"]
+    file: str
+    line: int
+    span: Span
+    name: str
+    """Dotted name the expression resolves to through imports, else as written."""
+
+
+class CallRecord(TypedDict):
+    """A call inside a function that may be module-level only (MNT402)."""
+
+    kind: Literal["call"]
+    file: str
+    line: int
+    span: Span
+    name: str
+    """Dotted name the callee resolves to through imports, else as written."""
+    argument: str | None
+    """The first positional argument when it is a string literal."""
+
+
+class ModuleRecord(TypedDict):
+    """A module with at most one public name (MNT104, for new modules only)."""
+
+    kind: Literal["module"]
+    file: str
+    line: int
+    span: Span
+    names: list[str]
+
+
+class TableRecord(TypedDict):
+    """A class declaring `__tablename__` (MNT601, for new tables only)."""
+
+    kind: Literal["table"]
+    file: str
+    line: int
+    span: Span
+    name: str
+    table: str
+    """The `__tablename__` value, as written."""
+    at: int
+    """Line of the `__tablename__` statement."""
+
+
+class RevisionRecord(TypedDict):
+    """An Alembic revision module (MNT603, for new revisions only)."""
+
+    kind: Literal["revision"]
+    file: str
+    line: int
+    span: Span
+
+
+class ColumnRecord(TypedDict):
+    """A `Mapped[...]` attribute of a table class (MNT602)."""
+
+    kind: Literal["column"]
+    file: str
+    line: int
+    span: Span
+    name: str
+    label: str
+    """`Class.attribute`."""
+
+
+class ReadsRecord(TypedDict):
+    """Attribute names one file reads (MNT602)."""
+
+    kind: Literal["reads"]
+    file: str
+    names: list[str]
+    own: list[str]
+    """Reads through `self` or `cls`."""
+
+
+type Record = (
+    EngineFinding
+    | NoqaRecord
+    | ImportRecord
+    | DeclarationRecord
+    | ClassRecord
+    | ApiRecord
+    | CallRecord
+    | ModuleRecord
+    | TableRecord
+    | RevisionRecord
+    | ColumnRecord
+    | ReadsRecord
+)
+
+
+def finding(
+    path: str,
+    line: int,
+    span: Span,
+    code: str,
+    message: str,
+    *,
+    extent: Span | None = None,
+) -> EngineFinding:
+    """Builds a finding record; `extent` for a finding about a whole definition."""
+    record: EngineFinding = {
+        "kind": "finding",
+        "file": path,
+        "line": line,
+        "span": span,
+        "code": code,
+        "message": message,
+    }
+    if extent is not None:
+        record["extent"] = extent
+    return record
