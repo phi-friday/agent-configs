@@ -14,10 +14,11 @@ import type { Affix } from "../orchestrator/names.ts";
 // oxlint-disable-next-line import/no-relative-parent-imports -- the shared guard for parsed values
 import { isStringList, isStringPairs } from "../orchestrator/parsed.ts";
 import { typeBypass } from "./bypass.ts";
+import { errorMessageComparison } from "./catches.ts";
 import { noqaComments } from "./comments.ts";
-import { declarations, smallModule } from "./declarations.ts";
+import { declarations, smallModule, values } from "./declarations.ts";
 import { importSpecifiers } from "./imports.ts";
-import { apiUse, classBases, moduleLevelCalls } from "./names.ts";
+import { apiUse, classBases, functionNames, moduleLevelCalls } from "./names.ts";
 import type { Context, Node, Visitor } from "./tree.ts";
 import { thinWrapper } from "./wrappers.ts";
 
@@ -50,11 +51,14 @@ export type Rule = (state: FileState) => Visitor;
 const RULES: readonly Rule[] = [
   noqaComments,
   typeBypass,
+  errorMessageComparison,
   thinWrapper,
   importSpecifiers,
   declarations,
+  values,
   smallModule,
   classBases,
+  functionNames,
   apiUse,
   moduleLevelCalls,
 ];

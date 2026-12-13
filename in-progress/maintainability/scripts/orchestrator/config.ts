@@ -35,6 +35,13 @@ const SCHEMA: Schema = {
         exactlyOne: ["allow", "deny"],
       },
     },
+    "function-location": {
+      each: {
+        keys: { names: "names", allow: "globs", deny: "globs" },
+        required: ["names"],
+        exactlyOne: ["allow", "deny"],
+      },
+    },
     "banned-api": {
       each: { keys: { names: "names", allow: "globs", message: "text" }, required: ["names"] },
     },

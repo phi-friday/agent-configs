@@ -126,3 +126,60 @@ def test_type_guards_pass_because_narrowing_needs_a_function(engine: Engine) -> 
     findings = engine.findings({"app/codes.py": dedent(source)})
 
     assert [line for _, _, line in findings] == [20]
+
+
+def test_a_local_function_only_passed_by_reference_twice_or_more_passes(
+    engine: Engine,
+) -> None:
+    source = """\
+        import atexit
+        import threading
+
+
+        def watch(event: threading.Event) -> None:
+            def on_exit() -> None:
+                return event.set()
+
+            atexit.register(on_exit)
+            atexit.unregister(on_exit)
+
+
+        def _flush() -> None:
+            return print("bye")
+
+
+        atexit.register(_flush)
+        atexit.unregister(_flush)
+
+
+        def _once() -> None:
+            return print("once")
+
+
+        atexit.register(_once)
+
+
+        def _called() -> None:
+            return print("called")
+
+
+        atexit.register(_called)
+        atexit.unregister(_called)
+        _called()
+
+
+        def public() -> None:
+            return print("public")
+
+
+        atexit.register(public)
+        atexit.unregister(public)
+    """
+
+    findings = engine.findings({"app/hooks.py": dedent(source)})
+
+    assert findings == [
+        ("MNT401", "app/hooks.py", 21),
+        ("MNT401", "app/hooks.py", 28),
+        ("MNT401", "app/hooks.py", 37),
+    ]

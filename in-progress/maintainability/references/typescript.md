@@ -66,9 +66,10 @@ changed_files | rg '\.test\.[cm]?[jt]sx?$' | xargs -r rg -o -N --no-filename '^(
 ### E. Wrappers
 
 - Keep type predicates (`isRecord(value): value is Record<...>`): TypeScript
-  narrows only through a function. Keep injection defaults that bind a global
-  (`defaultFetch = (input, init) => fetch(input, init)`); give them a noqa
-  when MNT401 reports them.
+  narrows only through a function. Keep injection defaults that bind a global,
+  and reach the global through `globalThis`
+  (`defaultFetch = (input, init) => globalThis.fetch(input, init)`): that
+  states the binding, and MNT401 does not report it.
 
 ### G. Types
 

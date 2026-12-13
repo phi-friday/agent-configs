@@ -371,6 +371,67 @@ describe("MNT401 thin-wrapper in TypeScript", () => {
     expect(result.findings).toEqual([]);
   });
 
+  test("a local function the file only passes by reference, twice or more, passes: the uses share its identity", async () => {
+    const repo = await makeRepo({
+      "src/listen.ts": [
+        "const controller = new AbortController();",
+        "const stop = (): void => controller.abort();",
+        'process.once("SIGINT", stop);',
+        'process.removeListener("SIGINT", stop);',
+        "const once = (): void => controller.abort();",
+        'process.once("SIGTERM", once);',
+        "const called = (): void => controller.abort();",
+        'process.once("SIGHUP", called);',
+        'process.removeListener("SIGHUP", called);',
+        "called();",
+        "export const shared = (): void => controller.abort();",
+        'process.once("SIGUSR1", shared);',
+        'process.removeListener("SIGUSR1", shared);',
+        "function listed(): void {",
+        "  return controller.abort();",
+        "}",
+        'process.once("SIGUSR2", listed);',
+        'process.removeListener("SIGUSR2", listed);',
+        "export { listed };",
+        "export function wait(signal: AbortSignal): void {",
+        '  const handleAbort = (): void => cancel("interrupted");',
+        '  signal.addEventListener("abort", handleAbort);',
+        '  signal.removeEventListener("abort", handleAbort);',
+        "}",
+        "declare function cancel(reason: string): void;",
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line }) => [code, line])).toEqual([
+      ["MNT401", 5],
+      ["MNT401", 7],
+      ["MNT401", 11],
+      ["MNT401", 14],
+    ]);
+  });
+
+  test("a function that reaches a global through globalThis passes: it binds the global at each call", async () => {
+    const repo = await makeRepo({
+      "src/transport.ts": [
+        "export function defaultFetch(input: string, init?: RequestInit): Promise<Response> {",
+        "  return globalThis.fetch(input, init);",
+        "}",
+        "export const now = (): number => globalThis.performance.now();",
+        "export function plainFetch(input: string): Promise<Response> {",
+        "  return fetch(input);",
+        "}",
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line }) => [code, line])).toEqual([["MNT401", 5]]);
+  });
+
   test("a noqa that oxfmt moved below the header's opening brace suppresses it", async () => {
     const repo = await makeRepo({
       "src/wrappers.ts": [

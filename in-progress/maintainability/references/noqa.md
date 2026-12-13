@@ -30,7 +30,10 @@ own. A reason after ` -- ` is optional; write one.
   (misplaced-noqa) and suppresses nothing.
 - Findings about a file's name or size (MNT101, MNT102, MNT103) have no
   statement; pass them with `[per-file-ignores]` in the config instead, with
-  the reason in a TOML comment.
+  the reason in a TOML comment. Every other finding sits on a statement and
+  takes a noqa there, even when a file has several. `[per-file-ignores]` for
+  those codes is only for a whole folder that follows one convention
+  (generated code, migrations, file routes).
 
 ## Python
 

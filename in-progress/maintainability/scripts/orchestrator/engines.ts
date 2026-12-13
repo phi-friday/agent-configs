@@ -1,5 +1,5 @@
 import { type Code, isCode } from "./codes.ts";
-import { isStringList } from "./parsed.ts";
+import { isStringList, isStringPairs } from "./parsed.ts";
 
 /** A rule result an engine judged by itself. */
 export interface EngineFinding {
@@ -60,6 +60,40 @@ export interface DeclarationRecord {
    * any declaration counts as the other module's.
    */
   definition: boolean;
+}
+
+/**
+ * A module-level constant's value; MNT304 is judged from these across the files of one
+ * language, after the orchestrator inlines the constants each value refers to.
+ */
+export interface ValueRecord {
+  kind: "value";
+  file: string;
+  line: number;
+  span: [number, number];
+  /** Lines of the whole statement, for `--base`. */
+  extent: [number, number];
+  name: string;
+  /** Syntax nodes in the value as written; a name it refers to counts as one. */
+  size: number;
+  /** The value's shape, split at each module-level name it refers to: one more than `refs`. */
+  parts: string[];
+  /**
+   * Each name the shape refers to, as `[module, name]`. The module is empty for a name of the
+   * same file; a repository file for Python; the specifier as written for a TS import.
+   */
+  refs: [string, string][];
+}
+
+/** A module-level function; MNT305 is judged from these. */
+export interface FunctionRecord {
+  kind: "function";
+  file: string;
+  line: number;
+  span: [number, number];
+  /** Lines of the whole function, body included, for `--base`. */
+  extent: [number, number];
+  name: string;
 }
 
 /** A public class and its direct bases; MNT302 is judged from these. */
@@ -154,7 +188,9 @@ export type EngineRecord =
   | ImportRecord
   | SpecifierRecord
   | DeclarationRecord
+  | ValueRecord
   | ClassRecord
+  | FunctionRecord
   | ApiRecord
   | CallRecord
   | ModuleRecord
@@ -170,7 +206,9 @@ export interface Facts {
   imports: ImportRecord[];
   specifiers: SpecifierRecord[];
   declarations: DeclarationRecord[];
+  values: ValueRecord[];
   classes: ClassRecord[];
+  functions: FunctionRecord[];
   apis: ApiRecord[];
   calls: CallRecord[];
   modules: ModuleRecord[];
@@ -192,7 +230,9 @@ export function groupRecords(records: readonly EngineRecord[]): Facts {
     imports: [],
     specifiers: [],
     declarations: [],
+    values: [],
     classes: [],
+    functions: [],
     apis: [],
     calls: [],
     modules: [],
@@ -223,8 +263,16 @@ export function groupRecords(records: readonly EngineRecord[]): Facts {
         facts.declarations.push(record);
         break;
       }
+      case "value": {
+        facts.values.push(record);
+        break;
+      }
       case "class": {
         facts.classes.push(record);
+        break;
+      }
+      case "function": {
+        facts.functions.push(record);
         break;
       }
       case "api": {
@@ -298,7 +346,17 @@ const FIELDS: Fields = {
   import: { ...LOCATED, span: isSpan, module: isString, target: isString },
   specifier: { ...LOCATED, span: isSpan, module: isString },
   declaration: { ...LOCATED, span: isSpan, extent: isSpan, name: isString, definition: isBoolean },
+  value: {
+    ...LOCATED,
+    span: isSpan,
+    extent: isSpan,
+    name: isString,
+    size: isNumber,
+    parts: isStringList,
+    refs: isStringPairs,
+  },
   class: { ...LOCATED, span: isSpan, extent: isSpan, name: isString, bases: isStringList },
+  function: { ...LOCATED, span: isSpan, extent: isSpan, name: isString },
   api: { ...LOCATED, span: isSpan, name: isString },
   call: { ...LOCATED, span: isSpan, name: isString, argument: isOptionalString },
   module: { ...LOCATED, span: isSpan, names: isStringList },

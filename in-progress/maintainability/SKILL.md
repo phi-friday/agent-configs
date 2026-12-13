@@ -96,8 +96,11 @@ finding outside it is a question.
 3. **Handle every finding.** Each one is an error.
    - Correct: fix the code.
    - A self-evident false positive: a noqa with the reason, as
-     `references/noqa.md` shows (`# noqa: MNT401 -- reason`). File-level codes
-     (MNT101–103) go in the config's `[per-file-ignores]`.
+     `references/noqa.md` shows (`# noqa: MNT401 -- reason`), on the
+     statement, even when one file has several. File-level codes (MNT101–103)
+     go in the config's `[per-file-ignores]`, and so does a whole folder that
+     follows one convention (generated code, migrations); never a file or
+     folder entry for statements a noqa can name.
    - Not self-evident: ask the user.
    - Never change the config, or the skill, to hide a correct finding. A
      `[per-file-ignores]` entry with its reason is only for a self-evident
@@ -139,11 +142,11 @@ Details, reasons and commands: `references/checklist.md`. Script codes:
 | --- | --- | --- |
 | A | Coupling and dependency direction: imports flow down; no value copied from another system; workarounds behind one seam | MNT201, MNT202 |
 | B | Modules and packages: no prefixed siblings, no module named after its folder, no one-item or one-consumer helper module, no over-concentration | MNT101–104 |
-| C | Placement by owner: models, constants, exceptions, settings, fixtures each have one home | MNT302, MNT303 |
+| C | Placement by owner: models, constants, exceptions, settings, fixtures each have one home | MNT302, MNT303, MNT305 |
 | D | Declaration style and names: sibling conventions, one name per concept, values built once at module level | MNT402 |
 | E | Wrappers and abstraction: no function that only reads, compares, forwards or constructs; no unused Protocol or option | MNT401 |
-| F | Single source of truth: one definition per policy value, helper, schema and type | MNT301, MNT303 |
-| G | Types: narrowing and schemas instead of casts and suppressions; typed signals, never message text | MNT501 |
+| F | Single source of truth: one definition per policy value, helper, schema and type | MNT301, MNT303, MNT304 |
+| G | Types: narrowing and schemas instead of casts and suppressions; typed signals, never message text | MNT501, MNT502 |
 | H | Minimal surface: every table, column, option and compatibility path has a stated requirement | MNT601–603 |
 | I | Removal and replacement: a removed feature leaves nothing behind | none |
 

@@ -179,3 +179,27 @@ export function staticString(node: Node | null | undefined): string | undefined 
   }
   return undefined;
 }
+
+/**
+ * The specifier and name an import binding brings in.
+ * @param variable A variable a reference resolved to.
+ * @returns `[specifier, name]`: `name` is the imported name, `default` for a default import,
+ *   `*` for a namespace import; undefined when the variable is not an import.
+ */
+export function importBinding(variable: Variable): [string, string] | undefined {
+  const [definition] = variable.defs;
+  const declaration = definition?.parent;
+  if (definition?.type !== "ImportBinding" || declaration?.type !== "ImportDeclaration") {
+    return undefined;
+  }
+  const { node } = definition;
+  const name =
+    node.type === "ImportSpecifier"
+      ? node.imported.type === "Identifier"
+        ? node.imported.name
+        : node.imported.value
+      : node.type === "ImportDefaultSpecifier"
+        ? "default"
+        : "*";
+  return [declaration.source.value, name];
+}

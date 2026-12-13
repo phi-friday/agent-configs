@@ -1,5 +1,11 @@
-import type { ApiRecord, CallRecord, ClassRecord, EngineFinding } from "./engines.ts";
-import type { ClassLocation, Pattern, Settings } from "./settings.ts";
+import type {
+  ApiRecord,
+  CallRecord,
+  ClassRecord,
+  EngineFinding,
+  FunctionRecord,
+} from "./engines.ts";
+import type { Pattern, Placement, Settings } from "./settings.ts";
 
 /** A name glob's literal prefix and suffix: a name without both cannot match it. */
 export type Affix = readonly [prefix: string, suffix: string];
@@ -88,12 +94,12 @@ export function moduleLevelOnly(settings: Settings, calls: readonly CallRecord[]
 }
 
 /**
- * The reason a class extending one of the table's bases is in the wrong file.
- * @param location One `[[class-location]]`.
- * @param file The class's file.
- * @returns What the message says after the base, or undefined when the file is allowed.
+ * The reason a declaration a `*-location` table names is in the wrong file.
+ * @param location One `[[class-location]]` or `[[function-location]]`.
+ * @param file The declaration's file.
+ * @returns What the message says after the match, or undefined when the file is allowed.
  */
-function misplaced(location: ClassLocation, file: string): string | undefined {
+function misplaced(location: Placement, file: string): string | undefined {
   if (location.allow !== undefined) {
     return matches(location.allow, file)
       ? undefined
@@ -128,6 +134,41 @@ export function classLocation(
             extent,
             code: "MNT302",
             message: `${name} extends ${base}; ${reason}`,
+          },
+        ];
+      }
+    }
+    return [];
+  });
+}
+
+/**
+ * MNT305: a module-level function whose name, a leading `_` left off, matches a `names`
+ * pattern, outside the table's `allow` globs or inside its `deny` globs. One finding per
+ * function, from the first table.
+ * @param settings The run's settings.
+ * @param functions Function facts from the engines.
+ * @returns The findings.
+ */
+export function functionLocation(
+  settings: Settings,
+  functions: readonly FunctionRecord[]
+): EngineFinding[] {
+  return functions.flatMap(({ file, line, span, extent, name }) => {
+    const bare = name.replace(/^_+/u, "");
+    for (const location of settings.functionLocations) {
+      const named = location.names.find(({ glob }) => glob.match(bare));
+      const reason = named === undefined ? undefined : misplaced(location, file);
+      if (named !== undefined && reason !== undefined) {
+        return [
+          {
+            kind: "finding" as const,
+            file,
+            line,
+            span,
+            extent,
+            code: "MNT305",
+            message: `${name} matches ${named.pattern}; ${reason}`,
           },
         ];
       }

@@ -285,3 +285,31 @@ describe("MNT301 duplicate-declaration in TypeScript", () => {
     expect(findings).toEqual([]);
   });
 });
+
+describe("MNT301 entry points", () => {
+  test("main in entry scripts passes; main in two library modules fails", async () => {
+    const entry =
+      "def main() -> int:\n    return 0\n\n\nif __name__ == '__main__':\n    raise SystemExit(main())\n";
+    const library = "def main() -> int:\n    return 0\n";
+    const script =
+      "#!/usr/bin/env bun\nfunction main(): number {\n  return 0;\n}\nprocess.exit(main());\n";
+    const guarded =
+      "export function main(): number {\n  return 0;\n}\nif (import.meta.main) {\n  process.exit(main());\n}\n";
+    const repo = await makeRepo({
+      "app/worker/entry.py": entry,
+      "app/native/worker.py": entry,
+      "app/one.py": library,
+      "app/two.py": library,
+      "scripts/publish.ts": script,
+      "scripts/install.ts": guarded,
+      "scripts/setup.ts": guarded,
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, path }) => [code, path])).toEqual([
+      ["MNT301", "app/one.py"],
+      ["MNT301", "app/two.py"],
+    ]);
+  });
+});

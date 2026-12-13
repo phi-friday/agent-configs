@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { makeRepo, removeRepos, runCheck } from "./repo.ts";
+import { findingsOf, makeRepo, removeRepos, runCheck } from "./repo.ts";
 
 afterEach(removeRepos);
 
@@ -122,6 +122,89 @@ describe("MNT302 class-location in TypeScript", () => {
         2,
         "UserError extends #errors.AppError; define it in src/errors/**",
       ],
+    ]);
+  });
+});
+
+describe("MNT305 function-location", () => {
+  test("TypeScript: a module-level function named by the table outside allow fails", async () => {
+    const found = await findingsOf("MNT305", {
+      ".maintainability.toml": [
+        "[files]",
+        'tests = ["src/**/*.test.ts"]',
+        "",
+        "[[function-location]]",
+        'names = ["render*"]',
+        'allow = ["**/renderer.ts"]',
+        "",
+      ].join("\n"),
+      "src/list/command.ts": [
+        "export function renderTable(rows: string[]): string {",
+        '  return rows.join("\\n");',
+        "}",
+        "",
+        "const renderRow = (row: string): string => `- ${row}`;",
+        "",
+        "export function run(): string {",
+        "  const renderInner = (row: string): string => `* ${row}`;",
+        '  return renderTable([renderRow("a"), renderInner("b")]);',
+        "}",
+        "",
+        "export class View {",
+        "  render(): string {",
+        "    return run();",
+        "  }",
+        "}",
+        "",
+        'export const renderMode = "table";',
+        "",
+      ].join("\n"),
+      "src/list/renderer.ts": 'export function renderList(): string {\n  return "";\n}\n',
+      "src/list/command.test.ts": 'export function renderFake(): string {\n  return "";\n}\n',
+    });
+
+    expect(found).toEqual([
+      ["src/list/command.ts", 1, "renderTable matches render*; define it in **/renderer.ts"],
+      ["src/list/command.ts", 5, "renderRow matches render*; define it in **/renderer.ts"],
+    ]);
+  });
+
+  test("Python: a leading underscore is ignored, and deny names where none may be", async () => {
+    const found = await findingsOf("MNT305", {
+      ".maintainability.toml": [
+        "[[function-location]]",
+        'names = ["render_*"]',
+        'deny = ["backend/**/commands/**"]',
+        "",
+      ].join("\n"),
+      "backend/app/commands/list.py": [
+        "def render_table(rows: list[str]) -> str:",
+        '    return "\\n".join(rows)',
+        "",
+        "",
+        "def _render_row(row: str) -> str:",
+        '    return f"- {row}"',
+        "",
+        "",
+        "async def render_title() -> str:",
+        '    return "list"',
+        "",
+        "",
+        "def run() -> str:",
+        "    def render_inner() -> str:",
+        '        return "*"',
+        "",
+        '    return render_table([_render_row("a"), render_inner()])',
+        "",
+      ].join("\n"),
+      "backend/app/views/list.py": 'def render_list() -> str:\n    return ""\n',
+    });
+
+    const deny = "it must not be defined in backend/**/commands/**";
+    expect(found).toEqual([
+      ["backend/app/commands/list.py", 1, `render_table matches render_*; ${deny}`],
+      ["backend/app/commands/list.py", 5, `_render_row matches render_*; ${deny}`],
+      ["backend/app/commands/list.py", 9, `render_title matches render_*; ${deny}`],
     ]);
   });
 });

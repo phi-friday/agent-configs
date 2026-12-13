@@ -65,7 +65,9 @@ message = "build fixed statements and bind parameters once at module level"
 
 The names are matched after imports are resolved, so `import sqlalchemy as sa`
 and `from sqlalchemy import select` both match `sqlalchemy.select`. A
-statement whose shape depends on input gets `# noqa: MNT402 -- <why>`.
+statement whose shape depends on input gets `# noqa: MNT402 -- <why>`. A
+private builder that only module-level code calls, and a hybrid property's
+`@x.expression`, are not reported.
 
 ## Names follow the siblings (D)
 

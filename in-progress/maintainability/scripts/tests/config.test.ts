@@ -117,6 +117,8 @@ describe("configuration", () => {
         'can-import = ["router"]',
         "[[class-location]]",
         'deny = ["app/routers/**"]',
+        "[[function-location]]",
+        'allow = ["app/env.py"]',
         "[[banned-api]]",
         'allow = ["app/env.py"]',
         "[[module-level-only]]",
@@ -132,6 +134,7 @@ describe("configuration", () => {
     expect(result.findings.map(finding => finding.message)).toEqual([
       expect.stringContaining('"layers.router.files"'),
       expect.stringContaining('"class-location[0].extends"'),
+      expect.stringContaining('"function-location[0].names"'),
       expect.stringContaining('"banned-api[0].names"'),
       expect.stringContaining('"module-level-only[0].names"'),
     ]);
@@ -177,7 +180,7 @@ describe("configuration", () => {
     ]);
   });
 
-  test("a [[class-location]] entry needs exactly one of allow and deny", async () => {
+  test("a [[class-location]] or [[function-location]] entry needs exactly one of allow and deny", async () => {
     const repo = await makeRepo({
       ".maintainability.toml": [
         "[[class-location]]",
@@ -186,6 +189,8 @@ describe("configuration", () => {
         'extends = ["pydantic.BaseModel"]',
         'allow = ["app/models/**"]',
         'deny = ["app/routers/**"]',
+        "[[function-location]]",
+        'names = ["render*"]',
         "",
       ].join("\n"),
       "app/models/user.py": "",
@@ -197,6 +202,7 @@ describe("configuration", () => {
     expect(result.findings.map(finding => finding.message)).toEqual([
       expect.stringContaining('"class-location[0]"'),
       expect.stringContaining('"class-location[1]"'),
+      expect.stringContaining('"function-location[0]"'),
     ]);
   });
 

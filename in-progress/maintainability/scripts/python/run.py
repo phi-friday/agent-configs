@@ -14,11 +14,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .bypass import TypeBypass
+from .catches import ErrorMessageComparison
 from .comments import Comments, scan
-from .declarations import Declarations, SmallModule
+from .declarations import Declarations, SmallModule, Values
 from .imports import Imports
 from .modules import ModuleIndex
-from .names import ApiUse, ClassBases, ModuleLevelCalls
+from .names import ApiUse, ClassBases, Functions, ModuleLevelCalls
 from .records import Record, finding
 from .schema import Columns, Reads, Revisions, Tables
 from .walker import Affix, FileState, Rule, Scope, Walker
@@ -40,9 +41,12 @@ _RULES: tuple[tuple[type[Rule], str | None], ...] = (
     (Scope, None),
     (Imports, None),
     (TypeBypass, "MNT501"),
+    (ErrorMessageComparison, "MNT502"),
     (ThinWrapper, "MNT401"),
     (Declarations, "MNT301"),
+    (Values, "MNT304"),
     (ClassBases, "MNT302"),
+    (Functions, "MNT305"),
     (ApiUse, "MNT303"),
     (ModuleLevelCalls, "MNT402"),
     (SmallModule, "MNT104"),

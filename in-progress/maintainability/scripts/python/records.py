@@ -58,6 +58,36 @@ class DeclarationRecord(TypedDict):
     """
 
 
+class ValueRecord(TypedDict):
+    """A module-level constant's value (MNT304 is judged from these across files)."""
+
+    kind: Literal["value"]
+    file: str
+    line: int
+    span: Span
+    extent: Span
+    """Lines of the whole statement, for `--base`."""
+    name: str
+    size: int
+    """Syntax nodes in the value as written; a name it refers to counts as one."""
+    parts: list[str]
+    """The value's shape, split at each module-level name it refers to."""
+    refs: list[tuple[str, str]]
+    """`(module, name)` per gap; an empty module is this file, else a repo file."""
+
+
+class FunctionRecord(TypedDict):
+    """A module-level function (MNT305 is judged from these)."""
+
+    kind: Literal["function"]
+    file: str
+    line: int
+    span: Span
+    extent: Span
+    """Lines of the whole function, body included, for `--base`."""
+    name: str
+
+
 class ClassRecord(TypedDict):
     """A public class and its direct bases (MNT302 is judged from these)."""
 
@@ -156,7 +186,9 @@ type Record = (
     | NoqaRecord
     | ImportRecord
     | DeclarationRecord
+    | ValueRecord
     | ClassRecord
+    | FunctionRecord
     | ApiRecord
     | CallRecord
     | ModuleRecord

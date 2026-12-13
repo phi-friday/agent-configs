@@ -322,13 +322,15 @@ describe("MNT104 small-module in TypeScript", () => {
     ]);
   });
 
-  test("entry scripts (a #! line) and tool configs (*.config.* exporting only default) pass", async () => {
+  test("entry scripts (a #! line, an import.meta.main guard) and tool configs (*.config.* exporting only default) pass", async () => {
     const repo = await committedRepo({
       "src/existing.ts": "export const KEEP = 1;\nexport const MORE = 2;\n",
     });
     await writeFiles(repo, {
       "scripts/run.ts":
         '#!/usr/bin/env bun\nimport { KEEP } from "../src/existing.ts";\nconsole.log(KEEP);\n',
+      "scripts/guarded.ts":
+        "export function main(): number {\n  return 0;\n}\nif (import.meta.main) {\n  process.exit(main());\n}\n",
       "vite.config.ts": 'const config = { root: "src" };\nexport default config;\n',
       "eslint.config.mjs": "export default [];\n",
       "src/view.config.ts": "export const view = 1;\n",

@@ -9,6 +9,8 @@ from .walker import FileState, Rule, statement_extent, statement_span
 type Function = ast.FunctionDef | ast.AsyncFunctionDef
 
 _PASSTHROUGH_DECORATORS = frozenset({"staticmethod", "classmethod"})
+# Two uses by reference (register, then unregister) need one shared identity.
+_SHARED_USES = 2
 # A type guard narrows its argument at the call site, which only a function can do.
 _TYPE_GUARDS = frozenset({
     f"{module}.{name}"
@@ -53,6 +55,30 @@ def _is_pure_forward(value: ast.expr) -> bool:
     return False
 
 
+def _is_shared_reference(scope: ast.AST, name: str) -> bool:
+    """Whether `scope` passes `name` by reference two or more times and never calls it.
+
+    Those uses need one identity (`atexit.register`, then `atexit.unregister`), so a
+    lambda at each would break the pairing.
+    """
+    called = {
+        id(node.func)
+        for node in ast.walk(scope)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+    }
+    passed = 0
+    for node in ast.walk(scope):
+        if (
+            isinstance(node, ast.Name)
+            and node.id == name
+            and isinstance(node.ctx, ast.Load)
+        ):
+            if id(node) in called:
+                return False
+            passed += 1
+    return passed >= _SHARED_USES
+
+
 def _single_return_value(node: Function) -> ast.expr | None:
     """The expression of a body that is only `return <expr>`, after any docstring."""
     body = node.body
@@ -74,14 +100,16 @@ class ThinWrapper(Rule):
     Not checked: dunders, `from_*` constructors, type guards (`TypeIs`, `TypeGuard`),
     functions with decorators other than staticmethod/classmethod, and Protocol
     members. A `Depends(...)` provider is skipped unless it returns its own argument,
-    which injects nothing.
+    which injects nothing. A nested or `_private` module-level function that its scope
+    only passes by reference, two or more times, is skipped too.
     """
 
     def __init__(self, state: FileState) -> None:
         """Collects candidates until the whole file is read."""
         super().__init__(state)
-        self._found: list[tuple[Function, str, bool]] = []
+        self._found: list[tuple[Function, str, bool, ast.AST | None]] = []
         self._providers: set[str] = set()
+        self._module: ast.AST | None = None
 
     def _is_candidate(self, node: Function) -> bool:
         if node.name.startswith(("__", "from_")):
@@ -117,10 +145,26 @@ class ThinWrapper(Rule):
         }
         if isinstance(value, ast.Name) and value.id in parameters:
             what = f"{node.name}() returns its argument unchanged"
-            self._found.append((node, what, True))
+            self._found.append((node, what, True, self._local_scope(node)))
         elif _is_pure_forward(value):
             what = f"{node.name}() only returns {ast.unparse(value)[:80]}"
-            self._found.append((node, what, False))
+            self._found.append((node, what, False, self._local_scope(node)))
+
+    def _local_scope(self, node: Function) -> ast.AST | None:
+        """The scope that sees every use of a function no other module can import.
+
+        That is the enclosing function of a nested one, or the module of a `_private`
+        module-level one; methods and public functions have none.
+        """
+        # `scopes[-1]` is the function itself (the Scope rule runs first).
+        enclosing = self.state.scopes[-2:-1]
+        if enclosing:
+            return None if isinstance(enclosing[0], ast.ClassDef) else enclosing[0]
+        return self._module if node.name.startswith("_") else None
+
+    def visit_Module(self, node: ast.Module) -> None:
+        """Remembers the module, the scope of its `_private` functions."""
+        self._module = node
 
     def visit_Call(self, node: ast.Call) -> None:
         """Remembers `Depends(provider)` targets anywhere in the file."""
@@ -140,8 +184,10 @@ class ThinWrapper(Rule):
     @override
     def finish(self) -> None:
         """Reports the candidates."""
-        for node, what, returns_argument in self._found:
+        for node, what, returns_argument, scope in self._found:
             if node.name in self._providers and not returns_argument:
+                continue
+            if scope is not None and _is_shared_reference(scope, node.name):
                 continue
             self.state.records.append(
                 finding(

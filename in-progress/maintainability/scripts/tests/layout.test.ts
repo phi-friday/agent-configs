@@ -42,6 +42,26 @@ describe("MNT101 shared-prefix (typescript)", () => {
     );
   });
 
+  test("counts a sibling folder as a unit; a folder and a module of one name are one", async () => {
+    expect(
+      await checkTs("MNT101", [
+        "src/chat/ylw-dev-command.ts",
+        "src/chat/ylw-dev-frontend-tools/index.ts",
+        "src/chat/ylw-dev-frontend-tools/tools.ts",
+        "src/chat/issue.ts",
+        "src/chat/issue/list.ts",
+        "src/chat/view.ts",
+      ])
+    ).toEqual([
+      {
+        path: "src/chat/ylw-dev-command.ts",
+        message:
+          'Sibling modules ylw-dev-command, ylw-dev-frontend-tools/ share the prefix "ylw-"; ' +
+          "move them into a package named for their shared leading segments.",
+      },
+    ]);
+  });
+
   test("groups modules that share several leading segments by their first", async () => {
     expect(
       (

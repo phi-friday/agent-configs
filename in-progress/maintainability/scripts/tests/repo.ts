@@ -195,3 +195,19 @@ export async function runCheck(
   }
   return { exitCode, findings, stderr };
 }
+
+/**
+ * Checks a new repository and keeps the findings of one code.
+ * @param code The rule code.
+ * @param files Repository files, by path.
+ * @returns Each finding as `[path, line, message]`.
+ */
+export async function findingsOf(
+  code: string,
+  files: Record<string, string>
+): Promise<[string, number | undefined, string][]> {
+  const result = await runCheck(await makeRepo(files));
+  return result.findings
+    .filter(finding => finding.code === code)
+    .map(({ path, line, message }) => [path, line, message]);
+}

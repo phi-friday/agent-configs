@@ -110,3 +110,114 @@ describe("MNT402 module-level-only in TypeScript", () => {
     ]);
   });
 });
+
+describe("MNT402 code that runs only at import", () => {
+  test("a private builder only module-level code calls, and a hybrid expression, pass (python)", async () => {
+    const repo = await makeRepo({
+      ".maintainability.toml": MODULE_LEVEL_ONLY,
+      "backend/tests/test_nothing.py": "",
+      "backend/foo/statements.py": [
+        "import sqlalchemy as sa",
+        "",
+        "",
+        "def _pragma(name: str) -> sa.ScalarSelect[int]:",
+        "    return sa.select(sa.column(name)).scalar_subquery()",
+        "",
+        "",
+        "def _twice(name: str) -> sa.ScalarSelect[int]:",
+        "    return _pragma(name) + _pragma(name)",
+        "",
+        "",
+        'USED = sa.select(_pragma("page_count") - _twice("freelist_count"))',
+        "",
+        "",
+        "def _runtime(name: str) -> sa.Select:",
+        "    return sa.select(sa.column(name))",
+        "",
+        "",
+        "def count(session, name: str) -> int:",
+        "    return session.execute(_runtime(name)).scalar()",
+        "",
+        "",
+        "def public(name: str) -> sa.Select:",
+        "    return sa.select(sa.column(name))",
+        "",
+        "",
+        'STARTUP = public("x")',
+        "",
+        "",
+        "def _from_method(name: str) -> sa.Select:",
+        "    return sa.select(sa.column(name))",
+        "",
+        "",
+        "class Repo:",
+        "    def load(self) -> sa.Select:",
+        '        return _from_method("x")',
+        "",
+      ].join("\n"),
+      "backend/foo/models.py": [
+        "import sqlalchemy as sa",
+        "from sqlalchemy.ext.hybrid import hybrid_property",
+        "",
+        "",
+        "class Group:",
+        "    @hybrid_property",
+        "    def size(self) -> int:",
+        "        return len(self.users)",
+        "",
+        "    @size.inplace.expression",
+        "    @classmethod",
+        "    def _size_expression(cls):",
+        "        return sa.select(sa.func.count()).scalar_subquery()",
+        "",
+        "    def members(self):",
+        '        return sa.select(sa.column("id"))',
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(
+      result.findings
+        .filter(({ code }) => code === "MNT402")
+        .map(({ code, path, line }) => [code, path, line])
+    ).toEqual([
+      ["MNT402", "backend/foo/models.py", 16],
+      ["MNT402", "backend/foo/statements.py", 16],
+      ["MNT402", "backend/foo/statements.py", 24],
+      ["MNT402", "backend/foo/statements.py", 31],
+    ]);
+  });
+
+  test("a module function only module-level code calls passes; an exported one fails (TS)", async () => {
+    const repo = await makeRepo({
+      ".maintainability.toml": '[[module-level-only]]\nnames = ["db.prepare"]\n',
+      "src/statements.ts": [
+        'import { prepare } from "db";',
+        "function pragma(name: string): unknown {",
+        "  return prepare(`PRAGMA ${name}`);",
+        "}",
+        'export const USED = [pragma("page_count"), pragma("page_size")];',
+        "const runtime = (name: string): unknown => prepare(name);",
+        "export function count(name: string): unknown {",
+        "  return runtime(name);",
+        "}",
+        "export function shared(name: string): unknown {",
+        "  return prepare(name);",
+        "}",
+        'export const STARTUP = shared("x");',
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(
+      result.findings.filter(({ code }) => code === "MNT402").map(({ code, line }) => [code, line])
+    ).toEqual([
+      ["MNT402", 6],
+      ["MNT402", 11],
+    ]);
+  });
+});

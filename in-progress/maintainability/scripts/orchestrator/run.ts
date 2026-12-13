@@ -2,19 +2,31 @@ import { type FileChange, readChanges, resolveBase } from "./changes.ts";
 import { CHANGE_RULES } from "./codes.ts";
 import { readJsProperties, unusedColumns } from "./columns.ts";
 import { loadConfig, unmatchedGlobs } from "./config.ts";
-import { duplicateDeclarations, smallModules } from "./declarations.ts";
-import { type EngineFinding, groupRecords } from "./engines.ts";
+import { duplicateDeclarations, duplicateShapes, smallModules } from "./declarations.ts";
+import {
+  type EngineFinding,
+  groupRecords,
+  type SpecifierRecord,
+  type ValueRecord,
+} from "./engines.ts";
 import { compare, findRoot, listFiles } from "./files.ts";
 import { layerBoundary, type LayerMap, mapLayers, resolveSpecifiers } from "./layers.ts";
 import { languageOf, sharedPrefix, stutter } from "./layout.ts";
-import { type Affix, affix, bannedApi, classLocation, moduleLevelOnly } from "./names.ts";
+import {
+  type Affix,
+  affix,
+  bannedApi,
+  classLocation,
+  functionLocation,
+  moduleLevelOnly,
+} from "./names.ts";
 import { applyNoqa, FileIgnores } from "./noqa.ts";
 import { runOxlint, type TypeScriptRequest } from "./oxlint.ts";
 import { type PythonRequest, runPython } from "./python.ts";
 import { type Finding, frameworkDocs } from "./report.ts";
 import { readRuffConfig, type RuffConfig, sourceRoots, targetVersionFindings } from "./ruff.ts";
 import { multipleRevisions, newTables } from "./schema.ts";
-import { isChecked, isTestExempt, readSettings, type Settings } from "./settings.ts";
+import { isChecked, isTestExempt, isTestFile, readSettings, type Settings } from "./settings.ts";
 import { countLines, maxLines } from "./size.ts";
 
 export interface CheckOptions {
@@ -123,6 +135,29 @@ function typeScriptRequest(repository: Repository, checked: readonly string[]): 
   };
 }
 
+/**
+ * The repository file each TS import a value refers to resolves to (MNT304).
+ * @param root Repository root.
+ * @param files Every repository file.
+ * @param values Value facts of both languages.
+ * @returns Target file by `file\0specifier`; packages are left out.
+ */
+async function valueTargets(
+  root: string,
+  files: readonly string[],
+  values: readonly ValueRecord[]
+): Promise<Map<string, string>> {
+  const specifiers = values.flatMap(({ file, line, span, refs }): SpecifierRecord[] =>
+    languageOf(file) === "javascript"
+      ? refs
+          .filter(([module]) => module !== "")
+          .map(([module]) => ({ kind: "specifier", file, line, span, module }))
+      : []
+  );
+  const resolved = await resolveSpecifiers(root, files, specifiers);
+  return new Map(resolved.map(({ file, module, target }) => [`${file}\0${module}`, target]));
+}
+
 function located({ code, file, line, message }: EngineFinding): Finding {
   return { code, path: file, line, message };
 }
@@ -146,9 +181,12 @@ async function runRules(repository: Repository): Promise<Finding[]> {
       : [],
   ]);
   const facts = groupRecords([...python, ...typescript]);
-  const imports = settings.codes.has("MNT201")
-    ? [...facts.imports, ...(await resolveSpecifiers(root, files, facts.specifiers))]
-    : [];
+  const [imports, targets] = await Promise.all([
+    settings.codes.has("MNT201")
+      ? resolveSpecifiers(root, files, facts.specifiers).then(found => [...facts.imports, ...found])
+      : [],
+    valueTargets(root, files, facts.values),
+  ]);
   const ignores = new FileIgnores(settings);
   const fileLevel = [
     ...(settings.codes.has("MNT101") ? sharedPrefix(checked, settings.sharedPrefix) : []),
@@ -158,7 +196,9 @@ async function runRules(repository: Repository): Promise<Finding[]> {
   const judged = [
     ...facts.findings,
     ...duplicateDeclarations(facts.declarations),
+    ...duplicateShapes(facts.values, targets, file => isTestFile(settings, file)),
     ...classLocation(settings, facts.classes),
+    ...functionLocation(settings, facts.functions),
     ...bannedApi(settings, facts.apis),
     ...moduleLevelOnly(settings, facts.calls),
     ...unusedColumns(settings, facts.columns, facts.reads, jsReads),

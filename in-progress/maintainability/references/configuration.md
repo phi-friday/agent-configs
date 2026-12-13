@@ -20,9 +20,10 @@ does not say what it means mislead:
 - an unknown rule code, a layer name no `[layers.*]` defines, MNT002 or MNT003
   in `[rules] ignore`;
 - a missing required key (`[layers.*] files`, `[[class-location]] extends`,
-  `[[banned-api]] names`, `[[module-level-only]] names`, `[[shared-prefix]]
-  files` and `min-siblings`), or both or neither of
-  `allow` and `deny` in one `[[class-location]]`;
+  `[[function-location]] names`, `[[banned-api]] names`,
+  `[[module-level-only]] names`, `[[shared-prefix]] files` and
+  `min-siblings`), or both or neither of `allow` and `deny` in one
+  `[[class-location]]` or `[[function-location]]`;
 - a glob that matches no file of the repository (typos would otherwise pass in
   silence). `[per-file-ignores]` patterns are the exception: an entry that
   matches nothing, or suppresses nothing, is MNT001;
@@ -39,7 +40,7 @@ does not say what it means mislead:
 | --- | --- | --- |
 | `include` | every file | Files the rules report on. The file list is `rg --files`: `.gitignore` and hidden paths are skipped. |
 | `exclude` | none | Files no rule reports on (generated code, vendored bundles). Imports into them still resolve. |
-| `tests` | none | Test files. MNT104, MNT201, MNT302, MNT401 and MNT402 skip them; the other rules check them. |
+| `tests` | none | Test files. MNT104, MNT201, MNT302, MNT305, MNT401, MNT402 and MNT502 skip them; the other rules check them. |
 
 ### `[rules]`
 
@@ -47,12 +48,13 @@ Turns rules on and off by code, as ruff does.
 
 | Key | Meaning |
 | --- | --- |
-| `select` | Replaces the default set, including the rules a table turns on: list MNT201, MNT302, MNT303 or MNT402 in it to keep them. |
+| `select` | Replaces the default set, including the rules a table turns on: list MNT201, MNT302, MNT303, MNT305 or MNT402 in it to keep them. |
 | `extend-select` | Adds rules, usually MNT601–603. |
 | `ignore` | Removes rules. |
 
-Default set: MNT001–004, MNT101–104, MNT202, MNT301, MNT401, MNT501. MNT201,
-MNT302, MNT303 and MNT402 also run once their table is in the file. MNT601–603
+Default set: MNT001–004, MNT101–104, MNT202, MNT301, MNT304, MNT401, MNT501,
+MNT502. MNT201, MNT302, MNT303, MNT305 and MNT402 also run once their table is
+in the file. MNT601–603
 run only through `select` or `extend-select`.
 
 MNT002 (invalid config) and MNT003 (a file that does not parse) always run,
@@ -119,6 +121,21 @@ matches (exactly one of the two).
   (`_Name`), are not checked. Only the direct base is read; deeper hierarchies
   are checklist C.
 
+### `[[function-location]]`
+
+MNT305: a module-level function whose name matches one of `names` must be
+defined in a file `allow` matches, or must not be defined in a file `deny`
+matches (exactly one of the two).
+
+- `names` patterns are globs over the function's name, a leading `_` left
+  off: `render_*` matches `render_table` and `_render_row`.
+- Module-level functions are `def`, `async def`, `function` declarations and
+  variables bound to a function or arrow. Methods and nested functions are not
+  checked.
+- Name a prefix only when the repository already keeps it to one role. Count
+  where its functions are first (`rg -n 'function render|def render_'`), and
+  rename the few that mean something else.
+
 ### `[[banned-api]]`
 
 MNT303: a use of one of `names` outside the files `allow` matches (omitted:
@@ -184,6 +201,10 @@ allow = ["**/exceptions/**"]
 [[class-location]]
 extends = ["pydantic.BaseModel"]
 deny = ["backend/app/routers/**"]
+
+[[function-location]]
+names = ["render_*"]
+allow = ["backend/app/**/renderers.py"]
 
 [[banned-api]]
 names = ["os.environ", "os.getenv"]
