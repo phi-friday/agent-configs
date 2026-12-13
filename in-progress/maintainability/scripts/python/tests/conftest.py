@@ -71,6 +71,8 @@ class Engine:
                 src=src,
                 apis=apis,
                 calls=calls,
+                # The orchestrator passes its MIN_SHAPE_SIZE (orchestrator/engines.ts).
+                min_shape_size=12,
             )
         )
 

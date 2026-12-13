@@ -73,6 +73,8 @@ class Request:
     """Banned-api prefilters (MNT303)."""
     calls: tuple[Affix, ...]
     """Module-level-only prefilters (MNT402)."""
+    min_shape_size: int
+    """Shapes from this size up are compared (MNT304)."""
 
 
 def _affix(item: _Json) -> Affix:
@@ -102,10 +104,15 @@ def _read_request(text: str) -> Request:
         key: raw.get(key)
         for key in ("files", "codes", "modules", "src", "apis", "calls")
     }
-    if not isinstance(root, str) or not all(
-        isinstance(value, list) for value in lists.values()
+    min_shape_size = raw.get("minShapeSize")
+    if (
+        not isinstance(root, str)
+        or not isinstance(min_shape_size, int)
+        or not all(isinstance(value, list) for value in lists.values())
     ):
-        raise TypeError("request needs root, files, codes, modules, src, apis, calls")
+        raise TypeError(
+            "request needs root, files, codes, modules, src, apis, calls, minShapeSize"
+        )
     strings = {
         key: tuple(item for item in value if isinstance(item, str))
         for key, value in lists.items()
@@ -122,6 +129,7 @@ def _read_request(text: str) -> Request:
         src=strings["src"],
         apis=affixes["apis"],
         calls=affixes["calls"],
+        min_shape_size=min_shape_size,
     )
 
 
@@ -153,6 +161,7 @@ def _check_file(
         shebang=source.startswith(b"#!"),
         apis=request.apis,
         calls=request.calls,
+        min_shape_size=request.min_shape_size,
         suppressions=comments.suppressions,
     )
     walker.walk(tree, state)

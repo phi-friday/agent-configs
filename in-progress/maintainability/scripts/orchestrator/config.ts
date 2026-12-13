@@ -26,6 +26,7 @@ const SCHEMA: Schema = {
     rules: { keys: { select: "codes", "extend-select": "codes", ignore: "ignored-codes" } },
     "per-file-ignores": { anyKey: "codes" },
     "max-lines": { keys: { max: "count" } },
+    "duplicate-shape": { keys: { "ignore-names": "names" } },
     layers: { anyKey: { keys: { files: "globs", "can-import": "layers" }, required: ["files"] } },
     "layer-boundary": { keys: { "unlayered-can-import": "layers", "composition-roots": "globs" } },
     "class-location": {

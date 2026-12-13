@@ -21,9 +21,12 @@ rg -n 'z\.(object|strictObject|discriminatedUnion)\(' --type ts --glob '!**/*mod
 
 **Script support.** MNT301 (duplicate-declaration) reports a PascalCase schema
 constant declared under the same name in two modules, tests included. MNT304
-(duplicate-shape) reports two schemas under different names that build one
-shape once the constants and schemas they name are written out; it skips
-small ones (`z.string().min(1)`), so read for those.
+(duplicate-shape) reports matching schemas under different names and inline
+copies of a named schema, including copies inside `z.object`. Renaming a
+`.refine` or `.transform` parameter does not make a new shape. Read for small
+schemas (`z.string().min(1)`) and copies without a named original. For leaf
+inputs that must evolve separately, see `[duplicate-shape] ignore-names` in
+`../configuration.md`.
 
 MNT303 (banned-api) reports a schema built outside a model module once the
 config bans the object builders everywhere else:

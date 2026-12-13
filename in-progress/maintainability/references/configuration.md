@@ -69,6 +69,23 @@ is the only way to pass MNT101–103, which have no statement to put a noqa on.
 Write the reason as a TOML comment. It applies before noqa comments, so a noqa
 for an ignored code is MNT001.
 
+### `[duplicate-shape]`
+
+`ignore-names` (default: none) excludes whole declarations from MNT304 by
+name, not path. Globs are case-sensitive and match after removing leading
+underscores. Use a narrow pattern only for declarations owned independently:
+
+```toml
+[duplicate-shape]
+# Each leaf command owns its input options even when two sets match today.
+ignore-names = ["*CommandInputSchema"]
+```
+
+This skips `_ListCommandInputSchema` as a whole, not a copy of a named
+commit ID schema inside it. References to excluded constants still expand.
+Other rules, including MNT301, are unaffected. Remove any MNT304 noqa that
+no longer suppresses a finding (MNT001).
+
 ### `[max-lines]`
 
 `max` (default 1000): a module with more lines fails MNT103. Lines are counted

@@ -30,6 +30,11 @@ export interface Settings {
   moduleLevelOnly: readonly ModuleLevelOnly[];
   /** `[max-lines] max` (MNT103). */
   maxLines: number;
+  /**
+   * `[duplicate-shape] ignore-names` (MNT304): globs over a declaration's name, a leading `_`
+   * left off; a matching declaration is not compared as a whole.
+   */
+  shapeIgnoreNames: readonly Bun.Glob[];
   /** `[[shared-prefix]]` (MNT101), in file order. */
   sharedPrefix: readonly SharedPrefix[];
   /** `[per-file-ignores]`, in file order. */
@@ -176,6 +181,7 @@ export function readSettings(raw: Record<string, unknown>): Settings {
       message: typeof entry.message === "string" ? entry.message : undefined,
     })),
     maxLines: count(table(raw, "max-lines"), "max") ?? DEFAULT_MAX_LINES,
+    shapeIgnoreNames: globs(table(raw, "duplicate-shape"), "ignore-names"),
     sharedPrefix: tables(raw, "shared-prefix").map(entry => ({
       files: globs(entry, "files"),
       // Required, and a positive count: the config passed validation.
@@ -209,6 +215,17 @@ export function readSettings(raw: Record<string, unknown>): Settings {
  */
 export function isTestExempt(settings: Settings, code: Code, file: string): boolean {
   return TEST_EXEMPT.has(code) && isTestFile(settings, file);
+}
+
+/**
+ * Whether `[duplicate-shape] ignore-names` matches a declaration's name.
+ * @param settings The run's settings.
+ * @param name A module-level name.
+ * @returns True when MNT304 leaves the declaration out as a whole.
+ */
+export function isShapeIgnored(settings: Settings, name: string): boolean {
+  const bare = name.replace(/^_+/u, "");
+  return settings.shapeIgnoreNames.some(glob => glob.match(bare));
 }
 
 /**

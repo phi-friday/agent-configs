@@ -12,6 +12,165 @@ const SAME_SHAPE =
   "when one must change with the other, keep one and import it; otherwise say in a noqa how they differ";
 
 describe("MNT304 duplicate-shape in TypeScript", () => {
+  test("distinct generic constraints do not become the same type", async () => {
+    const repo = await makeRepo({
+      "src/types.ts": [
+        "type Text<T extends string> = { value: T; label: string; active: boolean };",
+        "type Count<T extends number> = { value: T; label: string; active: boolean };",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings).toEqual([]);
+  });
+
+  test("reports copied functions, not the distinct callers that reference them", async () => {
+    const repo = await makeRepo({
+      "src/steps.ts": [
+        'export default function clean(s: string) { return s.trim().toLowerCase().replaceAll("-", "_"); }',
+        'function format(s: string) { return s.trim().toLowerCase().replaceAll("-", "_"); }',
+        'const first = clean(" input ").split("_").filter(Boolean).join(" ");',
+        'const second = format(" input ").split("_").filter(Boolean).join(" ");',
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line }) => [code, line])).toEqual([
+      ["MNT304", 1],
+      ["MNT304", 2],
+    ]);
+  });
+
+  test("recognizes the same string conversion after validation and in a callback", async () => {
+    const repo = await makeRepo({
+      "src/threads.ts": [
+        "function normalize(status: string) {",
+        "  const result = parse(status);",
+        '  if (!result.success) return "unknown";',
+        '  if (result.data === "byDesign") return "by_design";',
+        '  if (result.data === "wontFix") return "wont_fix";',
+        "  return result.data;",
+        "}",
+      ].join("\n"),
+      "src/comment.ts": [
+        "const Status = schema.transform(value => {",
+        '  if (value === "byDesign") { return "by_design"; }',
+        '  return value === "wontFix" ? "wont_fix" : value;',
+        "});",
+        "function other(value: string) {",
+        '  if (value === "byDesign") return "by_design";',
+        '  return value === "wontFix" ? "wont_fix" : "unknown";',
+        "}",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(
+      result.findings.map(({ code, path, line, message }) => [code, path, line, message])
+    ).toEqual([
+      [
+        "MNT304",
+        "src/comment.ts",
+        2,
+        expect.stringContaining("same string conversion as normalize (src/threads.ts:4)"),
+      ],
+      [
+        "MNT304",
+        "src/threads.ts",
+        4,
+        expect.stringContaining("same string conversion as Status (src/comment.ts:2)"),
+      ],
+    ]);
+  });
+
+  test("renamed callback parameters match, not different object keys or captures", async () => {
+    const repo = await makeRepo({
+      "src/model.ts": [
+        'import { z } from "zod";',
+        "const Release = z.string().refine(name => name.trim().length > 0);",
+        "const Update = z.string().refine(value => value.trim().length > 0);",
+        "const Other = z.string().refine(value => other.trim().length > 0);",
+        "const Named = z.string().transform(name => ({ name, text: name.trim() }));",
+        "const Valued = z.string().transform(value => ({ value, text: value.trim() }));",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line }) => [code, line])).toEqual([
+      ["MNT304", 2],
+      ["MNT304", 3],
+    ]);
+  });
+
+  test("reports the outer copy once per statement, including after another callback", async () => {
+    const repo = await makeRepo({
+      "src/model.ts": [
+        'import { z } from "zod";',
+        "const Commit = z.string().regex(/^[a-f0-9]{40}$/i).transform(id => id.toLowerCase());",
+        "const Expectations = z.object({",
+        "  note: z.string().transform(x => x.trim()),",
+        "  source: z.string().regex(/^[a-f0-9]{40}$/i).transform(a => a.toLowerCase()),",
+        "  target: z.string().regex(/^[a-f0-9]{40}$/i).transform(b => b.toLowerCase()),",
+        "  head: Commit,",
+        "});",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings).toEqual([
+      expect.objectContaining({
+        code: "MNT304",
+        line: 5,
+        message: expect.stringContaining(
+          "Expectations spells out the shape of Commit (src/model.ts:2)"
+        ),
+      }),
+    ]);
+  });
+
+  test("matches a function and an arrow and compares literal unions in any order", async () => {
+    const repo = await makeRepo({
+      "src/model.ts": [
+        'function status(s: string) { return s === "byDesign" ? "by_design" : s === "wontFix" ? "wont_fix" : s; }',
+        'const normalize = (v: string) => v === "byDesign" ? "by_design" : v === "wontFix" ? "wont_fix" : v;',
+        'type Timeline = "done" | "failed" | "skipped" | "unknown";',
+        'type Deployment = "skipped" | "unknown" | "failed" | "done";',
+        'type Other = "done" | "failed" | "skipped" | "waiting";',
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line }) => [code, line])).toEqual([
+      ["MNT304", 1],
+      ["MNT304", 2],
+      ["MNT304", 3],
+      ["MNT304", 4],
+    ]);
+  });
+
+  test("ignore-names skips a leaf as a whole but still checks its inline enum", async () => {
+    const repo = await makeRepo({
+      ".maintainability.toml": '[duplicate-shape]\nignore-names = ["*InputSchema"]\n',
+      "src/model.ts": [
+        'import { z } from "zod";',
+        'const Result = z.enum(["done", "failed", "skipped", "unknown"]);',
+        'const _ListInputSchema = z.object({ result: z.enum(["done", "failed", "skipped", "unknown"]) });',
+        "const ViewInputSchema = z.object({ result: Result });",
+        "const Response = z.object({ result: Result });",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line }) => [code, line])).toEqual([["MNT304", 3]]);
+  });
+
   test("two names whose values match once their constants are inlined fail", async () => {
     const repo = await makeRepo({
       "src/primitive-model.ts": [
@@ -147,6 +306,59 @@ const PRIMITIVES = [
 ].join("\n");
 
 describe("MNT304 duplicate-shape (python)", () => {
+  test("inline positions survive non-BMP text before a Python copy", async () => {
+    const repo = await makeRepo({
+      "app/menu.py": [
+        'BUTTONS = ["save", "retry", "cancel", "undo", "redo", "close"]',
+        'MENU = ("📂", ["save", "retry", "cancel", "undo", "redo", "close"])',
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line }) => [code, line])).toEqual([["MNT304", 2]]);
+  });
+
+  test("nested bindings and defaults do not hide different module values", async () => {
+    const repo = await makeRepo({
+      "app/config.py": [
+        "first = 10",
+        "second = 20",
+        "def left(values):",
+        "    return (list(map(lambda first: first + 1, values)), first)",
+        "def right(values):",
+        "    return (list(map(lambda second: second + 1, values)), second)",
+        "def small(first=first):",
+        "    return max(0, min(100, first))",
+        "def large(second=second):",
+        "    return max(0, min(100, second))",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings).toEqual([]);
+  });
+
+  test("functions match across parameter names, annotations and docstrings", async () => {
+    const repo = await makeRepo({
+      "app/labels.py": [
+        "def clean(name: str) -> str:",
+        '    """Display name."""',
+        '    return name.strip().lower().replace("-", "_")',
+        "def normalize(value):",
+        '    return value.strip().lower().replace("-", "_")',
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line }) => [code, line])).toEqual([
+      ["MNT304", 1],
+      ["MNT304", 4],
+    ]);
+  });
+
   test("an imported constant, reordered keywords and a spelled-out number still match", async () => {
     const repo = await makeRepo({
       "app/__init__.py": "",
