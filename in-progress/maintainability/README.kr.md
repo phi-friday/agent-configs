@@ -29,9 +29,8 @@ maintainability/
    ├─ check.ts           진입점
    ├─ resolve.ts         TypeScript import 해석, check.ts가 실행
    ├─ orchestrator/      bun: 설정, 파일 규칙, 판정, --base, 출력
-   ├─ python/            Python 엔진(stdlib ast)과 pytest 테스트
-   ├─ oxlint/            TypeScript 엔진(oxlint JS 플러그인 규칙 하나)
-   └─ tests/             bun 테스트와 실제 저장소 설정 두 개
+   ├─ python/            Python 엔진(stdlib ast)
+   └─ oxlint/            TypeScript 엔진(oxlint JS 플러그인 규칙 하나)
 ```
 
 ## 파일 역할
@@ -76,7 +75,8 @@ maintainability/
 
 ## 개발
 
-저장소 루트(`agent-configs`)에서:
+테스트(`scripts/tests/`, `scripts/python/tests/`)는 원본 저장소에만 있고,
+`publish_skills.py`가 배포본에서 뺀다. 저장소 루트(`agent-configs`)에서:
 
 ```sh
 bun test ./in-progress/maintainability          # check.ts 종단 테스트

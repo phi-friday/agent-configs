@@ -33,9 +33,8 @@ maintainability/
    ├─ check.ts           entry point
    ├─ resolve.ts         TypeScript import resolution, run by check.ts
    ├─ orchestrator/      bun: config, file rules, judging, --base, output
-   ├─ python/            Python engine (stdlib ast) and its pytest suite
-   ├─ oxlint/            TypeScript engine (one oxlint JS plugin rule)
-   └─ tests/             bun test suite and two real-repository configs
+   ├─ python/            Python engine (stdlib ast)
+   └─ oxlint/            TypeScript engine (one oxlint JS plugin rule)
 ```
 
 ## File Roles
@@ -88,6 +87,8 @@ report:         fixed · kept (why) · questions · checks run · script improve
 
 ## Development
 
+The test suites (`scripts/tests/`, `scripts/python/tests/`) live only in the
+source repository; `publish_skills.py` leaves them out of the published skill.
 Run from the repository root (`agent-configs`):
 
 ```sh

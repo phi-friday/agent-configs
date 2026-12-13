@@ -23,6 +23,10 @@ if TYPE_CHECKING:
 MIN_SKILL_PATH_PARTS = 2
 GIT_CONFIG_OUTPUT_FIELDS = 2
 
+# Tests and tool caches stay in in-progress/; published skills ship only what runs.
+TEST_PATTERNS = ("tests", "test_*.py", "conftest.py", "*.test.*")
+CACHE_PATTERNS = ("__pycache__", "*.py[co]", ".pytest_cache", ".ruff_cache", ".cache")
+
 START_MARKER = "<!-- publish_skills:reference-commits:start -->"
 END_MARKER = "<!-- publish_skills:reference-commits:end -->"
 
@@ -299,7 +303,13 @@ def publish() -> None:
     def publish_skill(skill: str) -> None:
         source = in_progress_dir / skill
         destination = skills_dir / skill
-        shutil.copytree(source, destination, symlinks=True, copy_function=shutil.copy2)
+        shutil.copytree(
+            source,
+            destination,
+            symlinks=True,
+            ignore=shutil.ignore_patterns(*TEST_PATTERNS, *CACHE_PATTERNS),
+            copy_function=shutil.copy2,
+        )
         update_reference_commits(destination / "README.md", submodules, commits)
 
     for skill in in_progress_skills:

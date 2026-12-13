@@ -3,8 +3,9 @@
  *
  * The types come from the published `RuleTester.run(name, rule, tests)` signature of the
  * `oxlint` package, which declares but does not name them. The import is type-only and erased
- * at run time, so the skill still runs without node_modules; `tests/oxlint.test.ts` keeps the
- * typed version equal to the one the engine runs (versions.ts).
+ * at run time, so the skill still runs without node_modules. In the source repository,
+ * `tests/oxlint.test.ts` (not published) keeps the typed version equal to the one the engine
+ * runs (versions.ts).
  */
 import type { RuleTester } from "oxlint/plugins-dev";
 

@@ -6,7 +6,7 @@ This repository is a personal AI-agent configuration and first-party skill autho
 
 ## Architecture & Data Flow
 
-- `publish_skills.py` is the main orchestration script. It discovers publishable skills under `in-progress/*/SKILL.md`, checks `.skill-lock.json`, removes unmanaged skill outputs from `skills/`, copies publishable skill directories into `skills/`, and updates each published `README.md` with referenced submodule commit metadata.
+- `publish_skills.py` is the main orchestration script. It discovers publishable skills under `in-progress/*/SKILL.md`, checks `.skill-lock.json`, removes unmanaged skill outputs from `skills/`, copies publishable skill directories into `skills/` without their tests (`tests/` directories, `test_*.py`, `conftest.py`, `*.test.*`) or tool caches (`__pycache__`, `*.pyc`, `.pytest_cache`, `.ruff_cache`, `.cache`), and updates each published `README.md` with referenced submodule commit metadata.
 - Publishing is intentionally file-based and deterministic: paths are `pathlib.Path`, skill lists are sorted, and slow I/O work is parallelized with `ThreadPoolExecutor`.
 - External material flows through `references/` only. If custom skill content copies or substantially derives from a reference repo, preserve the relevant MIT notice in `NOTICE.md` and document reference paths in the skill docs.
 - Runtime consumption is via `setup_agents.py`, which links this repository to `~/.agents` and installs lock-managed skills.
