@@ -88,7 +88,7 @@ report:         fixed · kept (why) · questions · checks run · script improve
 ## Development
 
 The test suites (`scripts/tests/`, `scripts/python/tests/`) live only in the
-source repository; `publish_skills.py` leaves them out of the published skill.
+source repository; `scripts/publish-skills.ts` leaves them out of the published skill.
 Run from the repository root (`agent-configs`):
 
 ```sh

@@ -180,7 +180,7 @@ def run(request: Request) -> list[Record]:
         return [record for chunk in results for record in chunk]
 
 
-def main() -> int:  # noqa: MNT301 -- every script names its entry point main
+def main() -> int:
     """Reads the request on stdin and prints one JSON record per line."""
     gc.set_threshold(_GC_THRESHOLD)
     records = run(_read_request(sys.stdin.read()))

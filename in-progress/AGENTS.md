@@ -6,10 +6,10 @@ This repository is a personal AI-agent configuration and first-party skill autho
 
 ## Architecture & Data Flow
 
-- `publish_skills.py` is the main orchestration script. It discovers publishable skills under `in-progress/*/SKILL.md`, checks `.skill-lock.json`, removes unmanaged skill outputs from `skills/`, copies publishable skill directories into `skills/` without their tests (`tests/` directories, `test_*.py`, `conftest.py`, `*.test.*`) or tool caches (`__pycache__`, `*.pyc`, `.pytest_cache`, `.ruff_cache`, `.cache`), and updates each published `README.md` with referenced submodule commit metadata.
-- Publishing is intentionally file-based and deterministic: paths are `pathlib.Path`, skill lists are sorted, and slow I/O work is parallelized with `ThreadPoolExecutor`.
+- `scripts/publish-skills.ts` is the main orchestration script. It discovers publishable skills under `in-progress/*/SKILL.md`, checks `.skill-lock.json`, removes unmanaged skill outputs from `skills/`, copies publishable skill directories into `skills/` without their tests (`tests/` directories, `test_*.py`, `conftest.py`, `*.test.*`) or tool caches (`__pycache__`, `*.pyc`, `.pytest_cache`, `.ruff_cache`, `.cache`), and updates each published `README.md` with referenced submodule commit metadata.
+- Publishing is intentionally file-based and deterministic: skill lists are sorted, and independent file and git work runs concurrently (`Promise.all`).
 - External material flows through `references/` only. If custom skill content copies or substantially derives from a reference repo, preserve the relevant MIT notice in `NOTICE.md` and document reference paths in the skill docs.
-- Runtime consumption is via `setup_agents.py`, which links this repository to `~/.agents` and installs lock-managed skills.
+- Runtime consumption is via `scripts/setup-agents.ts`, which links this repository to `~/.agents` and installs lock-managed skills.
 
 ## Key Directories
 
@@ -25,13 +25,13 @@ This repository is a personal AI-agent configuration and first-party skill autho
 git submodule update --init --recursive
 
 # Link this repo as the active agent config
-uv run --script setup_agents.py
+bun run setup                 # bun scripts/setup-agents.ts
 
 # Publish first-party skills from in-progress/ into skills/
-uv run --script publish_skills.py
+bun run skills:publish        # bun scripts/publish-skills.ts
 
 # Install missing lock-managed external skills only
-uv run --script install_locked_skills.py
+bun run skills:install        # bun scripts/install-locked-skills.ts
 
 # Poe aggregate from pyproject.toml
 uv run poe lint
@@ -49,36 +49,38 @@ bun run lint          # oxlint -c oxlint.config.ts (type-aware)
 bun run typecheck     # tsc -p tsconfig.json
 bun run format        # oxfmt, TS/JS files only
 bun run format:check
-bun test              # bun:test, rooted at in-progress/ (bunfig.toml)
+bun test              # bun:test over scripts/ and in-progress/ (bunfig.toml ignores skills/, references/)
 ```
 
-For root Python script edits, run narrow direct checks with project-local tools, e.g. `uv run ruff check publish_skills.py install_locked_skills.py`. Use tools installed from `pyproject.toml` via `uv run` or Poe.
+The repository scripts in `scripts/` are Bun TypeScript with no dependencies beyond Bun; for edits there, run `bun test ./scripts` with `bun run lint`, `bun run typecheck`, and `bun run format:check`. For Python skill scripts, use tools installed from `pyproject.toml` via `uv run` or Poe.
 
 ## Code Conventions & Common Patterns
 
-- Python targets 3.15 behavior in tooling (`ruff.toml`, `pyrefly.toml`, `.python-version` is `3.15t`); `pyproject.toml` and the root scripts' PEP 723 headers require `>=3.15.2`. A standalone skill script (e.g. `github-pr-review/scripts/detect_mode.py`) uses the same PEP 723 header, and its skill docs run it with `uv run --script --python 3.15t`.
+- Python targets 3.15 behavior in tooling (`ruff.toml`, `pyrefly.toml`, `.python-version` is `3.15t`); `pyproject.toml` requires `>=3.15.2`. A standalone skill script (e.g. `github-pr-review/scripts/detect_mode.py`) uses the same PEP 723 header, and its skill docs run it with `uv run --script --python 3.15t`.
 - Formatting: Ruff, 88 columns, spaces, double quotes, preview formatting enabled. Ruff/Pyrefly exclude `skills/**` and `references/**`.
 - Type style: keep annotations explicit. Pyrefly checks unannotated definitions and promotes many type issues to errors.
-- Script style: stdlib-first, `pathlib.Path`, deterministic sorted filesystem lists, bounded `ThreadPoolExecutor` for slow independent I/O, small helpers for validation and subprocess calls.
-- Error handling: fail fast with clear prefixed stderr messages plus `SystemExit(1)`; keep required vs optional subprocess behavior explicit (`run_stdout` vs `optional_stdout`).
+- Python script style: stdlib-first, `pathlib.Path`, deterministic sorted filesystem lists, bounded `ThreadPoolExecutor` for slow independent I/O, small helpers for validation and subprocess calls.
+- Repository script style (`scripts/*.ts`): Bun and `node:` built-ins only, deterministic sorted filesystem lists, `Promise.all` for independent I/O; each entry point exports its functions and runs only under `import.meta.main`, so tests import them.
+- Error handling: fail fast with clear prefixed stderr messages and exit 1 (Python: `SystemExit(1)`; `scripts/`: throw `ScriptError`, which `runMain` prints); keep required vs optional subprocess behavior explicit.
 - Markdown skill style: frontmatter, imperative headings, explicit Always/Never rules, concise examples, and adjacent reference docs instead of hidden assumptions. English and Korean files should stay aligned when both exist.
 
 ## Important Files
 
-- `publish_skills.py`: Publish pipeline and reference-commit marker updater.
+- `scripts/publish-skills.ts`: Publish pipeline and reference-commit marker updater.
 - `.skill-lock.json`: Lock file for protected skill roots.
+- `scripts/lock.ts`: Reads `.skill-lock.json` for both the installer and the publisher.
 - `README.md`: Repository purpose, submodule setup, and reference/license policy.
 - `NOTICE.md`: Third-party MIT notice tracking for copied or derived material.
 - `.gitmodules`: External reference repository declarations.
 - `ruff.toml`: Lint and format policy.
 - `pyrefly.toml`: Static typechecking policy.
 - `.omp/lsp.yaml`: Pyrefly LSP launch configuration.
-- `setup_agents.py`: Cross-platform setup entrypoint that links `~/.agents` to this repo and installs lock-managed skills.
+- `scripts/setup-agents.ts`: Cross-platform setup entrypoint that links `~/.agents` to this repo and installs lock-managed skills.
 - `skills/.gitignore`: Lists ignored published skill output directories.
 
 ## Runtime/Tooling Preferences
 
-- Prefer `uv` for Python script/tool execution and lockfile-backed environments.
+- Bun runs the repository scripts in `scripts/`; prefer `uv` for Python script/tool execution and lockfile-backed environments.
 - Prefer `uv run poe lint` for the configured aggregate check. Use direct `uv run ruff ...`, `uv run pyrefly ...`, or `uv run flake8 ...` for narrow file- or tool-specific checks.
 - Node/npm is required only for lock-managed skill installation through `npx skills add`.
 - Keep `references/` initialized when updating skills that cite upstream material; publishing records referenced submodule commits in generated README marker blocks.
@@ -86,8 +88,8 @@ For root Python script edits, run narrow direct checks with project-local tools,
 
 ## Testing & QA
 
-- TypeScript skill scripts have `bun test` suites (`in-progress/<skill>/scripts/tests/`); run `bun run lint`, `bun run typecheck`, and `bun run format:check` with them. Python skill scripts have pytest suites (`in-progress/<skill>/scripts/**/tests/test_*.py`); run `uv run pytest` with the Ruff/Pyrefly/Flake8 checks.
+- The repository scripts and TypeScript skill scripts have `bun test` suites (`scripts/tests/`, `in-progress/<skill>/scripts/tests/`); run `bun run lint`, `bun run typecheck`, and `bun run format:check` with them. Python skill scripts have pytest suites (`in-progress/<skill>/scripts/**/tests/test_*.py`); run `uv run pytest` with the Ruff/Pyrefly/Flake8 checks.
 - For Python/script changes, run the narrowest relevant Ruff/Pyrefly/Flake8 checks and exercise changed behavior directly.
-- For `publish_skills.py`, prefer temporary directories via `REPO_ROOT`, `IN_PROGRESS_DIR`, `SKILLS_DIR`, and `LOCK_FILE` instead of mutating real skill outputs.
-- For `install_locked_skills.py`, verify lock parsing/missing-skill behavior with temporary `REPO_ROOT`/`LOCK_FILE`; avoid real global installs unless that is the behavior under test.
+- For `scripts/publish-skills.ts`, prefer temporary directories via `REPO_ROOT`, `IN_PROGRESS_DIR`, `SKILLS_DIR`, and `LOCK_FILE` instead of mutating real skill outputs.
+- For `scripts/install-locked-skills.ts`, verify lock parsing/missing-skill behavior with temporary `REPO_ROOT`/`LOCK_FILE`; avoid real global installs unless that is the behavior under test.
 - Follow the repository's own skill guidance: behavior-first checks, public interfaces, fresh evidence before claiming done, and exact command/output scope in final reports.

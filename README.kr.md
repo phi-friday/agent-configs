@@ -6,7 +6,7 @@
 
 ## 스킬
 
-1차 작성 스킬의 원본은 [`in-progress/`](./in-progress/) 아래에 있습니다. 승인된 스킬은 [`publish_skills.py`](./publish_skills.py)를 통해 [`skills/`](./skills/)로 게시됩니다. 생성된 스킬 출력물은 직접 수정하지 않습니다.
+1차 작성 스킬의 원본은 [`in-progress/`](./in-progress/) 아래에 있습니다. 승인된 스킬은 [`scripts/publish-skills.ts`](./scripts/publish-skills.ts)를 통해 [`skills/`](./skills/)로 게시됩니다. 생성된 스킬 출력물은 직접 수정하지 않습니다.
 
 현재 1차 작성 스킬:
 
@@ -25,10 +25,10 @@
 이 저장소를 에이전트 런타임 설정 경로(`~/.agents`)에 연결하고 lock-managed 스킬을 설치합니다:
 
 ```sh
-uv run --script setup_agents.py
+bun run setup
 ```
 
-Unix 계열에서는 실행 권한이 있으면 직접 실행할 수 있습니다. Windows에서는 `uv`로 실행하세요. 심볼릭 링크 권한이 없으면 디렉터리 junction으로 대체합니다.
+[`scripts/`](./scripts/)의 스크립트는 [Bun](https://bun.sh)만 있으면 됩니다(`bun install` 불필요). `package.json`에서 `bun run setup`, `bun run skills:publish`, `bun run skills:install`로 실행하며, 각 스크립트를 직접 실행해도 됩니다(`bun scripts/setup-agents.ts`). lock-managed 스킬 설치에는 `npx`(Node.js/npm)도 필요합니다. Unix 계열에서는 실행 권한이 있으면 직접 실행할 수 있습니다. Windows에서는 `bun`으로 실행하세요. 심볼릭 링크 권한이 없으면 디렉터리 junction으로 대체합니다.
 
 ## 외부 참조
 

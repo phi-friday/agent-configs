@@ -76,7 +76,7 @@ maintainability/
 ## 개발
 
 테스트(`scripts/tests/`, `scripts/python/tests/`)는 원본 저장소에만 있고,
-`publish_skills.py`가 배포본에서 뺀다. 저장소 루트(`agent-configs`)에서:
+`scripts/publish-skills.ts`가 배포본에서 뺀다. 저장소 루트(`agent-configs`)에서:
 
 ```sh
 bun test ./in-progress/maintainability          # check.ts 종단 테스트

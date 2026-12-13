@@ -24,6 +24,7 @@
     "isolatedDeclarations": true,
     "types": ["bun"]
   },
-  // Skill scripts only; published copies (skills/) and vendored references are not ours to check.
-  "include": ["in-progress/**/*.ts", "oxlint.config.ts", "oxfmt.config.ts"]
+  // Repository scripts and skill scripts only; published copies (skills/) and vendored references
+  // are not ours to check.
+  "include": ["scripts/**/*.ts", "in-progress/**/*.ts", "oxlint.config.ts", "oxfmt.config.ts"]
 }

@@ -6,7 +6,7 @@ Personal agent configuration and first-party AI-agent skills.
 
 ## Skills
 
-First-party skill sources live under [`in-progress/`](./in-progress/). Approved skills are published into [`skills/`](./skills/) by [`publish_skills.py`](./publish_skills.py); generated skill output should not be edited directly.
+First-party skill sources live under [`in-progress/`](./in-progress/). Approved skills are published into [`skills/`](./skills/) by [`scripts/publish-skills.ts`](./scripts/publish-skills.ts); generated skill output should not be edited directly.
 
 Current first-party skills:
 
@@ -25,10 +25,10 @@ Some or all custom skills in this repository may be inspired by, adapted from, o
 Link this repository to the agent runtime config path (`~/.agents`) and install lock-managed skills:
 
 ```sh
-uv run --script setup_agents.py
+bun run setup
 ```
 
-On Unix-like systems, the script can also be run directly when executable. On Windows, run it through `uv`; it creates a directory junction when symlink privileges are unavailable.
+The scripts in [`scripts/`](./scripts/) need only [Bun](https://bun.sh) (no `bun install`); `package.json` runs them as `bun run setup`, `bun run skills:publish` and `bun run skills:install`, and each also runs directly (`bun scripts/setup-agents.ts`); installing lock-managed skills also needs `npx` (Node.js/npm). On Unix-like systems, the script can also be run directly when executable. On Windows, run it through `bun`; it creates a directory junction when symlink privileges are unavailable.
 
 ## External references
 

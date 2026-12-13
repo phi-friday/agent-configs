@@ -178,14 +178,21 @@ const config: OxlintConfig = defineConfig({
       },
     },
     {
-      // Skill entry points run as `bun scripts/<name>.ts`, never through require(esm).
-      files: ["in-progress/*/scripts/*.ts"],
+      // Skill and repository entry points run as `bun scripts/<name>.ts`, never through require(esm).
+      files: ["in-progress/*/scripts/*.ts", "scripts/*.ts"],
       rules: {
         "node/no-top-level-await": "off",
       },
     },
     {
-      files: ["in-progress/**/*.test.{ts,mts,js,mjs}"],
+      // Repository scripts take their path overrides (REPO_ROOT, LOCK_FILE, ...) from the environment.
+      files: ["scripts/*.ts"],
+      rules: {
+        "node/no-process-env": "off",
+      },
+    },
+    {
+      files: ["in-progress/**/*.test.{ts,mts,js,mjs}", "scripts/tests/**/*.ts"],
       rules: {
         "no-process-env": "off",
         "eslint/max-lines-per-function": "off",

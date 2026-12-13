@@ -1,8 +1,9 @@
 telemetry = false
 
 [test]
-# Only first-party skill tests; skills/ and references/ hold copies and vendored code.
-root = "in-progress"
+# First-party tests only (scripts/ and in-progress/); skills/ and references/ hold copies and
+# vendored code.
+pathIgnorePatterns = ["skills/**", "references/**", "node_modules/**", ".venv/**"]
 timeout = 5000
 
 [install]

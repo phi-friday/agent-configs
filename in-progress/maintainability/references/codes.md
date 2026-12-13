@@ -102,6 +102,11 @@ each declaring `main`); pass those folders with `[per-file-ignores]` and say
 which convention it is. Test files are not noise: two tests that each declare
 the same constant or helper should share it from the package's fixtures
 module (`conftest.py`, `fixtures.ts`; checklist C).
+A test value that shares a production name, such as the repository root a
+test derives on its own to check the code's result, is a second concept: do
+not import the production value, since the test would then compare the code
+with itself. Rename the test's name to say it is the expectation
+(`EXPECTED_REPO_ROOT`).
 
 **MNT302.** Move the class to the owning place (`configuration.md`
 `[[class-location]]` for how bases match).
