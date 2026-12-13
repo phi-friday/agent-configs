@@ -39,7 +39,7 @@ github-pr-review/
 
 ## Requirements
 
-Draft requires authenticated `gh` read access, bounded `python3`/`gh` process execution, and access to the bundled classifier. Normal Submit additionally requires structured user input and GitHub Review API write access; YOLO requires write access but bypasses only the structured payload-approval gate.
+Draft requires authenticated `gh` read access, bounded `uv` (Python 3.15t)/`gh` process execution, and access to the bundled classifier. Normal Submit additionally requires structured user input and GitHub Review API write access; YOLO requires write access but bypasses only the structured payload-approval gate.
 
 - Select tools by capability rather than product-specific names.
 - Resolve bundled files from the active skill's resources, never from the target repository working directory.

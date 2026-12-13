@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script --python 3.15t
+# /// script
+# requires-python = ">=3.15.2,<3.16"
+# dependencies = []
+# ///
 """Detect explicit github-pr-review mode keywords in raw user input."""
 
 from __future__ import annotations

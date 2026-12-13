@@ -39,7 +39,7 @@ github-pr-review/
 
 ## Requirements
 
-Draft에는 authenticated `gh` read access, bounded `python3`/`gh` process execution, bundled classifier 접근이 필요하다. Normal Submit에는 structured user input과 GitHub Review API write access가 추가로 필요하고, YOLO에는 write access가 필요하지만 structured payload-approval gate만 bypass한다.
+Draft에는 authenticated `gh` read access, bounded `uv`(Python 3.15t)/`gh` process execution, bundled classifier 접근이 필요하다. Normal Submit에는 structured user input과 GitHub Review API write access가 추가로 필요하고, YOLO에는 write access가 필요하지만 structured payload-approval gate만 bypass한다.
 
 - Product-specific name이 아니라 capability를 기준으로 tool을 선택한다.
 - Bundled file은 target repository working directory가 아니라 active skill의 resource에서 resolve한다.

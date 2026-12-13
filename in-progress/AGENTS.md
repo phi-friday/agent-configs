@@ -56,7 +56,7 @@ For root Python script edits, run narrow direct checks with project-local tools,
 
 ## Code Conventions & Common Patterns
 
-- Python targets 3.14 behavior in tooling (`ruff.toml`, `pyrefly.toml`, `.python-version` is `3.14t`); `pyproject.toml` requires `>=3.13`.
+- Python targets 3.15 behavior in tooling (`ruff.toml`, `pyrefly.toml`, `.python-version` is `3.15t`); `pyproject.toml` and the root scripts' PEP 723 headers require `>=3.15.2`. A standalone skill script (e.g. `github-pr-review/scripts/detect_mode.py`) uses the same PEP 723 header, and its skill docs run it with `uv run --script --python 3.15t`.
 - Formatting: Ruff, 88 columns, spaces, double quotes, preview formatting enabled. Ruff/Pyrefly exclude `skills/**` and `references/**`.
 - Type style: keep annotations explicit. Pyrefly checks unannotated definitions and promotes many type issues to errors.
 - Script style: stdlib-first, `pathlib.Path`, deterministic sorted filesystem lists, bounded `ThreadPoolExecutor` for slow independent I/O, small helpers for validation and subprocess calls.

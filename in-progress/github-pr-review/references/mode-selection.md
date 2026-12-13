@@ -4,15 +4,15 @@ Resolve the user's latest request before doing review work. The possible modes a
 
 ## Explicit Keyword Classifier
 
-Resolve this skill's bundled `scripts/detect_mode.py` through the active skill-resource mechanism, never relative to the target repository working directory. Call the resulting absolute or runtime-resolved path `<classifier-path>`, then run it before LLM intent inference with `python3` and a bounded timeout:
+Resolve this skill's bundled `scripts/detect_mode.py` through the active skill-resource mechanism, never relative to the target repository working directory. Call the resulting absolute or runtime-resolved path `<classifier-path>`, then run it before LLM intent inference with `uv run --script --python 3.15t` and a bounded timeout:
 
 ```sh
-python3 "<classifier-path>" -- "<raw latest user input>"
+uv run --script --python 3.15t "<classifier-path>" -- "<raw latest user input>"
 ```
 
 Pass the raw input without unquoted shell interpolation. Exit code `0` and well-formed, internally consistent JSON whose `"mode"` is `"draft"`, `"submit"`, or `"yolo"` means the user explicitly selected that mode. Exit code `1` plus `"mode": null` means no explicit keyword was found; continue normal Draft/Submit/Ambiguous inference below.
 
-A missing `python3` interpreter, unresolved/missing script, timeout, malformed JSON, inconsistent fields, or any status other than the two defined outcomes is a classifier failure. It never enables YOLO. Stop an explicit YOLO request without mutation and report the classifier failure; otherwise keep Draft as the safe default or apply the full normal Submit workflow.
+A missing `uv` or Python 3.15t interpreter, unresolved/missing script, timeout, malformed JSON, inconsistent fields, or any status other than the two defined outcomes is a classifier failure. It never enables YOLO. Stop an explicit YOLO request without mutation and report the classifier failure; otherwise keep Draft as the safe default or apply the full normal Submit workflow.
 
 The script's rule is case-sensitive and first-word exact. It accepts lowercase `draft`, `submit`, or `yolo` as the first whitespace-delimited word. It also accepts exactly one trailing comma as a separator: `draft,`, `submit,`, or `yolo,`. It rejects uppercase, suffixes such as `yolox`, `submitx`, `drafting`, `yolo모드`, comma-plus-suffix forms such as `yolo,review`, and later words such as `XXX yolo`.
 

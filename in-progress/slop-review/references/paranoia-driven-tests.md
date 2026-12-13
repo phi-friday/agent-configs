@@ -21,6 +21,7 @@ Code excerpts from the linked case, in the order they appear in the article.
 ```python
 def sum(a, b): ...
 
+
 def test_sum():
     with pytest.raises(ValueError, match="must be a number"):
         sum("1", None)
@@ -31,6 +32,7 @@ def test_sum():
 
 ```python
 def validate_stuff() -> str: ...
+
 
 def test_validate_stuff():
     assert "boogieman" not in validate_stuff()

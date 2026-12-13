@@ -27,14 +27,14 @@ YOLO MODE에서 blocking Must Fix가 있으면 REQUEST_CHANGES를 사용하되, 
 Draft와 mode resolution에는 다음 capability가 필요하다.
 
 - authenticated `gh`를 통한 GitHub provider read access
-- `python3`와 `gh`를 위한 bounded process execution. Raw user input은 `--` 뒤의 단일 argument 또는 stdin으로 전달하고 unquoted shell interpolation을 하지 않는다.
+- `uv`(classifier를 Python 3.15t로 실행)와 `gh`를 위한 bounded process execution. Raw user input은 `--` 뒤의 단일 argument 또는 stdin으로 전달하고 unquoted shell interpolation을 하지 않는다.
 - active skill-resource mechanism을 통한 이 skill의 bundled `scripts/detect_mode.py` 접근
 
 Normal Submit에는 exact-payload approval을 위한 structured user-input mechanism이 추가로 필요하다. Submit 또는 YOLO mutation에는 authenticated GitHub Review API write access가 추가로 필요하다.
 
 Product-specific tool name을 가정하지 말고 노출된 capability를 기준으로 tool을 선택한다. Bundled classifier는 target repository의 working directory를 기준으로 찾지 말고 이 skill 자체의 resource에서 resolve한다. Reference에서는 그렇게 얻은 absolute 또는 runtime-resolved path를 `<classifier-path>`라고 부른다.
 
-Bounded timeout으로 `python3 "<classifier-path>" -- "<raw latest user input>"`을 실행한다. Exit code `0`과 well-formed JSON의 `mode`가 정확히 `draft`, `submit`, `yolo` 중 하나일 때만 explicit classification이다. Exit code `1`과 `"mode": null`은 explicit keyword가 없다는 뜻이며 normal Draft/Submit intent resolution을 허용한다. Interpreter/script 부재, timeout, malformed JSON, inconsistent output, 그 밖의 status는 classifier failure이며 절대 YOLO를 enable하지 않는다. User가 YOLO를 요청했다면 그 path를 중단하고, 그 외에는 Draft를 safe default로 유지하며 normal Submit barrier를 적용한다.
+Bounded timeout으로 `uv run --script --python 3.15t "<classifier-path>" -- "<raw latest user input>"`을 실행한다. Exit code `0`과 well-formed JSON의 `mode`가 정확히 `draft`, `submit`, `yolo` 중 하나일 때만 explicit classification이다. Exit code `1`과 `"mode": null`은 explicit keyword가 없다는 뜻이며 normal Draft/Submit intent resolution을 허용한다. `uv`/interpreter/script 부재, timeout, malformed JSON, inconsistent output, 그 밖의 status는 classifier failure이며 절대 YOLO를 enable하지 않는다. User가 YOLO를 요청했다면 그 path를 중단하고, 그 외에는 Draft를 safe default로 유지하며 normal Submit barrier를 적용한다.
 
 Ambiguous request에는 사용 가능한 structured user-input mechanism으로 Draft와 Submit choice만 제시한다. Normal Submit에는 별도의 structured exact-payload approval gate를 사용한다. Structured user input을 사용할 수 없으면 Draft는 가능하지만 ambiguous publication intent와 normal Submit은 mutation 전에 중단해야 한다. 일반 prose는 어느 structured interaction도 대신할 수 없다.
 

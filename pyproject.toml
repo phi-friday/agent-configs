@@ -3,7 +3,7 @@ name = "agent-configs"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.15.2"
 dependencies = [
     "flake8==7.5.0",
     "flake8-agents==0.2.0",

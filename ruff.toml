@@ -1,6 +1,6 @@
 line-length = 88
 unsafe-fixes = true
-target-version = "py314"
+target-version = "py315"
 extend-exclude = ["skills/**", "references/**"]
 
 [lint]
