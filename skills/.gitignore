@@ -6,6 +6,8 @@ using-git-worktrees/
 modern-web-guidance/
 last30days/
 ai-security-scan/
+azure-devops-cli/
+azure-devops-pr-review/
 
 # claude code
 synced/
