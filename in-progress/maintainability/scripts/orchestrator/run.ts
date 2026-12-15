@@ -46,7 +46,7 @@ import {
 } from "./settings.ts";
 import { duplicateShapes } from "./shapes.ts";
 import { countLines, maxLines } from "./size.ts";
-import { duplicateCssValues } from "./styles.ts";
+import { checkStyles } from "./styles.ts";
 
 export interface CheckOptions {
   /** `--config`: a config path instead of the default lookup. */
@@ -266,7 +266,7 @@ async function runRules(repository: Repository): Promise<Finding[]> {
       : [],
     readChangeInputs(repository),
     // Always read, so a style sheet's noqa for a rule the config turns off is MNT001.
-    duplicateCssValues(
+    checkStyles(
       root,
       checked.filter(file => !isTestFile(settings, file))
     ),
@@ -304,7 +304,7 @@ async function runRules(repository: Repository): Promise<Finding[]> {
     ...bannedApi(settings, facts.apis),
     ...moduleLevelOnly(settings, facts.calls),
     ...unusedColumns(settings, facts.columns, facts.reads, jsReads),
-    ...(settings.codes.has("MNT306") ? styles.findings : []),
+    ...styles.findings.filter(({ code }) => settings.codes.has(code)),
     ...duplicateApiCalls(facts.requests, file => isTestExempt(settings, "MNT307", file)),
     ...absences,
     ...(settings.codes.has("MNT201") ? layerBoundary(settings, layers, imports) : []),

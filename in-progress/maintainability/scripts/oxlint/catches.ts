@@ -3,7 +3,15 @@
  * The wording is written for people and can change; a branch on it then stops matching.
  */
 import type { FileState, Rule } from "./plugin.ts";
-import { type Node, type NodeOf, propertyName, spanOf, type Visitor } from "./tree.ts";
+import {
+  EQUALITY,
+  type Node,
+  type NodeOf,
+  propertyName,
+  spanOf,
+  TEXT_MATCHES,
+  type Visitor,
+} from "./tree.ts";
 
 /** Nodes that pass their value through unchanged: `?.` chains, `as`, `!`, `satisfies`. */
 const PASS_THROUGH: ReadonlySet<string> = new Set([
@@ -20,11 +28,8 @@ const NORMALIZERS: ReadonlySet<string> = new Set([
   "toLocaleUpperCase",
   "trim",
 ]);
-/** Methods of the text that match it: `error.message.startsWith("x")`. */
-const TEXT_MATCHES: ReadonlySet<string> = new Set(["includes", "startsWith", "endsWith", "match"]);
 /** Methods that take the text and match or look it up: `KNOWN.has(error.message)`. */
 const LOOKUPS: ReadonlySet<string> = new Set(["has", "includes", "get", "test"]);
-const EQUALITY: ReadonlySet<string> = new Set(["===", "!==", "==", "!="]);
 
 /**
  * The outermost node that still holds the same value as `node`.

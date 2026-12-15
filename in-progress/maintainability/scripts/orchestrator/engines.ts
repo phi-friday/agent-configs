@@ -74,6 +74,23 @@ export interface DeclarationRecord {
 export const MIN_SHAPE_SIZE = 12;
 
 /**
+ * Marks around each literal value in a shape's `parts`, so MNT304 can compare two functions
+ * with their literal values left out. A literal that is structure (a key, a tested case, a
+ * decorator argument) is written bare. JSON and Python's `repr` escape control characters, so
+ * neither mark occurs inside a literal's text. The Python engine writes the same two.
+ */
+export const LITERAL_START = "\u0001";
+export const LITERAL_END = "\u0002";
+
+/**
+ * The start of a ref's name where the name is structure, as a bare literal is: a key
+ * (`{ [FOO]: x }`, `row[FOO]`), a case (`state === FOO`) or what it returns, or a name a
+ * Python decorator reads. Its value is written in without literal marks, so `{ [FOO]: x }`
+ * reads as `{ foo: x }` when `FOO` is `"foo"`.
+ */
+export const KEY_REF = "key:";
+
+/**
  * What a module-level declaration is compared as: a constant's value, a function, or a TS type
  * alias or interface. TS keeps types and values in two namespaces, so a ref from a type to
  * a name reads that name's type.
@@ -113,15 +130,28 @@ export interface ValueRecord {
   form: ShapeForm;
   /** Syntax nodes in the shape as written (see `MIN_SHAPE_SIZE`). */
   size: number;
-  /** The shape, split at each module-level name it refers to: one more than `refs`. */
+  /**
+   * The shape, split at each module-level name it refers to: one more than `refs`. Literal
+   * values sit between `LITERAL_START` and `LITERAL_END`.
+   */
   parts: string[];
   /**
    * Each name the shape refers to, as `[module, name]`. The module is empty for a name of the
    * same file; a repository file for Python; the specifier as written for a TS import. A TS
-   * type's name is written `type:Name`.
+   * type's name is written `type:Name`, a name that is structure `key:Name` (`KEY_REF`).
    */
   refs: [string, string][];
   subtrees: Subtree[];
+  /** A type guard: TS `value is T` or `asserts value is T`, Python `TypeIs` or `TypeGuard`. */
+  guard: boolean;
+  /**
+   * A function without parameters whose whole body returns one plain expression: names,
+   * literals and property reads, and calls, templates, objects, arrays or spreads of them.
+   * It is data written as a function.
+   */
+  table: boolean;
+  /** A function whose whole body is one call of plain parts, as for `table`: `click(screen.getByRole("button"))`. */
+  forwards: boolean;
 }
 
 /** A module-level function; MNT305 is judged from these. */
@@ -450,6 +480,9 @@ const FIELDS: Fields = {
     parts: isStringList,
     refs: isStringPairs,
     subtrees: isSubtrees,
+    guard: isBoolean,
+    table: isBoolean,
+    forwards: isBoolean,
   },
   class: { ...LOCATED, span: isSpan, extent: isSpan, name: isString, bases: isStringList },
   function: { ...LOCATED, span: isSpan, extent: isSpan, name: isString },

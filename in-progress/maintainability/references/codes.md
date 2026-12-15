@@ -7,8 +7,8 @@ read the checklist letter of each code too (`checklist.md`).
 
 Languages: Py = Python, TS = TypeScript and JavaScript (`.ts`, `.tsx`, `.mts`,
 `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`; `.d.ts` files are not checked), Style =
-SCSS and CSS (`.scss`, `.css`), which MNT306 reads, and MNT001 and MNT004 for
-their noqa comments.
+SCSS and CSS (`.scss`, `.css`), which MNT306 and MNT308 read, and MNT001 and
+MNT004 for their noqa comments.
 
 ## Suppressions and config (MNT0xx)
 
@@ -126,6 +126,7 @@ API, or pin the reason in a noqa when the library offers no public path.
 | MNT305 | function-location | Py, TS | A module-level function whose name matches `[[function-location]] names`, in the wrong file. |
 | MNT306 | duplicate-css-value | Style | A value written in two or more declarations of the repository's style sheets, or a copy of a value a `$variable` or custom property holds. |
 | MNT307 | duplicate-api-call | Py, TS | The same HTTP request (method and path) sent from two or more modules of the same language. |
+| MNT308 | sass-variable-in-custom-property | Style | In SCSS, a custom property whose value holds a `$variable` or `module.$variable` outside `#{}`. |
 
 **MNT301.** Checked names: Python `class`, `def`, `type` aliases, and
 assignments to `UPPER_SNAKE`, `PascalCase` or a `lambda`; TypeScript
@@ -167,6 +168,32 @@ intersection members without regard to order. Parameter names can differ:
 `name => name.trim()` matches `value => value.trim()`. Property names still
 matter. Value comparisons omit type annotations and TS assertions.
 
+Functions are also compared with their literal values left out, including
+values read from constants and the text of f-strings and templates. Two that
+match then, but not as written, are reported with the values that differ:
+keep one function and pass the values in. Literals and constants that are
+structure must still match: keys (`{ "foo-id": id }`, `row["foo"]`,
+`{ [FOO]: id }`); cases a parameter is tested for (`state === "foo"`,
+`name.endsWith(SUFFIX)`, `case Kind.Foo:`) and what such a case returns,
+since two functions with other cases or results are two lookup tables; and
+anything in a Python decorator, which names the key the function is
+registered under. A key or case named by a constant reads as the constant's
+value. A result checked against a literal (`result.kind === "foo"`) is still
+a value.
+
+Not compared without their literals: type guards, which exist for the type
+they narrow to (as for MNT401); functions without parameters that return one
+expression of names, literals and calls
+(`() => ({ name: "foo", scopes: ["read"] })`), which are tables like
+constants; functions under 12 syntax nodes once their literals are left out
+(`["foo", "bar"].includes(value)`); functions in test modules
+(`test_*.py`, `*_test.py`, `conftest.py`, `*.test.*`, `*.spec.*`; fixtures and
+helpers beside them are compared); and constants and types, where one table
+per mode or environment is normal. Two functions whose whole body is one call
+of names and literals (`click(screen.getByRole("button", { name: "Open" }))`)
+are reported only when they also share a value; otherwise each already passes
+its own values to that call.
+
 Not compared: classes, shapes under 12 syntax nodes as written (literals
 count twice; a bare alias or `z.string().min(1)` is too small), tests against
 production, and same-name pairs (MNT301). Module-specific values such as
@@ -203,7 +230,14 @@ reported value covers the smaller ones inside it on the same declaration.
 When a `$variable` or custom property (`--name`) holds the value as its whole
 value, that declaration is the owner and the others are told to use it.
 Fix: declare the value once (a `$variable`, or a custom property on `:root`)
-and use the name. A custom property's name must pass the repository's style
+and use the name. Not for a value that reads `var()`: a custom property takes
+the `var()` from where the property is declared, so one on `:root` ignores a
+`--foo` that a component scope sets again. The script never points such a
+value to a custom property. In SCSS use a `$variable`, which Sass substitutes
+at each use; in CSS use a custom property only when every copy is in the scope
+that declares it, otherwise keep the copies and say why in a noqa. To pass a
+`$variable` into a custom property, interpolate it (MNT308). A custom
+property's name must pass the repository's style
 lint as well: stylelint-config-standard's `custom-property-pattern` accepts
 kebab-case only, in declarations and in `var()`, so Tailwind v4's theme names
 (`--text-sm--line-height`) fail it. In SCSS a `$variable` avoids the question;
@@ -223,6 +257,12 @@ endpoint has to find every one. Fix: put the request and its response parsing
 in one function, in the module that owns that API's calls, and call it.
 Known false positive: an Express or Hono route whose handler is a name
 (`router.get("/a/b", handler)`) looks like a request.
+
+**MNT308.** Sass copies a custom property's value as written and evaluates
+only `#{}` in it, so `--foo: bar.$baz;` puts the text `bar.$baz` into the CSS
+and every `var(--foo)` reads that text. Neither Sass nor stylelint reports it.
+Reads the checked SCSS files that are not tests. Fix: interpolate,
+`--foo: #{bar.$baz};`, or `calc(#{$bar} * 2)` inside a function.
 
 ## Functions (MNT4xx)
 

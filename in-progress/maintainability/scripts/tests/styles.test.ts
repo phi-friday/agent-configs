@@ -109,6 +109,50 @@ describe("MNT306 duplicate-css-value", () => {
     ]);
   });
 
+  test("a value that reads var() is named by a $variable only, not a custom property", async () => {
+    const reads = "a custom property would take its var() from where the property is declared";
+    const repo = await makeRepo({
+      "src/a.scss": [
+        "$shade: color-mix(in oklab, var(--foo) 20%, transparent);",
+        ":root { --hover: color-mix(in oklab, var(--foo) 80%, white); }",
+        ".bar { --foo: red; }",
+        ".bar a:hover { color: color-mix(in oklab, var(--foo) 80%, white); }",
+        ".baz { border-color: color-mix(in oklab, var(--foo) 20%, transparent); }",
+        "",
+      ].join("\n"),
+      "src/b.css": [
+        ".a { color: color-mix(in oklab, var(--bar) 50%, black); }",
+        ".b { color: color-mix(in oklab, var(--bar) 50%, black); }",
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    const scss =
+      '"color-mix(in oklab, var(--foo) 80%, white)" is written 2 times in style files; ' +
+      `name it once as a $variable and use the name (${reads})`;
+    const css =
+      '"color-mix(in oklab, var(--bar) 50%, black)" is written 2 times in style files; ' +
+      `${reads}, so name it only when every copy is in that scope; otherwise say why in a noqa`;
+    expect(result.findings).toEqual([
+      { code: "MNT306", path: "src/a.scss", line: 2, message: scss },
+      { code: "MNT306", path: "src/a.scss", line: 4, message: scss },
+      {
+        code: "MNT306",
+        path: "src/a.scss",
+        line: 5,
+        message: copies(
+          "color-mix(in oklab, var(--foo) 20%, transparent)",
+          "$shade",
+          "src/a.scss:1"
+        ),
+      },
+      { code: "MNT306", path: "src/b.css", line: 1, message: css },
+      { code: "MNT306", path: "src/b.css", line: 2, message: css },
+    ]);
+  });
+
   test("a noqa on a line of its own is misplaced; an unused one is reported", async () => {
     const repo = await makeRepo({
       "src/a.scss": [
@@ -144,6 +188,45 @@ describe("MNT306 duplicate-css-value", () => {
 
     expect(result.findings.map(({ code, path }) => [code, path])).toEqual([
       ["MNT306", "src/b.scss"],
+    ]);
+  });
+});
+
+describe("MNT308 sass-variable-in-custom-property", () => {
+  test("a Sass variable in a custom property's value without #{} fails", async () => {
+    const repo = await makeRepo({
+      "src/a.scss": [
+        '@use "foo";',
+        "$bar: 1px;",
+        ".a {",
+        "  --plain: foo.$bar;",
+        "  --wrapped: #{foo.$bar};",
+        "  --inside: calc(#{$bar} * 2);",
+        "  --both: calc($bar * 2) foo.$baz;",
+        "  --quoted: '$bar';",
+        "  width: $bar;",
+        "}",
+        "",
+      ].join("\n"),
+      "src/b.css": ".b { --plain: $bar; }\n",
+    });
+
+    const result = await runCheck(repo);
+
+    const evaluated = "Sass evaluates only #{} in a custom property";
+    expect(result.findings).toEqual([
+      {
+        code: "MNT308",
+        path: "src/a.scss",
+        line: 4,
+        message: `--plain gets "foo.$bar" as text: ${evaluated}; write #{foo.$bar}`,
+      },
+      {
+        code: "MNT308",
+        path: "src/a.scss",
+        line: 7,
+        message: `--both gets "$bar", "foo.$baz" as text: ${evaluated}; write #{$bar}, #{foo.$baz}`,
+      },
     ]);
   });
 });

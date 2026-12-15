@@ -1,6 +1,15 @@
-import { type EngineFinding, MIN_SHAPE_SIZE, type Subtree, type ValueRecord } from "./engines.ts";
+import {
+  type EngineFinding,
+  KEY_REF,
+  LITERAL_END,
+  LITERAL_START,
+  MIN_SHAPE_SIZE,
+  type Subtree,
+  type ValueRecord,
+} from "./engines.ts";
 import { byPlace } from "./files.ts";
 import { languageOf } from "./layout.ts";
+import { isTestModule } from "./settings.ts";
 
 /**
  * Where a shape's ref points, as a `file\0name` key; undefined for a package's name.
@@ -34,6 +43,9 @@ function ownKey(record: ValueRecord): string {
 }
 
 type ShapeSite = Pick<ValueRecord, "file" | "name" | "line">;
+
+/** One literal value in a shape, marks included. */
+const LITERAL = new RegExp(`${LITERAL_START}[^${LITERAL_END}]*${LITERAL_END}`, "gu");
 
 function shapeLocation(record: ShapeSite): string {
   return `${record.name} (${record.file}:${record.line})`;
@@ -139,6 +151,91 @@ function wholeCopies(groups: ReadonlyMap<string, ValueRecord[]>): {
 }
 
 /**
+ * The size of a shape without its literal values, each of which counts two in `size`. A
+ * function compared without its literal values must reach `MIN_SHAPE_SIZE` on what is left:
+ * `["foo", "bar"].includes(value)` and a chain of string mappings are mostly their values.
+ * @param record A record.
+ * @returns The size of its structure.
+ */
+function structureSize(record: ValueRecord): number {
+  const literals = record.parts.reduce(
+    (count, part) => count + (part.match(LITERAL)?.length ?? 0),
+    0
+  );
+  return record.size - 2 * literals;
+}
+
+/**
+ * Functions that match once their literal values, the ones they read from constants included,
+ * are left out, but not as written: one function could take those values as parameters.
+ * Constants and types are not compared this way, since one table per mode or environment is
+ * normal, and neither are the functions of test modules, whose cases differ in their inputs on
+ * purpose (as for MNT104, MNT105 and MNT307); fixtures and helpers beside them are compared.
+ * @param functions Each compared function and its shape, every ref inlined.
+ * @param groupOf The group key of a shape: same language, both tests or neither.
+ * @param paired Records already reported as whole copies; they are not reported again.
+ * @returns The findings, and the records they report.
+ */
+function literalVariants(
+  functions: readonly { record: ValueRecord; shape: string }[],
+  groupOf: (record: ValueRecord, shape: string) => string,
+  paired: ReadonlySet<ValueRecord>
+): { variants: Set<ValueRecord>; findings: EngineFinding[] } {
+  const groups = new Map<string, { record: ValueRecord; values: string[] }[]>();
+  for (const { record, shape } of functions) {
+    const key = groupOf(record, shape.replaceAll(LITERAL, LITERAL_START + LITERAL_END));
+    const values = [...shape.matchAll(LITERAL)].map(([text]) => text.slice(1, -1));
+    groups.set(key, [...(groups.get(key) ?? []), { record, values }]);
+  }
+  const advice =
+    "when one must change with the other, keep one function and pass the values in; " +
+    "otherwise say in a noqa how they differ.";
+  const variants = new Set<ValueRecord>();
+  const findings = [...groups.values()].flatMap(group =>
+    group.flatMap(({ record, values }): EngineFinding[] => {
+      if (paired.has(record)) {
+        return [];
+      }
+      const differences = (other: string[]): number[] =>
+        other.flatMap((value, index) => (value === values[index] ? [] : [index]));
+      // Two that each hand all their own values to one call share only that call's form.
+      const others = group
+        .filter(other => {
+          const differ = differences(other.values).length;
+          return (
+            other.record.name !== record.name &&
+            differ > 0 &&
+            !(record.forwards && other.record.forwards && differ === values.length)
+          );
+        })
+        .toSorted((first, second) => byPlace(first.record, second.record))
+        .map(other => {
+          const differ = differences(other.values);
+          const theirs = differ.map(index => other.values[index]).join(", ");
+          const mine = differ.map(index => values[index]).join(", ");
+          return `${shapeLocation(other.record)} with ${theirs} instead of ${mine}`;
+        });
+      if (others.length === 0) {
+        return [];
+      }
+      variants.add(record);
+      return [
+        {
+          kind: "finding",
+          file: record.file,
+          line: record.line,
+          span: record.span,
+          extent: record.extent,
+          code: "MNT304",
+          message: `${record.name} matches ${others.join(" and ")}; ${advice}`,
+        },
+      ];
+    })
+  );
+  return { variants, findings };
+}
+
+/**
  * MNT304: module-level constants, functions and TS types whose shapes are one once every
  * constant they refer to is inlined, and sub-expressions that spell out such a shape in
  * place. Test and production shapes are compared apart: a test that builds its own
@@ -164,17 +261,20 @@ export function duplicateShapes(
   // A ref's text: the shape of the declaration it names, written out, so a shape that names a
   // constant equals one that spells the constant's value in place.
   const inline = (record: ValueRecord, index: number): string => {
-    const [module, name] = record.refs[index] ?? ["", ""];
+    const [module, written] = record.refs[index] ?? ["", ""];
+    const key = written.startsWith(KEY_REF);
+    const name = key ? written.slice(KEY_REF.length) : written;
     const target = refKey(record, module, name, targets);
     const value = target === undefined ? undefined : byKey.get(target);
-    if (target === undefined) {
-      return `${module}.${name}`;
-    }
     // A call to another function (or use of a different named type) is not a
     // copy of its body. Expanding those also grows with every path in the call graph.
-    return value?.form === "value" && !inProgress.has(target)
-      ? expand(target, value)
-      : `@${target}`;
+    const text =
+      target === undefined
+        ? `${module}.${name}`
+        : value?.form === "value" && !inProgress.has(target)
+          ? expand(target, value)
+          : `@${target}`;
+    return key ? text.replaceAll(LITERAL_START, "").replaceAll(LITERAL_END, "") : text;
   };
   // The text of `parts` between two positions, with every ref inside written out.
   const between = (record: ValueRecord, from: [number, number], to: [number, number]): string => {
@@ -203,13 +303,28 @@ export function duplicateShapes(
   const groupOf = (record: ValueRecord, shape: string): string =>
     `${languageOf(record.file)}\0${isTest(record.file)}\0${Bun.hash(shape)}`;
   const groups = new Map<string, ValueRecord[]>();
+  const functions: { record: ValueRecord; shape: string }[] = [];
   for (const [key, record] of byKey) {
     if (record.size >= MIN_SHAPE_SIZE && !isIgnored(record.name)) {
-      const group = groupOf(record, expand(key, record));
+      const shape = expand(key, record);
+      const group = groupOf(record, shape);
       groups.set(group, [...(groups.get(group) ?? []), record]);
+      // A type guard is for its type, which the shape leaves out (as for MNT401); a table is
+      // compared as a constant is.
+      if (
+        record.form === "function" &&
+        !record.guard &&
+        !record.table &&
+        structureSize(record) >= MIN_SHAPE_SIZE &&
+        !(isTest(record.file) && isTestModule(record.file))
+      ) {
+        functions.push({ record, shape });
+      }
     }
   }
-  const { paired, pairs } = wholeCopies(groups);
+  const whole = wholeCopies(groups);
+  const { variants, findings: variantFindings } = literalVariants(functions, groupOf, whole.paired);
+  const paired = new Set([...whole.paired, ...variants]);
   // Only compare the conversion when the whole declaration wasn't already reported.
   const conversions = new Map<string, ShapeSite[]>();
   for (const record of byKey.values()) {
@@ -236,5 +351,5 @@ export function duplicateShapes(
         : (conversions.get(groupOf(record, subtree.conversion)) ?? [])
     );
   });
-  return [...pairs, ...inlined];
+  return [...whole.pairs, ...variantFindings, ...inlined];
 }

@@ -51,6 +51,7 @@ const CODE_SPECS = {
   MNT305: { name: "function-location", on: "function-location", testExempt: true },
   MNT306: { name: "duplicate-css-value", on: "default" },
   MNT307: { name: "duplicate-api-call", on: "default", testExempt: "test-modules" },
+  MNT308: { name: "sass-variable-in-custom-property", on: "default" },
   MNT401: { name: "thin-wrapper", on: "default", testExempt: true },
   MNT402: { name: "module-level-only", on: "module-level-only", testExempt: true },
   MNT501: { name: "type-bypass", on: "default" },

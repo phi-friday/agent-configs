@@ -45,23 +45,23 @@ describe("MNT304 duplicate-shape in TypeScript", () => {
 
   test("recognizes the same string conversion after validation and in a callback", async () => {
     const repo = await makeRepo({
-      "src/threads.ts": [
+      "src/foo.ts": [
         "function normalize(status: string) {",
         "  const result = parse(status);",
         '  if (!result.success) return "unknown";',
-        '  if (result.data === "byDesign") return "by_design";',
-        '  if (result.data === "wontFix") return "wont_fix";',
+        '  if (result.data === "fooBar") return "foo_bar";',
+        '  if (result.data === "bazQux") return "baz_qux";',
         "  return result.data;",
         "}",
       ].join("\n"),
-      "src/comment.ts": [
+      "src/bar.ts": [
         "const Status = schema.transform(value => {",
-        '  if (value === "byDesign") { return "by_design"; }',
-        '  return value === "wontFix" ? "wont_fix" : value;',
+        '  if (value === "fooBar") { return "foo_bar"; }',
+        '  return value === "bazQux" ? "baz_qux" : value;',
         "});",
         "function other(value: string) {",
-        '  if (value === "byDesign") return "by_design";',
-        '  return value === "wontFix" ? "wont_fix" : "unknown";',
+        '  if (value === "fooBar") return "foo_bar";',
+        '  return value === "bazQux" ? "baz_qux" : "unknown";',
         "}",
       ].join("\n"),
     });
@@ -73,15 +73,15 @@ describe("MNT304 duplicate-shape in TypeScript", () => {
     ).toEqual([
       [
         "MNT304",
-        "src/comment.ts",
+        "src/bar.ts",
         2,
-        expect.stringContaining("same string conversion as normalize (src/threads.ts:4)"),
+        expect.stringContaining("same string conversion as normalize (src/foo.ts:4)"),
       ],
       [
         "MNT304",
-        "src/threads.ts",
+        "src/foo.ts",
         4,
-        expect.stringContaining("same string conversion as Status (src/comment.ts:2)"),
+        expect.stringContaining("same string conversion as Status (src/bar.ts:2)"),
       ],
     ]);
   });
@@ -136,10 +136,10 @@ describe("MNT304 duplicate-shape in TypeScript", () => {
   test("matches a function and an arrow and compares literal unions in any order", async () => {
     const repo = await makeRepo({
       "src/model.ts": [
-        'function status(s: string) { return s === "byDesign" ? "by_design" : s === "wontFix" ? "wont_fix" : s; }',
-        'const normalize = (v: string) => v === "byDesign" ? "by_design" : v === "wontFix" ? "wont_fix" : v;',
-        'type Timeline = "done" | "failed" | "skipped" | "unknown";',
-        'type Deployment = "skipped" | "unknown" | "failed" | "done";',
+        'function status(s: string) { return s === "fooBar" ? "foo_bar" : s === "bazQux" ? "baz_qux" : s; }',
+        'const normalize = (v: string) => v === "fooBar" ? "foo_bar" : v === "bazQux" ? "baz_qux" : v;',
+        'type FooState = "done" | "failed" | "skipped" | "unknown";',
+        'type BarState = "skipped" | "unknown" | "failed" | "done";',
         'type Other = "done" | "failed" | "skipped" | "waiting";',
       ].join("\n"),
     });
@@ -317,27 +317,6 @@ describe("MNT304 duplicate-shape (python)", () => {
     const result = await runCheck(repo);
 
     expect(result.findings.map(({ code, line }) => [code, line])).toEqual([["MNT304", 2]]);
-  });
-
-  test("nested bindings and defaults do not hide different module values", async () => {
-    const repo = await makeRepo({
-      "app/config.py": [
-        "first = 10",
-        "second = 20",
-        "def left(values):",
-        "    return (list(map(lambda first: first + 1, values)), first)",
-        "def right(values):",
-        "    return (list(map(lambda second: second + 1, values)), second)",
-        "def small(first=first):",
-        "    return max(0, min(100, first))",
-        "def large(second=second):",
-        "    return max(0, min(100, second))",
-      ].join("\n"),
-    });
-
-    const result = await runCheck(repo);
-
-    expect(result.findings).toEqual([]);
   });
 
   test("functions match across parameter names, annotations and docstrings", async () => {

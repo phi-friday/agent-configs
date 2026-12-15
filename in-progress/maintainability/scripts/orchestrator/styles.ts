@@ -1,7 +1,7 @@
 /**
- * MNT306 duplicate-css-value: SCSS and CSS have no engine, so this module reads them itself.
- * It finds declarations and comments, not a full syntax tree: enough to compare values and
- * place noqa comments.
+ * MNT306 duplicate-css-value and MNT308 sass-variable-in-custom-property: SCSS and CSS have no
+ * engine, so this module reads them itself. It finds declarations and comments, not a full
+ * syntax tree: enough to compare values, read custom properties and place noqa comments.
  */
 import node_path from "node:path";
 
@@ -9,7 +9,7 @@ import type { EngineFinding, NoqaRecord } from "./engines.ts";
 import { compare } from "./files.ts";
 import { NOQA, noqaCodes } from "./noqa.ts";
 
-/** Style sheets the rule reads; `//` starts a comment only in SCSS. */
+/** Style sheets the rules read; `//` starts a comment only in SCSS. */
 const STYLE = /\.(?:s?css)$/u;
 /**
  * Values smaller than this are not compared, as in MNT304: a number or hex color counts two,
@@ -47,6 +47,13 @@ interface Token {
   isNumber: boolean;
   /** Whitespace came before it. */
   spaced: boolean;
+}
+
+/** One style sheet as read. */
+interface Sheet {
+  file: string;
+  declarations: Declaration[];
+  comments: StyleComment[];
 }
 
 /** One copy of a value in one declaration. */
@@ -287,15 +294,52 @@ function candidates(tokens: readonly Token[]): [number, number][] {
 }
 
 /**
- * How code refers to a property that holds a value.
+ * Whether a value reads a custom property through `var()`.
+ * @param tokens The value's tokens.
+ * @returns True when it calls `var`.
+ */
+function readsVar(tokens: readonly Token[]): boolean {
+  return tokens.some(
+    (token, index) => token.text.toLowerCase() === "var" && tokens[index + 1]?.text === "("
+  );
+}
+
+/**
+ * How code refers to a property that holds a value. A custom property takes the `var()` in its
+ * value from where it is declared, so it cannot name a value that reads one: on `:root` it
+ * would ignore a token that a component scope sets again. A `$variable` can, since Sass
+ * substitutes it at each use.
  * @param property A declaration's property.
+ * @param reads Whether the value reads `var()`.
  * @returns `$name`, `var(--name)`, or undefined for a CSS property.
  */
-function variableName(property: string): string | undefined {
+function variableName(property: string, reads: boolean): string | undefined {
   if (property.startsWith("$")) {
     return property;
   }
-  return property.startsWith("--") ? `var(${property})` : undefined;
+  return property.startsWith("--") && !reads ? `var(${property})` : undefined;
+}
+
+/**
+ * The MNT306 message for a value no name holds.
+ * @param text The value as written.
+ * @param count How many times it is written.
+ * @param file The style sheet of the copy reported.
+ * @returns The message.
+ */
+function unnamedMessage(text: string, count: number, file: string): string {
+  const head = `"${text}" is written ${count} times in style files; `;
+  if (!readsVar(tokenize(text))) {
+    return (
+      `${head}name it once, as a $variable or a custom property the style lint accepts, ` +
+      "and use the name"
+    );
+  }
+  const reason = "a custom property would take its var() from where the property is declared";
+  return file.endsWith(".scss")
+    ? `${head}name it once as a $variable and use the name (${reason})`
+    : `${head}${reason}, so name it only when every copy is in that scope; ` +
+        "otherwise say why in a noqa";
 }
 
 /**
@@ -319,31 +363,61 @@ function noqaRecords(file: string, comments: readonly StyleComment[]): NoqaRecor
 }
 
 /**
+ * MNT308: Sass copies a custom property's value as written and evaluates only `#{}` in it, so
+ * a `$variable` there reaches the CSS as its own name.
+ * @param sheet An SCSS sheet.
+ * @returns A finding for each custom property that holds a variable outside `#{}`.
+ */
+function sassInCustomProperties(sheet: Sheet): EngineFinding[] {
+  const { file, declarations } = sheet;
+  return declarations.flatMap(({ property, value, span }): EngineFinding[] => {
+    if (!property.startsWith("--")) {
+      return [];
+    }
+    const tokens = tokenize(value);
+    const names = new Set(
+      tokens.flatMap(({ text, spaced }, index) => {
+        if (!text.startsWith("$")) {
+          return [];
+        }
+        const [module, dot] = [tokens[index - 2], tokens[index - 1]];
+        const isMember =
+          dot?.text === "." &&
+          !dot.spaced &&
+          !spaced &&
+          /^[A-Za-z_][\w-]*$/u.test(module?.text ?? "");
+        return [isMember ? `${module?.text ?? ""}.${text}` : text];
+      })
+    );
+    if (names.size === 0) {
+      return [];
+    }
+    const held = [...names].map(name => `"${name}"`).join(", ");
+    const fixed = [...names].map(name => `#{${name}}`).join(", ");
+    return [
+      {
+        kind: "finding",
+        file,
+        line: span[0],
+        span,
+        code: "MNT308",
+        message:
+          `${property} gets ${held} as text: Sass evaluates only #{} in a custom property; ` +
+          `write ${fixed}`,
+      },
+    ];
+  });
+}
+
+/**
  * MNT306: a value stated in two or more places of the repository's style sheets. When a
  * `$variable` or custom property holds it as its whole value, the other copies are told to use
  * that name; otherwise every copy is reported. A reported value covers the smaller ones
  * inside it.
- * @param root Repository root.
- * @param files Checked files that are not tests.
- * @returns Findings, and the noqa comments of the style sheets.
+ * @param sheets The style sheets.
+ * @returns Findings.
  */
-export async function duplicateCssValues(
-  root: string,
-  files: readonly string[]
-): Promise<{ findings: EngineFinding[]; noqa: NoqaRecord[] }> {
-  // noqa: MNT104, MNT105 -- one rule's judge (MNT306); run.ts calls each
-  const sheets = await Promise.all(
-    files
-      .filter(file => STYLE.test(file))
-      .map(async file => {
-        const scanner = new Scanner(
-          await Bun.file(node_path.join(root, file)).text(),
-          file.endsWith(".scss")
-        );
-        scanner.run();
-        return { file, declarations: scanner.declarations, comments: scanner.comments };
-      })
-  );
+function duplicateCssValues(sheets: readonly Sheet[]): EngineFinding[] {
   const groups = new Map<string, Copy[]>();
   let declarationIndex = 0;
   for (const { file, declarations } of sheets) {
@@ -357,7 +431,7 @@ export async function duplicateCssValues(
         }
         seen.add(text);
         const whole = range[0] === 0 && range[1] === tokens.length;
-        const name = whole ? variableName(property) : undefined;
+        const name = whole ? variableName(property, readsVar(tokens)) : undefined;
         groups.set(text, [
           ...(groups.get(text) ?? []),
           { file, span, name, range, declaration: declarationIndex },
@@ -368,7 +442,7 @@ export async function duplicateCssValues(
   }
   const repeated = [...groups].filter(([, copies]) => copies.length > 1);
   const covering = repeated.flatMap(([, copies]) => copies);
-  const findings = repeated.flatMap(([text, copies]) => {
+  return repeated.flatMap(([text, copies]) => {
     const owner = copies
       .filter(({ name }) => name !== undefined)
       .toSorted(
@@ -396,10 +470,41 @@ export async function duplicateCssValues(
         code: "MNT306" as const,
         message:
           owner?.name === undefined
-            ? `"${text}" is written ${copies.length} times in style files; ` +
-              "name it once, as a $variable or a custom property the style lint accepts, and use the name"
+            ? unnamedMessage(text, copies.length, file)
             : `"${text}" copies ${owner.name} (${owner.file}:${owner.span[0]}); use the name`,
       }));
   });
-  return { findings, noqa: sheets.flatMap(({ file, comments }) => noqaRecords(file, comments)) };
+}
+
+/**
+ * Reads the repository's style sheets for MNT306 and MNT308.
+ * @param root Repository root.
+ * @param files Checked files that are not tests.
+ * @returns Findings of both rules, and the noqa comments of the style sheets.
+ */
+export async function checkStyles(
+  root: string,
+  files: readonly string[]
+): Promise<{ findings: EngineFinding[]; noqa: NoqaRecord[] }> {
+  const sheets = await Promise.all(
+    files
+      .filter(file => STYLE.test(file))
+      .map(async (file): Promise<Sheet> => {
+        const scanner = new Scanner(
+          await Bun.file(node_path.join(root, file)).text(),
+          file.endsWith(".scss")
+        );
+        scanner.run();
+        return { file, declarations: scanner.declarations, comments: scanner.comments };
+      })
+  );
+  return {
+    findings: [
+      ...duplicateCssValues(sheets),
+      ...sheets
+        .filter(({ file }) => file.endsWith(".scss"))
+        .flatMap(sheet => sassInCustomProperties(sheet)),
+    ],
+    noqa: sheets.flatMap(({ file, comments }) => noqaRecords(file, comments)),
+  };
 }

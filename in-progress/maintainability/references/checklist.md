@@ -230,7 +230,7 @@ owning module, and imported everywhere else. Search before writing a utility.
 **Why.** The function for a role usually exists already: find it instead of
 writing another, and never copy one. Copies drift.
 
-**Script.** MNT301, MNT303, MNT304, MNT306 (style sheets), MNT307 (HTTP requests).
+**Script.** MNT301, MNT303, MNT304, MNT306 and MNT308 (style sheets), MNT307 (HTTP requests).
 
 **Check.**
 

@@ -94,6 +94,12 @@ class ValueRecord(TypedDict):
     refs: list[tuple[str, str]]
     """`(module, name)` per gap; an empty module is this file, else a repo file."""
     subtrees: list[Subtree]
+    guard: bool
+    """A type guard: its return type is `TypeIs[...]` or `TypeGuard[...]`."""
+    table: bool
+    """It takes no parameters and returns one plain expression (`shapes._is_plain`)."""
+    forwards: bool
+    """Its whole body is one call of plain parts (`shapes._is_plain`)."""
 
 
 class FunctionRecord(TypedDict):

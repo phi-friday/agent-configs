@@ -3,23 +3,35 @@
  * values compare equal, and the sub-expressions inside it. Which shapes repeat across modules
  * is the orchestrator's to know.
  */
-// oxlint-disable-next-line import/no-relative-parent-imports -- the record contract both sides share
-import { MIN_SHAPE_SIZE, type ShapeForm, type Subtree } from "../orchestrator/engines.ts";
+/* oxlint-disable import/no-relative-parent-imports -- the record contract both sides share */
+import {
+  KEY_REF,
+  LITERAL_END,
+  LITERAL_START,
+  MIN_SHAPE_SIZE,
+  type ShapeForm,
+  type Subtree,
+} from "../orchestrator/engines.ts";
+/* oxlint-enable import/no-relative-parent-imports */
 import type { FileState, Rule } from "./plugin.ts";
 import {
   declarationOf,
+  EQUALITY,
   extentOf,
+  type FunctionNode,
   importBinding,
   isFunction,
   isFunctionValue,
   type Node,
   type NodeOf,
+  propertyName,
   spanOf,
   statementSpan,
   staticString,
-  TYPE_ONLY,
+  TEXT_MATCHES,
   type Variable,
   type Visitor,
+  withoutTypes,
 } from "./tree.ts";
 
 /** Keys that say nothing about a value at run time. */
@@ -159,6 +171,265 @@ function literalText(literal: NodeOf<"Literal">): string {
     return `${literal.bigint}n`;
   }
   return JSON.stringify(literal.value);
+}
+
+/**
+ * Whether an expression is a parameter of the function it is in, or a property of one.
+ * @param node An expression.
+ * @param writing How the shape is written.
+ * @returns True for `state` or `state.kind` when `state` is a parameter.
+ */
+function readsParameter(node: Node, writing: Writing): boolean {
+  let root = node;
+  while (root.type === "MemberExpression" || root.type === "ChainExpression") {
+    root = root.type === "MemberExpression" ? root.object : root.expression;
+  }
+  return (
+    root.type === "Identifier" &&
+    (writing.bindings.references.get(root.range[0])?.defs.some(def => def.type === "Parameter") ??
+      false)
+  );
+}
+
+/**
+ * Whether an expression is the same at every call: a literal or a module-level name, or a
+ * property or template of them (`Kind.Foo`, `${ROOT}/`).
+ * @param node An expression.
+ * @param writing How the shape is written.
+ * @returns True for such an expression.
+ */
+function isFixed(node: Node, writing: Writing): boolean {
+  switch (node.type) {
+    case "Literal": {
+      return true;
+    }
+    case "Identifier": {
+      const variable = writing.bindings.references.get(node.range[0]);
+      return variable === null || (variable !== undefined && !isLocal(variable));
+    }
+    case "MemberExpression": {
+      return !node.computed && isFixed(node.object, writing);
+    }
+    case "TemplateLiteral": {
+      return node.expressions.every(expression => isFixed(expression, writing));
+    }
+    default: {
+      return false;
+    }
+  }
+}
+
+/**
+ * Whether a test checks a parameter against a fixed value (`isFixed`): `state === "foo"`,
+ * `name.endsWith(SUFFIX)`.
+ * @param test A test or any other expression.
+ * @param writing How the shape is written.
+ * @returns True for such a check.
+ */
+function isCase(test: Node, writing: Writing): boolean {
+  if (test.type === "CallExpression") {
+    const { callee } = test;
+    return (
+      callee.type === "MemberExpression" &&
+      TEXT_MATCHES.has(propertyName(callee) ?? "") &&
+      test.arguments.some(argument => isFixed(argument, writing)) &&
+      readsParameter(callee.object, writing)
+    );
+  }
+  return (
+    test.type === "BinaryExpression" &&
+    EQUALITY.has(test.operator) &&
+    ((isFixed(test.left, writing) && readsParameter(test.right, writing)) ||
+      (isFixed(test.right, writing) && readsParameter(test.left, writing)))
+  );
+}
+
+/**
+ * Whether a `case` tests a parameter: `switch (state) { case "foo": ... }`.
+ * @param branch A switch case.
+ * @param writing How the shape is written.
+ * @returns True when it has a test and the switch reads a parameter.
+ */
+function switchesOnParameter(branch: NodeOf<"SwitchCase">, writing: Writing): boolean {
+  return (
+    branch.test !== null &&
+    branch.parent.type === "SwitchStatement" &&
+    readsParameter(branch.parent.discriminant, writing)
+  );
+}
+
+/**
+ * The operand a name or text belongs to: the property read or template it sits in
+ * (`Kind.Foo`, `${ROOT}/`), else itself.
+ * @param node A literal, template element or name.
+ * @returns The outermost such property read or template.
+ */
+function operandOf(node: Node): Node {
+  let operand = node;
+  while (
+    operand.parent?.type === "TemplateLiteral" ||
+    (operand.parent?.type === "MemberExpression" &&
+      operand.parent.object === operand &&
+      !operand.parent.computed)
+  ) {
+    operand = operand.parent;
+  }
+  return operand;
+}
+
+/**
+ * Whether a `return` is the result of a tested case: in an `if` on a case or a `case` of a
+ * switch on a parameter.
+ * @param statement A return statement.
+ * @param writing How the shape is written.
+ * @returns True for such a return.
+ */
+function returnsCase(statement: NodeOf<"ReturnStatement">, writing: Writing): boolean {
+  const branch =
+    statement.parent?.type === "BlockStatement" ? statement.parent.parent : statement.parent;
+  return (
+    (branch?.type === "IfStatement" && isCase(branch.test, writing)) ||
+    (branch?.type === "SwitchCase" && switchesOnParameter(branch, writing))
+  );
+}
+
+/**
+ * Whether a literal, template text or module-level name is structure rather than a value, as
+ * an identifier key is: a key (`{ "foo-id": id }`, `row["foo"]`), a case a parameter is
+ * tested for (`state === "foo"`, `name.endsWith(SUFFIX)`, `case Kind.Foo:`), or what such a
+ * case returns. Two functions with other cases or other results are two tables; a result
+ * checked against a literal is still a value.
+ * @param node A literal, template element or name.
+ * @param writing How the shape is written.
+ * @returns True for a key, a tested case or its result.
+ */
+function isKey(node: Node, writing: Writing): boolean {
+  const operand = operandOf(node);
+  const { parent } = operand;
+  if (parent === null || !isFixed(operand, writing)) {
+    return false;
+  }
+  switch (parent.type) {
+    case "MemberExpression": {
+      return parent.property === operand;
+    }
+    case "BinaryExpression":
+    case "CallExpression": {
+      return isCase(parent, writing);
+    }
+    case "ConditionalExpression": {
+      return parent.test !== operand && isCase(parent.test, writing);
+    }
+    case "ReturnStatement": {
+      return returnsCase(parent, writing);
+    }
+    case "SwitchCase": {
+      return parent.test === operand && switchesOnParameter(parent, writing);
+    }
+    default: {
+      return "key" in parent && parent.key === operand;
+    }
+  }
+}
+
+/**
+ * Whether an expression is made only of names, literals and property reads, and calls,
+ * templates, objects, arrays or spreads of those.
+ * @param written An expression, or null for an array hole.
+ * @returns True when nothing in it is computed but its calls.
+ */
+function isPlain(written: Node | null): boolean {
+  if (written === null) {
+    return true;
+  }
+  const node = withoutTypes(written);
+  switch (node.type) {
+    case "Identifier":
+    case "Literal": {
+      return true;
+    }
+    case "SpreadElement": {
+      return isPlain(node.argument);
+    }
+    case "ChainExpression": {
+      return isPlain(node.expression);
+    }
+    case "TemplateLiteral": {
+      return node.expressions.every(expression => isPlain(expression));
+    }
+    case "MemberExpression": {
+      return isPlain(node.object) && (!node.computed || isPlain(node.property));
+    }
+    case "CallExpression":
+    case "NewExpression": {
+      return isPlain(node.callee) && node.arguments.every(argument => isPlain(argument));
+    }
+    case "ArrayExpression": {
+      return node.elements.every(element => isPlain(element));
+    }
+    case "ObjectExpression": {
+      return node.properties.every(property =>
+        property.type === "SpreadElement"
+          ? isPlain(property.argument)
+          : property.kind === "init" &&
+            !property.method &&
+            (!property.computed || isPlain(property.key)) &&
+            isPlain(property.value)
+      );
+    }
+    default: {
+      return false;
+    }
+  }
+}
+
+/**
+ * The one expression a function's whole body is, awaited or not: an arrow's expression, or a
+ * block's only statement when it returns a value or is an expression.
+ * @param fn A function.
+ * @returns The expression, and whether the function returns it.
+ */
+function bodyExpression(fn: FunctionNode): { value: Node; returns: boolean } | undefined {
+  let value: Node | null | undefined = fn.body;
+  let returns = true;
+  if (value?.type === "BlockStatement") {
+    const [only, ...rest] = value.body;
+    returns = only?.type === "ReturnStatement";
+    value =
+      rest.length > 0
+        ? undefined
+        : only?.type === "ReturnStatement"
+          ? only.argument
+          : only?.type === "ExpressionStatement"
+            ? only.expression
+            : undefined;
+  }
+  if (value?.type === "AwaitExpression") {
+    value = value.argument;
+  }
+  return value === null || value === undefined ? undefined : { value, returns };
+}
+
+/**
+ * Whether a function's whole body is one call made of plain parts (`isPlain`):
+ * `click(screen.getByRole("button", { name: "Open" }))`.
+ * @param fn A function.
+ * @returns True for such a body.
+ */
+function forwards(fn: FunctionNode): boolean {
+  const value = bodyExpression(fn)?.value;
+  return (value?.type === "CallExpression" || value?.type === "NewExpression") && isPlain(value);
+}
+
+/**
+ * Whether a function takes no parameters and returns one plain expression (`isPlain`): data
+ * written as a function, `() => ({ name: "foo", scopes: ["read"] })`.
+ * @param fn A function.
+ * @returns True for such a function.
+ */
+function returnsData(fn: FunctionNode): boolean {
+  const body = bodyExpression(fn);
+  return fn.params.length === 0 && body !== undefined && body.returns && isPlain(body.value);
 }
 
 function emptyShape(): Shape {
@@ -411,27 +682,64 @@ class ShapeWriter {
     }
   }
 
+  /**
+   * Writes a leaf: a literal between the literal marks unless it is structure (`isKey`), a
+   * name that is structure as a key ref.
+   * @param item The leaf node.
+   * @param leaf Its text, or the ref it is.
+   */
+  private writeLeaf(item: Node, leaf: string | [string, string]): void {
+    if (typeof leaf === "string") {
+      this.text(
+        item.type === "Literal" && !isKey(item, this.writing)
+          ? `${LITERAL_START}${leaf}${LITERAL_END}`
+          : leaf
+      );
+    } else {
+      this.ref(
+        !this.writing.types && isKey(item, this.writing) ? [leaf[0], KEY_REF + leaf[1]] : leaf
+      );
+    }
+  }
+
+  private writeFunction(item: FunctionNode): void {
+    this.text(`(Function async=${String(item.async)} generator=${String(item.generator)} params=`);
+    this.write(item.params);
+    this.text(" body=");
+    if (item.body?.type === "BlockStatement") {
+      this.write(item.body);
+    } else {
+      this.text("(BlockStatement body=[(ReturnStatement argument=");
+      this.write(item.body);
+      this.text("),])");
+    }
+    this.text(")");
+  }
+
+  /**
+   * Writes template text as a value, as a string literal is; empty text is no value.
+   * @param item A template element.
+   */
+  private writeTemplateText(item: NodeOf<"TemplateElement">): void {
+    const text = item.value.cooked ?? item.value.raw;
+    if (text === "") {
+      this.text("(TemplateElement)");
+      return;
+    }
+    this.shape.size += 1;
+    const quoted = JSON.stringify(text);
+    this.text(isKey(item, this.writing) ? quoted : `${LITERAL_START}${quoted}${LITERAL_END}`);
+  }
+
   private writeNode(item: Node): void {
     this.shape.size += item.type === "Literal" ? 2 : 1;
     const leaf = leafOf(item, this.writing);
-    if (typeof leaf === "string") {
-      this.text(leaf);
-    } else if (leaf !== undefined) {
-      this.ref(leaf);
+    if (leaf !== undefined) {
+      this.writeLeaf(item, leaf);
     } else if (!this.writing.types && isFunction(item)) {
-      this.text(
-        `(Function async=${String(item.async)} generator=${String(item.generator)} params=`
-      );
-      this.write(item.params);
-      this.text(" body=");
-      if (item.body?.type === "BlockStatement") {
-        this.write(item.body);
-      } else {
-        this.text("(BlockStatement body=[(ReturnStatement argument=");
-        this.write(item.body);
-        this.text("),])");
-      }
-      this.text(")");
+      this.writeFunction(item);
+    } else if (item.type === "TemplateElement" && !this.writing.types) {
+      this.writeTemplateText(item);
     } else if (item.type === "TSTypeAliasDeclaration") {
       this.text("parameters=");
       this.write(item.typeParameters);
@@ -493,16 +801,12 @@ class ShapeWriter {
       this.writeFields(item);
       return;
     }
-    if (
-      !this.writing.types &&
-      TYPE_ONLY.has(item.type) &&
-      "expression" in item &&
-      isNode(item.expression)
-    ) {
+    const value = withoutTypes(item);
+    if (!this.writing.types && value !== item) {
       if (item === this.root) {
-        this.root = item.expression;
+        this.root = value;
       }
-      this.write(item.expression);
+      this.write(value);
       return;
     }
     const from = this.position();
@@ -620,6 +924,8 @@ export const values: Rule = (state: FileState): Visitor => {
       const bindings: Bindings = { references, locals };
       for (const statement of node.body) {
         for (const { name, line, root, form } of compared(statement)) {
+          const value = withoutTypes(root);
+          const fn = form === "function" && isFunction(value) ? value : undefined;
           state.records.push({
             kind: "value",
             file: state.path,
@@ -632,6 +938,9 @@ export const values: Rule = (state: FileState): Visitor => {
               root,
               true
             ),
+            guard: fn?.returnType?.typeAnnotation.type === "TSTypePredicate",
+            table: fn !== undefined && returnsData(fn),
+            forwards: fn !== undefined && forwards(fn),
           });
         }
       }

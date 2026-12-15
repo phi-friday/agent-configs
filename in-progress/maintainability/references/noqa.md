@@ -113,7 +113,7 @@ const raw = response as any; /* noqa: MNT501 -- reason */
 
 ## Style sheets
 
-MNT306 reads SCSS and CSS. Put the noqa at the end of a line of the
+MNT306 and MNT308 read SCSS and CSS. Put the noqa at the end of a line of the
 declaration, as the first thing in its comment: `//` in SCSS, `/* */` in CSS,
 which has no line comment.
 

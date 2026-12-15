@@ -32,7 +32,7 @@ maintainability/
 └─ scripts/
    ├─ check.ts           entry point
    ├─ resolve.ts         TypeScript import resolution, run by check.ts
-   ├─ orchestrator/      bun: config, file rules, SCSS/CSS reader (MNT306), judging, --base, output
+   ├─ orchestrator/      bun: config, file rules, SCSS/CSS reader (MNT306, MNT308), judging, --base, output
    ├─ python/            Python engine (stdlib ast)
    └─ oxlint/            TypeScript engine (one oxlint JS plugin rule)
 ```

@@ -28,7 +28,7 @@ maintainability/
 └─ scripts/
    ├─ check.ts           진입점
    ├─ resolve.ts         TypeScript import 해석, check.ts가 실행
-   ├─ orchestrator/      bun: 설정, 파일 규칙, SCSS/CSS 읽기(MNT306), 판정, --base, 출력
+   ├─ orchestrator/      bun: 설정, 파일 규칙, SCSS/CSS 읽기(MNT306, MNT308), 판정, --base, 출력
    ├─ python/            Python 엔진(stdlib ast)
    └─ oxlint/            TypeScript 엔진(oxlint JS 플러그인 규칙 하나)
 ```

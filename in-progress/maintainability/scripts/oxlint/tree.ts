@@ -66,6 +66,16 @@ export function isFunction(node: Node | null | undefined): node is FunctionNode 
   );
 }
 
+/** Operators that test two values for equality. */
+export const EQUALITY: ReadonlySet<string> = new Set(["===", "!==", "==", "!="]);
+/** Methods of a text that match it against their argument: `name.startsWith("x")`. */
+export const TEXT_MATCHES: ReadonlySet<string> = new Set([
+  "includes",
+  "startsWith",
+  "endsWith",
+  "match",
+]);
+
 /** Wrappers that only tell the type checker something: the value is what they wrap. */
 export const TYPE_ONLY: ReadonlySet<string> = new Set([
   "ParenthesizedExpression",
@@ -77,21 +87,24 @@ export const TYPE_ONLY: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * An expression without the type-only wrappers around it (`TYPE_ONLY`).
+ * @param node An expression.
+ * @returns What the wrappers wrap; the node itself when it has none.
+ */
+export function withoutTypes(node: Node): Node {
+  return TYPE_ONLY.has(node.type) && "expression" in node && typeof node.expression === "object"
+    ? withoutTypes(node.expression)
+    : node;
+}
+
+/**
  * Whether an expression is a function, through parentheses and type assertions.
  * @param node An expression, or nothing.
  * @returns True for function expressions and arrows.
  */
 export function isFunctionValue(node: Node | null | undefined): boolean {
-  if (
-    node !== null &&
-    node !== undefined &&
-    TYPE_ONLY.has(node.type) &&
-    "expression" in node &&
-    typeof node.expression === "object"
-  ) {
-    return isFunctionValue(node.expression);
-  }
-  return node?.type === "ArrowFunctionExpression" || node?.type === "FunctionExpression";
+  const value = node === null || node === undefined ? undefined : withoutTypes(node);
+  return value?.type === "ArrowFunctionExpression" || value?.type === "FunctionExpression";
 }
 
 /**
