@@ -159,16 +159,16 @@ function exported(statement: Node): string[] | undefined {
 }
 
 /**
- * MNT104 facts: a module that exports at most one distinct name. The
- * record points at the first statement exporting it, where its noqa goes (decision 36), or at
- * the first statement when there is none. Whether the module is new is the orchestrator's to
- * know (`--base`). Entry scripts (a `#!` line) and tool configs that only export default are
- * not modules other code imports, so they are left out.
+ * MNT104 and MNT105 facts: the distinct names a module exports. The record points at the
+ * first statement exporting one, where its noqa goes (decision 36), or at the first statement
+ * when there is none. Whether the module is new is the orchestrator's to know (`--base`).
+ * Entry scripts (a `#!` line), tool configs that only export default, and modules with an
+ * `export *`, whose names this file cannot see, are left out.
  * @param state The file being walked.
  * @returns The rule's handlers.
  */
-export const smallModule: Rule = (state: FileState): Visitor => {
-  if (!state.enabled.has("MNT104")) {
+export const publicNames: Rule = (state: FileState): Visitor => {
+  if (!state.enabled.has("MNT104") && !state.enabled.has("MNT105")) {
     return {};
   }
   return {
@@ -184,9 +184,6 @@ export const smallModule: Rule = (state: FileState): Visitor => {
         }
         for (const name of names) {
           first.set(name, first.get(name) ?? statement);
-        }
-        if (first.size > 1) {
-          return;
         }
       }
       if (TOOL_CONFIG.test(state.path) && first.size === 1 && first.has("default")) {

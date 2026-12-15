@@ -23,6 +23,33 @@ async function gitOutput(root: string, args: readonly string[]): Promise<Output>
 }
 
 /**
+ * Searches a commit's files with `git grep -z -I`.
+ * @param root Repository root.
+ * @param base The commit.
+ * @param args Options and patterns; the commit and `--` follow them.
+ * @returns The output: `<base>:<path>` locations, NUL-terminated as `-z` writes them.
+ * @throws {Error} When git grep fails; it exits 1 for no match, above 1 for an error.
+ */
+export async function grepCommit(
+  root: string,
+  base: string,
+  args: readonly string[]
+): Promise<string> {
+  const { stdout, stderr, exitCode } = await gitOutput(root, [
+    "grep",
+    "-z",
+    "-I",
+    ...args,
+    base,
+    "--",
+  ]);
+  if (exitCode > 1) {
+    throw new Error(`git grep at ${base} failed in ${root}: ${stderr.trim()}`);
+  }
+  return stdout;
+}
+
+/**
  * The commit `--base` compares against.
  * @param root Repository root.
  * @param requested The `--base` value; empty means the merge-base with the default branch.

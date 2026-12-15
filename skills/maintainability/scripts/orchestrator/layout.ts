@@ -44,6 +44,19 @@ export function languageOf(file: string): Language | undefined {
   return JS_SOURCE.test(file) && !JS_DECLARATION.test(file) ? "javascript" : undefined;
 }
 
+/** File names of test modules and pytest's fixture module; other files in test folders are helpers. */
+const TEST_MODULE = /(?:^test_.*\.py|_test\.py|^conftest\.py|\.(?:test|spec)\.[cm]?[jt]sx?)$/u;
+
+/**
+ * Whether a file is named as a test module: `test_*.py`, `*_test.py`, `conftest.py`,
+ * `*.test.ts`, `*.spec.ts`.
+ * @param file A repository file.
+ * @returns True for test modules; false for helpers beside them.
+ */
+export function isTestModule(file: string): boolean {
+  return TEST_MODULE.test(node_path.posix.basename(file));
+}
+
 /**
  * Whether a file marks a package or re-exports it: `__init__.py`, `index.ts`.
  * @param file A repository file.
@@ -160,7 +173,7 @@ export function sharedPrefix(
   }
   return [...groups.values()].flatMap(({ prefix, modules, folders }) => {
     const named = new Set(modules.map(module => module.unit));
-    // A folder named like a module of the group (`issue.ts` beside `issue/`) is that unit.
+    // A folder named like a module of the group (`foo.ts` beside `foo/`) is that unit.
     const units = [
       ...named,
       ...[...folders].filter(folder => !named.has(folder)).map(folder => `${folder}/`),

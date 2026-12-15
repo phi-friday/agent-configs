@@ -35,11 +35,16 @@ export async function capture(
  * Runs `rg` in the repository, under its ignore rules.
  * @param root Repository root.
  * @param args rg's arguments.
+ * @param stdin Text for rg's standard input, such as patterns for `--file -`.
  * @returns rg's output; empty when nothing matched.
  * @throws {Error} When rg fails: it exits 1 for no match or no file, above 1 for an error.
  */
-export async function ripgrep(root: string, args: readonly string[]): Promise<string> {
-  const { stdout, stderr, exitCode } = await capture(["rg", ...args], root);
+export async function ripgrep(
+  root: string,
+  args: readonly string[],
+  stdin?: string
+): Promise<string> {
+  const { stdout, stderr, exitCode } = await capture(["rg", ...args], root, stdin);
   if (exitCode > 1) {
     throw new Error(`rg ${args.join(" ")} failed in ${root}: ${stderr.trim()}`);
   }

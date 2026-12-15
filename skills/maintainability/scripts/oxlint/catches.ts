@@ -3,7 +3,7 @@
  * The wording is written for people and can change; a branch on it then stops matching.
  */
 import type { FileState, Rule } from "./plugin.ts";
-import { type Node, type NodeOf, spanOf, type Visitor } from "./tree.ts";
+import { type Node, type NodeOf, propertyName, spanOf, type Visitor } from "./tree.ts";
 
 /** Nodes that pass their value through unchanged: `?.` chains, `as`, `!`, `satisfies`. */
 const PASS_THROUGH: ReadonlySet<string> = new Set([
@@ -37,10 +37,6 @@ function valueOf(node: Node): Node {
     current = current.parent;
   }
   return current;
-}
-
-function propertyName(node: Node | null): string | undefined {
-  return node?.type === "MemberExpression" && !node.computed ? node.property.name : undefined;
 }
 
 /**

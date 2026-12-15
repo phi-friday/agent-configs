@@ -2,6 +2,7 @@ import type { FileChange } from "./changes.ts";
 import {
   type DeclarationRecord,
   type EngineFinding,
+  type ImportRecord,
   MIN_SHAPE_SIZE,
   type ModuleRecord,
   type Subtree,
@@ -319,7 +320,7 @@ export function smallModules(
   changes: ReadonlyMap<string, FileChange>
 ): EngineFinding[] {
   return modules.flatMap(({ file, line, span, names }) => {
-    if (changes.get(file)?.isNew !== true || isPackageMarker(file)) {
+    if (changes.get(file)?.isNew !== true || isPackageMarker(file) || names.length > 1) {
       return [];
     }
     const [name] = names;
@@ -334,6 +335,59 @@ export function smallModules(
           name === undefined
             ? "new module defines no public name; move its code into the module that owns it"
             : `new module defines one public name, ${name}; move it into the module that owns it`,
+      },
+    ];
+  });
+}
+
+/**
+ * MNT105: a module added since `--base` that exactly one module imports (checklist B). A
+ * production module counts only production importers and must have no test of its own; a
+ * helper in a test folder counts tests as its users. A package marker as that one importer
+ * re-exports the module, so its real users are not known.
+ * @param modules Module facts from the engines.
+ * @param imports Resolved imports of both languages.
+ * @param changes Changes since `--base`.
+ * @param isTest Whether a file is a test.
+ * @returns One finding per such new module, on its first public name or first statement.
+ */
+export function singleUseModules(
+  modules: readonly ModuleRecord[],
+  imports: readonly ImportRecord[],
+  changes: ReadonlyMap<string, FileChange>,
+  isTest: (file: string) => boolean
+): EngineFinding[] {
+  const importers = new Map<string, Set<string>>();
+  for (const { file, target } of imports) {
+    if (file !== target) {
+      importers.set(target, (importers.get(target) ?? new Set()).add(file));
+    }
+  }
+  return modules.flatMap(({ file, line, span }) => {
+    const users = [...(importers.get(file) ?? [])];
+    const [user] = users;
+    const isHelper = isTest(file);
+    if (
+      changes.get(file)?.isNew !== true ||
+      isPackageMarker(file) ||
+      user === undefined ||
+      users.length > 1 ||
+      (!isHelper && isTest(user)) ||
+      isPackageMarker(user)
+    ) {
+      return [];
+    }
+    return [
+      {
+        kind: "finding" as const,
+        file,
+        line,
+        span,
+        code: "MNT105",
+        message: isHelper
+          ? `new module is imported only by ${user}; move its code into ${user}`
+          : `new module is imported only by ${user} and has no tests of its own; ` +
+            `move its code into ${user}`,
       },
     ];
   });

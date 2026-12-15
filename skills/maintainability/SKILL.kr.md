@@ -122,14 +122,14 @@ description: "코드를 추가·이동·리팩터링할 때, 그리고 구현·�
 | 글자 | 주제 | 스크립트가 돕는 부분 |
 | --- | --- | --- |
 | A | 결합과 의존 방향: import는 아래로, 다른 시스템 값을 손으로 베끼지 않음, 임시 우회는 한 이음매 뒤에 | MNT201, MNT202 |
-| B | 모듈과 패키지: 접두어 형제 없음, 폴더 이름과 같은 모듈 없음, 항목 하나·소비자 하나인 helper 모듈 없음, 과도한 집중 없음 | MNT101–104 |
+| B | 모듈과 패키지: 접두어 형제 없음, 폴더 이름과 같은 모듈 없음, 항목 하나·소비자 하나인 helper 모듈 없음, 과도한 집중 없음 | MNT101–105 |
 | C | 소유자별 위치: 모델, 상수, 예외, 설정, fixture마다 집이 하나 | MNT302, MNT303, MNT305 |
 | D | 선언 방식과 이름: 형제 관례, 한 개념 한 이름, 한 번 만드는 값은 모듈 수준 | MNT402 |
 | E | wrapper와 추상화: 읽기·비교·전달·생성만 하는 함수 없음, 쓰지 않는 Protocol·옵션 없음 | MNT401 |
-| F | 단일 출처: 정책 값, helper, schema, 타입은 정의 하나 | MNT301, MNT303, MNT304 |
+| F | 단일 출처: 정책 값, helper, schema, 타입은 정의 하나 | MNT301, MNT303, MNT304, MNT306, MNT307 |
 | G | 타입: cast·억제 대신 좁히기와 schema, 메시지 문자열이 아닌 타입 신호로 분기 | MNT501, MNT502 |
 | H | 최소 표면: 테이블, 컬럼, 옵션, 호환 경로마다 밝힌 요구가 있음 | MNT601–603 |
-| I | 제거와 교체: 없앤 기능은 아무것도 남기지 않음 | 없음 |
+| I | 제거와 교체: 없앤 기능은 아무것도 남기지 않음 | MNT701 |
 
 ## 설정
 
@@ -177,7 +177,7 @@ description: "코드를 추가·이동·리팩터링할 때, 그리고 구현·�
 - `references/checklist.md`: 글자별 규칙, 이유, 명령, 스크립트 코드. 변경이 닿는 모든
   글자의 절을 읽는다.
 - `references/codes.md`: MNT 코드별로 잡는 것, 고치는 법, 알려진 오탐.
-- `references/noqa.md`: Python·TypeScript에서 noqa를 두는 자리와 필요한 저장소 설정.
+- `references/noqa.md`: Python·TypeScript·스타일 시트에서 noqa를 두는 자리와 필요한 저장소 설정.
 - `references/configuration.md`: 모든 설정 키와 예시.
 - `references/python.md`, `references/typescript.md`: 언어별 관례와 스크립트가 각
   언어를 읽는 방식.

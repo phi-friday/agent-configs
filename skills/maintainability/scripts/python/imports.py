@@ -52,8 +52,8 @@ class Imports(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
             )
 
     def _record(self, node: ast.stmt, targets: dict[str, str]) -> None:
-        """Import facts for MNT201: each repository file the statement names."""
-        if "MNT201" not in self.state.enabled:
+        """Import facts for MNT201 and MNT105: each repository file it names."""
+        if not {"MNT201", "MNT105"} & self.state.enabled:
             return
         span = self.state.span()
         for target, module in targets.items():
