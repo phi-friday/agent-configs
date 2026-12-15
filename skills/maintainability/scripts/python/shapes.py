@@ -8,6 +8,8 @@ import ast
 from typing import TYPE_CHECKING, override
 
 from .walker import (
+    TEXT_MATCHES,
+    TYPE_GUARDS,
     Rule,
     Value,
     defined_names,
@@ -21,6 +23,15 @@ if TYPE_CHECKING:
     from .walker import FileState
 
 
+# Marks around each literal value, as the orchestrator's `LITERAL_START` and
+# `LITERAL_END` (engines.ts): MNT304 compares functions with their literal values left
+# out. `repr` escapes control characters, so neither occurs inside a literal's text.
+_LITERAL_START = "\x01"
+_LITERAL_END = "\x02"
+# The start of a ref's name where the name is structure, as the orchestrator's
+# `KEY_REF`: it writes the value in without literal marks.
+_KEY_REF = "key:"
+
 # Names whose value is the module itself: one expression over them differs per file.
 _MODULE_IDENTITY = frozenset({
     "__file__",
@@ -31,7 +42,7 @@ _MODULE_IDENTITY = frozenset({
     "__spec__",
 })
 # Declarations MNT304 compares as functions: `def`, `async def` and lambda values.
-_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+_AnyFunction = ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
 
 
 def _compared(statement: ast.stmt) -> tuple[str, ast.AST, Form] | None:
@@ -54,8 +65,80 @@ def _compared(statement: ast.stmt) -> tuple[str, ast.AST, Form] | None:
             return None
     if name.startswith("__"):
         return None
-    form: Form = "function" if isinstance(root, _FUNCTIONS) else "value"
+    form: Form = "function" if isinstance(root, _AnyFunction) else "value"
     return name, root, form
+
+
+def _is_plain(node: ast.expr | None) -> bool:
+    """A name, constant or attribute read, or a call, f-string or collection of them.
+
+    `None` is a `**` entry's missing key.
+    """
+    match node:
+        case None | ast.Name() | ast.Constant():
+            parts: list[ast.expr | None] = []
+        case ast.Attribute(value=value) | ast.Starred(value=value):
+            parts = [value]
+        case ast.FormattedValue(value=value, format_spec=spec):
+            parts = [value, spec]
+        case ast.Subscript(value=value, slice=index):
+            parts = [value, index]
+        case ast.Call(func=func, args=args, keywords=keywords):
+            parts = [func, *args, *(keyword.value for keyword in keywords)]
+        case ast.Dict(keys=keys, values=values):
+            parts = [*keys, *values]
+        case (
+            ast.JoinedStr(values=items)
+            | ast.List(elts=items)
+            | ast.Tuple(elts=items)
+            | ast.Set(elts=items)
+        ):
+            parts = [*items]
+        case _:
+            return False
+    return all(_is_plain(part) for part in parts)
+
+
+def _body_expression(function: _AnyFunction) -> tuple[ast.expr | None, bool]:
+    """The one expression the whole body is (awaited or not), and if it is returned."""
+    if isinstance(function, ast.Lambda):
+        return function.body, True
+    body = without_docstring(function.body)
+    if len(body) != 1 or not isinstance(body[0], ast.Return | ast.Expr):
+        return None, False
+    value = body[0].value
+    if isinstance(value, ast.Await):
+        value = value.value
+    return value, isinstance(body[0], ast.Return)
+
+
+def _forwards(function: _AnyFunction) -> bool:
+    """Whether the whole body is one call of plain parts (`_is_plain`).
+
+    `click(screen.get_by_role("button", name="Open"))` is one.
+    """
+    value, _ = _body_expression(function)
+    return isinstance(value, ast.Call) and _is_plain(value)
+
+
+def _returns_data(function: _AnyFunction) -> bool:
+    """Whether it takes no parameters and returns plain data (`_is_plain`).
+
+    `def foo(): return {"name": "foo", "scopes": ("read",)}` is data as a function.
+    """
+    value, returns = _body_expression(function)
+    return (
+        returns
+        and value is not None
+        and not _parameters(function.args)
+        and _is_plain(value)
+    )
+
+
+def _parameters(args: ast.arguments) -> set[str]:
+    """The names of a function's parameters."""
+    every = (*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg)
+    return {each.arg for each in every if each is not None}
 
 
 def _bound_names(node: ast.AST) -> dict[str, int]:
@@ -101,13 +184,18 @@ class _Shape:
     """Writes a shape, leaving each module-level name it refers to as a ref.
 
     Node types and constant values are written, numbers by value (`2_147_483_647` is
-    `2147483647`); call keywords and dict entries with constant keys are written in key
-    order, which does not change what a field type or lookup table means. A parameter or
-    local is a numbered placeholder, so `lambda name: name.strip()` and
-    `lambda value: value.strip()` read the same. A function is one function whether it
-    is a `def` or a lambda: a lambda is the body that returns its expression, and a
-    def's docstring and annotations are left out. Sub-expressions from the minimum
-    compared size up are recorded with the statement each sits in.
+    `2147483647`), each value between the literal marks. A constant that is structure
+    is written bare, and a module-level name there is a key ref: a dict key, a
+    subscript, a case a parameter is tested for (`==`, `startswith`, `endswith`,
+    `case`) and what that case returns, and anything in a decorator, which names
+    the key the function is registered under. Call keywords and dict entries with
+    constant keys are written in key order, which does not change what a field type
+    or lookup table means. A parameter or local is a numbered placeholder, so
+    `lambda name: name.strip()` and `lambda value: value.strip()` read the same. A
+    function is one function whether it is a `def` or a lambda: a lambda is the body
+    that returns its expression, and a def's docstring and annotations are left
+    out. Sub-expressions from the minimum compared size up are recorded with the
+    statement each sits in.
     """
 
     def __init__(
@@ -124,6 +212,8 @@ class _Shape:
         self._root: ast.AST | None = None
         self._statements = [statement]
         self._scopes: list[tuple[ast.AST, dict[str, int]]] = []
+        # Constants and names that are structure rather than values, by `id`.
+        self._keys: set[int] = set()
 
     def _text(self, more: str) -> None:
         self.parts[-1] += more
@@ -136,6 +226,10 @@ class _Shape:
         self.refs.append((module, name))
         self.parts.append("")
         self._offset = 0
+
+    def _refer(self, node: ast.AST, module: str, name: str) -> None:
+        """A ref, marked as a key where it is structure (a key, a case)."""
+        self._ref(module, f"{_KEY_REF}{name}" if id(node) in self._keys else name)
 
     def _position(self) -> tuple[int, int]:
         return (len(self.parts) - 1, self._offset)
@@ -158,7 +252,7 @@ class _Shape:
             return
         # `__file__` and its kind are this file's own names: their values never match.
         if node.id in self.local or node.id in _MODULE_IDENTITY:
-            self._ref("", node.id)
+            self._refer(node, "", node.id)
             return
         dotted = self.state.aliases.get(node.id)
         if dotted is None or self._module_file(dotted) is not None:
@@ -169,7 +263,7 @@ class _Shape:
         if file is None:
             self._text(dotted)
         else:
-            self._ref(file, name)
+            self._refer(node, file, name)
 
     def _fields(self, node: ast.AST) -> list[tuple[str, Value]]:
         fields: list[tuple[str, Value]] = [
@@ -198,7 +292,106 @@ class _Shape:
             return [("keys", sorted_keys), ("values", sorted_values)]
         return fields
 
+    def _reads_parameter(self, node: ast.expr) -> bool:
+        """Whether `node` is a parameter of its function, or a property of one."""
+        while isinstance(node, ast.Attribute):
+            node = node.value
+        if not isinstance(node, ast.Name):
+            return False
+        for scope, bindings in reversed(self._scopes):
+            if node.id in bindings:
+                return isinstance(scope, _AnyFunction) and node.id in _parameters(
+                    scope.args
+                )
+        return False
+
+    def _is_fixed(self, node: ast.expr | None) -> bool:
+        """A constant or module-level name, or an attribute or f-string of them."""
+        match node:
+            case ast.Constant():
+                return True
+            case ast.Name(id=name):
+                return self._local(name) is None
+            case ast.Attribute(value=value) | ast.FormattedValue(value=value):
+                return self._is_fixed(value)
+            case ast.JoinedStr(values=items):
+                return all(self._is_fixed(each) for each in items)
+            case _:
+                return False
+
+    def _is_case(self, test: ast.expr) -> bool:
+        """Whether `test` checks a parameter against a fixed value: `state == "foo"`."""
+        if isinstance(test, ast.Call):
+            return (
+                isinstance(test.func, ast.Attribute)
+                and test.func.attr in TEXT_MATCHES
+                and any(self._is_fixed(arg) for arg in test.args)
+                and self._reads_parameter(test.func.value)
+            )
+        if not isinstance(test, ast.Compare) or not all(
+            isinstance(op, ast.Eq | ast.NotEq) for op in test.ops
+        ):
+            return False
+        sides = (test.left, *test.comparators)
+        return any(self._is_fixed(side) for side in sides) and any(
+            self._reads_parameter(side) for side in sides
+        )
+
+    def _note_fixed(self, nodes: list[ast.expr | None]) -> None:
+        """Records each fixed node of `nodes`, and all inside it, as structure."""
+        self._keys.update(
+            id(inner)
+            for node in nodes
+            if node is not None and self._is_fixed(node)
+            for inner in ast.walk(node)
+        )
+
+    def _note_keys(self, item: ast.AST) -> None:
+        """Records the constants and names of `item` that are structure, not values.
+
+        A case and what it returns are a key and an entry of a table.
+        """
+        entries: list[ast.expr | None] = []
+        match item:
+            case ast.Dict(keys=keys):
+                entries = [*keys]
+            case ast.Subscript(slice=key):
+                entries = [key]
+            case ast.Compare(left=left, comparators=comparators) if self._is_case(item):
+                entries = [left, *comparators]
+            case ast.Call(args=args) if self._is_case(item):
+                entries = [*args]
+            case ast.IfExp(test=test, body=body, orelse=orelse) if self._is_case(test):
+                entries = [body, orelse]
+            case ast.If(test=test, body=body, orelse=orelse) if self._is_case(test):
+                entries = [
+                    each.value
+                    for each in (*body, *orelse)
+                    if isinstance(each, ast.Return)
+                ]
+            case ast.Match(subject=subject, cases=cases) if self._reads_parameter(
+                subject
+            ):
+                entries = [
+                    *(
+                        node.value
+                        for case in cases
+                        for node in ast.walk(case.pattern)
+                        if isinstance(node, ast.MatchValue)
+                    ),
+                    *(
+                        each.value
+                        for case in cases
+                        for each in case.body
+                        if isinstance(each, ast.Return)
+                    ),
+                ]
+            case _:
+                pass
+        self._note_fixed(entries)
+
     def _generic(self, item: ast.AST) -> None:
+        self._note_keys(item)
         self._text(f"({type(item).__name__}")
         for field, value in self._fields(item):
             self._text(f" {field}=")
@@ -222,13 +415,14 @@ class _Shape:
                 self.write(value)
         self._text(")")
 
-    def _function(
-        self, item: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
-    ) -> None:
+    def _function(self, item: _AnyFunction) -> None:
         """Writes a def or lambda; decorators belong to the enclosing scope."""
         self._text(f"(Function async={isinstance(item, ast.AsyncFunctionDef)}")
         if not isinstance(item, ast.Lambda) and item.decorator_list:
             decorators: list[ast.AST] = [*item.decorator_list]
+            self._keys.update(
+                id(node) for decorator in decorators for node in ast.walk(decorator)
+            )
             self._text(" decorators=")
             self.write(decorators)
         self._scopes.append((item, _bound_names(item)))
@@ -251,7 +445,12 @@ class _Shape:
             case ast.Name():
                 self._name(item)
             case ast.Constant():
-                self._text(repr(item.value))
+                text = repr(item.value)
+                self._text(
+                    text
+                    if id(item) in self._keys
+                    else f"{_LITERAL_START}{text}{_LITERAL_END}"
+                )
             case ast.arg():
                 # Its annotation says nothing about what the function does.
                 self._text(f"(arg arg={self._local(item.arg)})")
@@ -265,7 +464,7 @@ class _Shape:
                 isinstance(value, ast.Name) and self._local(value.id) is not None
             ) and (file := self._module_file(self.state.resolve(value))):
                 # `module.NAME` through `import module`: that module's own name.
-                self._ref(file, item.attr)
+                self._refer(item, file, item.attr)
             case _:
                 self._generic(item)
 
@@ -337,6 +536,10 @@ class Values(Rule):  # noqa: MNT104, MNT105 -- one rule's visitor; run.py lists 
             name, root, form = compared
             shape = _Shape(self.state, local, statement)
             shape.write(root)
+            function = root if isinstance(root, _AnyFunction) else None
+            returns = (
+                None if isinstance(function, ast.Lambda | None) else function.returns
+            )
             record: ValueRecord = {
                 "kind": "value",
                 "file": self.state.path,
@@ -349,5 +552,9 @@ class Values(Rule):  # noqa: MNT104, MNT105 -- one rule's visitor; run.py lists 
                 "parts": shape.parts,
                 "refs": shape.refs,
                 "subtrees": shape.subtrees,
+                "guard": isinstance(returns, ast.Subscript)
+                and self.state.resolve(returns.value) in TYPE_GUARDS,
+                "table": function is not None and _returns_data(function),
+                "forwards": function is not None and _forwards(function),
             }
             self.state.records.append(record)

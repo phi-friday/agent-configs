@@ -6,12 +6,10 @@ The wording is written for people and can change; a branch on it then stops matc
 import ast
 
 from .records import finding
-from .walker import FileState, Rule
+from .walker import TEXT_MATCHES, FileState, Rule
 
 # Calls that normalize the text before it is matched: `str(exc).lower()`.
 _NORMALIZERS = frozenset({"lower", "upper", "casefold", "strip"})
-# Methods of the text that match it: `str(exc).startswith("x")`.
-_TEXT_MATCHES = frozenset({"startswith", "endswith"})
 # Calls that match a pattern against the text: `re.search(p, str(exc))`.
 _PATTERN_MATCHES = frozenset({"search", "match", "fullmatch"})
 _COMPARISONS = (ast.Eq, ast.NotEq, ast.In, ast.NotIn)
@@ -48,7 +46,7 @@ class ErrorMessageComparison(Rule):  # noqa: MNT104 -- one rule's visitor; run.p
         """`str(exc).startswith("x")` and `re.search(pattern, str(exc))`."""
         if not isinstance(node.func, ast.Attribute):
             return
-        if node.func.attr in _TEXT_MATCHES:
+        if node.func.attr in TEXT_MATCHES:
             self._report(self._text(node.func.value))
         elif node.func.attr in _PATTERN_MATCHES:
             for argument in node.args:

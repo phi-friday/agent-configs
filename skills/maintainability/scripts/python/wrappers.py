@@ -5,6 +5,7 @@ from typing import override
 
 from .records import finding
 from .walker import (
+    TYPE_GUARDS,
     FileState,
     Function,
     Rule,
@@ -16,12 +17,6 @@ from .walker import (
 _PASSTHROUGH_DECORATORS = frozenset({"staticmethod", "classmethod"})
 # Two uses by reference (register, then unregister) need one shared identity.
 _SHARED_USES = 2
-# A type guard narrows its argument at the call site, which only a function can do.
-_TYPE_GUARDS = frozenset({
-    f"{module}.{name}"
-    for module in ("typing", "typing_extensions")
-    for name in ("TypeGuard", "TypeIs")
-})
 
 
 def _last_name(node: ast.expr) -> str:
@@ -116,7 +111,7 @@ class ThinWrapper(Rule):
         returns = node.returns
         if (
             isinstance(returns, ast.Subscript)
-            and self.state.resolve(returns.value) in _TYPE_GUARDS
+            and self.state.resolve(returns.value) in TYPE_GUARDS
         ):
             return False
         if any(

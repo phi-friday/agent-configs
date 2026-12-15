@@ -52,6 +52,15 @@ _COMPOUND = (
 )
 # Module-level definitions: the statements MNT104 and MNT301 count as names.
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.TypeAlias)
+# Methods of a text that match it against their argument: `name.startswith("x")`.
+TEXT_MATCHES = frozenset({"startswith", "endswith"})
+# Return types of a type guard, which narrows its argument at the call site: only a
+# function can do that.
+TYPE_GUARDS = frozenset({
+    f"{module}.{name}"
+    for module in ("typing", "typing_extensions")
+    for name in ("TypeGuard", "TypeIs")
+})
 # Definitions that take decorators.
 _DECORATED = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
