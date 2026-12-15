@@ -9,6 +9,9 @@ from .walker import Rule
 if TYPE_CHECKING:
     import ast
 
+# The rules that read imports, as the orchestrator's `IMPORT_CODES`.
+_IMPORT_CODES = frozenset({"MNT105", "MNT201", "MNT301"})
+
 
 class Imports(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
     """Records what each imported local name refers to, and reports private imports."""
@@ -52,8 +55,8 @@ class Imports(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
             )
 
     def _record(self, node: ast.stmt, targets: dict[str, str]) -> None:
-        """Import facts for MNT201 and MNT105: each repository file it names."""
-        if not {"MNT201", "MNT105"} & self.state.enabled:
+        """Import facts (`_IMPORT_CODES`): each repository file it names."""
+        if not _IMPORT_CODES & self.state.enabled:
             return
         span = self.state.span()
         for target, module in targets.items():

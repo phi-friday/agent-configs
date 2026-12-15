@@ -30,7 +30,7 @@ class NoqaRecord(TypedDict):
 
 
 class ImportRecord(TypedDict):
-    """An import that resolves to a repository file (MNT201 is judged from these)."""
+    """An import that resolves to a repository file (imports.py `_IMPORT_CODES`)."""
 
     kind: Literal["import"]
     file: str

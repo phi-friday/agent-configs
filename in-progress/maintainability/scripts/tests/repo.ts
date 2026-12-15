@@ -51,6 +51,7 @@ export function typescriptAny(comment = ""): string {
  * @returns Its absolute path.
  */
 export async function makeTempDirectory(prefix: string): Promise<string> {
+  // noqa: MNT304 -- the skill imports nothing outside its own folder
   const directory = await mkdtemp(node_path.join(tmpdir(), prefix));
   created.push(directory);
   return directory;

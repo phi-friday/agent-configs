@@ -66,8 +66,9 @@ function isResults(value: unknown): value is (string | null)[] {
 }
 
 /**
- * Resolves TypeScript import specifiers to repository files (MNT105, MNT201, MNT304). Each distinct
- * directory and specifier is resolved once; package, built-in and missing targets are dropped.
+ * Resolves TypeScript import specifiers to repository files, for the rules in `IMPORT_CODES`
+ * and for the names MNT304 reads from other modules. Each distinct directory and specifier is
+ * resolved once; package, built-in and missing targets are dropped.
  * @param root Repository root.
  * @param files Every repository file, relative to the root.
  * @param specifiers Specifier facts from the TypeScript engine.

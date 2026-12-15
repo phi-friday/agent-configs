@@ -23,7 +23,10 @@ export interface NoqaRecord {
   misplaced: boolean;
 }
 
-/** An import that resolves to a repository file; MNT105 and MNT201 are judged from these. */
+/** The rules that read imports; the engines record imports only when one of them is on. */
+export const IMPORT_CODES: readonly string[] = ["MNT105", "MNT201", "MNT301"];
+
+/** An import that resolves to a repository file (`IMPORT_CODES`). */
 export interface ImportRecord {
   kind: "import";
   file: string;
@@ -35,10 +38,7 @@ export interface ImportRecord {
   target: string;
 }
 
-/**
- * A static JS/TS import specifier, not yet resolved; the orchestrator resolves it (MNT105,
- * MNT201).
- */
+/** A static JS/TS import specifier, not yet resolved; the orchestrator resolves it. */
 export interface SpecifierRecord {
   kind: "specifier";
   file: string;

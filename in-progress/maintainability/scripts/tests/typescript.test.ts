@@ -330,10 +330,32 @@ describe("MNT401 thin-wrapper in TypeScript", () => {
       ],
       ["MNT401", 5, expect.stringMatching(/^size\(\) only returns items\.length;/u)],
       ["MNT401", 8, expect.stringMatching(/^same\(\) only returns a === b;/u)],
-      ["MNT401", 11, expect.stringMatching(/^under\(\) only returns join\(a, "x"\);/u)],
       ["MNT401", 14, expect.stringMatching(/^read\(\) only returns this\.value;/u)],
       ["MNT401", 18, expect.stringMatching(/^load\(\) only returns Promise\.resolve\(a\);/u)],
       ["MNT401", 21, expect.stringMatching(/^same2\(\) returns its argument unchanged;/u)],
+    ]);
+  });
+
+  test("a function whose call passes a value it does not take binds it, as partial does, and is not reported", async () => {
+    const repo = await makeRepo({
+      "src/foo.ts": [
+        'import { makeFoo, send } from "./bar.ts";',
+        'const BAR_ID = "root";',
+        "const ID_LENGTH = 8;",
+        "const DECODER = new TextDecoder();",
+        'export const firstFoo = (extra: object): object => makeFoo(BAR_ID, "user", "hello", extra);',
+        "export const shortId = (id: string): string => id.slice(0, ID_LENGTH);",
+        "export const sendTo = (id: string, text: string): void => send(id, text);",
+        "export const decode = (bytes: Uint8Array): string => DECODER.decode(bytes);",
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line }) => [code, line])).toEqual([
+      ["MNT401", 7],
+      ["MNT401", 8],
     ]);
   });
 
@@ -350,8 +372,8 @@ describe("MNT401 thin-wrapper in TypeScript", () => {
         "  return check(value);",
         "}",
         "declare function check(value: string): void;",
-        "export function hasCode(value: string): boolean {",
-        "  return Object.hasOwn(CODES, value);",
+        "export function hasKey(record: object, value: string): boolean {",
+        "  return Object.hasOwn(record, value);",
         "}",
         "",
       ].join("\n"),

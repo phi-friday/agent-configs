@@ -16,6 +16,7 @@ import {
   type EngineFinding,
   type Facts,
   groupRecords,
+  IMPORT_CODES,
   type ImportRecord,
   MIN_SHAPE_SIZE,
   type SpecifierRecord,
@@ -279,7 +280,7 @@ async function runRules(repository: Repository): Promise<Finding[]> {
   const facts = groupRecords([...python, ...typescript]);
   const codes = engineCodes(repository);
   const [imports, targets, absences] = await Promise.all([
-    codes.includes("MNT201") || codes.includes("MNT105")
+    IMPORT_CODES.some(code => codes.includes(code))
       ? resolveSpecifiers(root, files, facts.specifiers).then(found => [...facts.imports, ...found])
       : [],
     valueTargets(root, files, facts.values),
@@ -297,7 +298,7 @@ async function runRules(repository: Repository): Promise<Finding[]> {
   ].filter(finding => !ignores.ignores(finding.code, finding.path));
   const judged = [
     ...facts.findings,
-    ...duplicateDeclarations(facts.declarations),
+    ...duplicateDeclarations(facts.declarations, imports),
     ...duplicateShapes(
       facts.values,
       targets,

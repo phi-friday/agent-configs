@@ -48,7 +48,8 @@ describe("MNT301 duplicate-declaration (python)", () => {
         line,
         message:
           `${name} is also declared at module level in app/second.py; ` +
-          "import it from one owning module, or rename it to state its distinct meaning.",
+          "import it from one owning module, or rename it to state its distinct meaning; " +
+          "search the repository for the new name first.",
       }))
     );
     expect(result.findings.filter(({ path }) => path === "app/second.py")).toHaveLength(6);
@@ -93,6 +94,47 @@ describe("MNT301 duplicate-declaration (python)", () => {
       ["app/log.py", "logger is also declared at module level in app/views.py"],
       ["tests/test_edit.py", "TOKEN is also declared at module level in tests/test_view.py"],
       ["tests/test_view.py", "TOKEN is also declared at module level in tests/test_edit.py"],
+    ]);
+  });
+
+  test("a program that never imports another may repeat its names (python)", async () => {
+    const helper = (index: number): string =>
+      [
+        "from app.foo import FOO_SUFFIXES",
+        "",
+        "",
+        "def sample(name: str) -> str:",
+        `    return name + FOO_SUFFIXES[${index}]`,
+        "",
+      ].join("\n");
+    const repo = await makeRepo({
+      "app/foo.py": 'FOO_SUFFIXES = (".foo", ".bar")\n',
+      "app/tests/test_foo.py": helper(0),
+      "app/tests/test_bar.py": helper(1),
+      "tools/cli/run.py": 'ARGUMENTS = ("--foo",)\n',
+      "tools/cli/test_run.py": [
+        "from tools.cli.run import ARGUMENTS",
+        "",
+        "",
+        "def sample() -> list[str]:",
+        '    return [*ARGUMENTS, "--bar"]',
+        "",
+      ].join("\n"),
+    });
+
+    const { findings } = await runCheck(repo);
+
+    expect(findings.map(({ code, path, message }) => [code, path, message.split(";")[0]])).toEqual([
+      [
+        "MNT301",
+        "app/tests/test_bar.py",
+        "sample is also declared at module level in app/tests/test_foo.py",
+      ],
+      [
+        "MNT301",
+        "app/tests/test_foo.py",
+        "sample is also declared at module level in app/tests/test_bar.py",
+      ],
     ]);
   });
 
@@ -173,7 +215,8 @@ describe("MNT301 duplicate-declaration in TypeScript", () => {
         line,
         message:
           `${name} is also declared at module level in src/second.ts; ` +
-          "import it from one owning module, or rename it to state its distinct meaning.",
+          "import it from one owning module, or rename it to state its distinct meaning; " +
+          "search the repository for the new name first.",
       }))
     );
     expect(findings.filter(({ path }) => path === "src/second.ts")).toHaveLength(10);
@@ -283,6 +326,73 @@ describe("MNT301 duplicate-declaration in TypeScript", () => {
     const { findings } = await runCheck(repo);
 
     expect(findings).toEqual([]);
+  });
+
+  test("two modules that one file imports are one program, even when they import nothing", async () => {
+    const repo = await makeRepo({
+      "src/limits.ts": "export const LIMIT = 10;\n",
+      "src/sizes.ts": "export const LIMIT = 20;\n",
+      "src/main.ts": [
+        'import { LIMIT as COUNT } from "./limits.ts";',
+        'import { LIMIT as SIZE } from "./sizes.ts";',
+        "export const TOTAL = COUNT + SIZE;",
+        "",
+      ].join("\n"),
+      "tools/cli/run.ts": "export const LIMIT = 30;\n",
+      "tools/cli/main.ts": 'import { LIMIT } from "./run.ts";\nexport const RUNS = LIMIT;\n',
+    });
+
+    const { findings } = await runCheck(repo);
+
+    expect(findings.map(({ code, path, message }) => [code, path, message.split(";")[0]])).toEqual([
+      ["MNT301", "src/limits.ts", "LIMIT is also declared at module level in src/sizes.ts"],
+      ["MNT301", "src/sizes.ts", "LIMIT is also declared at module level in src/limits.ts"],
+    ]);
+  });
+
+  test("a program that never imports another may repeat its names, even when their build files share a module", async () => {
+    const repo = await makeRepo({
+      "shared/version.ts": 'export const VERSION = "foo";\n',
+      "vite.config.ts": [
+        'import { FOO_SUFFIXES } from "./src/foo.ts";',
+        'import { VERSION } from "./shared/version.ts";',
+        "export default { define: { FOO_SUFFIXES, VERSION } };",
+        "",
+      ].join("\n"),
+      "tools/cli/build.ts": [
+        'import { VERSION } from "../../shared/version.ts";',
+        'import { ARGUMENTS } from "./run.ts";',
+        "export const BUILD = [VERSION, ...ARGUMENTS];",
+        "",
+      ].join("\n"),
+      "src/foo.ts": 'export const FOO_SUFFIXES = [".foo", ".bar"];\n',
+      "src/foo.test.ts": [
+        'import { FOO_SUFFIXES } from "./foo.ts";',
+        "const sample = (name: string): string => `${name}${FOO_SUFFIXES[0] ?? ''}`;",
+        'test("foos", () => expect(sample("a")).toBe("a.foo"));',
+        "",
+      ].join("\n"),
+      "src/bar.test.ts": [
+        'import { FOO_SUFFIXES } from "./foo.ts";',
+        "const sample = (name: string): string => `${name}${FOO_SUFFIXES[1] ?? ''}`;",
+        'test("bars", () => expect(sample("a")).toBe("a.bar"));',
+        "",
+      ].join("\n"),
+      "tools/cli/run.ts": 'export const ARGUMENTS = ["--foo"];\n',
+      "tools/cli/run.test.ts": [
+        'import { ARGUMENTS } from "./run.ts";',
+        "const sample = (): string[] => [...ARGUMENTS, '--bar'];",
+        'test("runs", () => expect(sample()).toHaveLength(2));',
+        "",
+      ].join("\n"),
+    });
+
+    const { findings } = await runCheck(repo);
+
+    expect(findings.map(({ code, path, message }) => [code, path, message.split(";")[0]])).toEqual([
+      ["MNT301", "src/bar.test.ts", "sample is also declared at module level in src/foo.test.ts"],
+      ["MNT301", "src/foo.test.ts", "sample is also declared at module level in src/bar.test.ts"],
+    ]);
   });
 });
 

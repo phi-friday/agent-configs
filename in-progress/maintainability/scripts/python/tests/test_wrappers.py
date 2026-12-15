@@ -34,6 +34,42 @@ def test_forwarding_a_call_reading_an_attribute_or_comparing_fails(
     assert [line for _, _, line in findings] == [5, 9, 12, 15]
 
 
+def test_a_function_whose_call_passes_a_value_it_does_not_take_is_not_reported(
+    engine: Engine,
+) -> None:
+    source = """\
+        from functools import partial
+
+        from app.bar import DECODER, make_foo, send
+
+        BAR_ID = "root"
+        ID_LENGTH = 8
+
+
+        def first_foo(extra: dict[str, str]) -> dict[str, str]:
+            return make_foo(BAR_ID, "user", "hello", extra)
+
+
+        def short_id(value: str) -> str:
+            return value.ljust(ID_LENGTH)
+
+
+        assistant_foo = partial(make_foo, BAR_ID, "assistant")
+
+
+        def send_to(target: str, *texts: str) -> None:
+            return send(target, *texts)
+
+
+        def decode(data: bytes) -> str:
+            return DECODER.decode(data)
+    """
+
+    findings = engine.findings({"app/foo.py": dedent(source)})
+
+    assert [line for _, _, line in findings] == [20, 24]
+
+
 def test_returning_its_own_argument_fails_even_as_a_depends_provider(
     engine: Engine,
 ) -> None:
@@ -133,6 +169,7 @@ def test_a_local_function_only_passed_by_reference_twice_or_more_passes(
 ) -> None:
     source = """\
         import atexit
+        import logging
         import threading
 
 
@@ -145,7 +182,7 @@ def test_a_local_function_only_passed_by_reference_twice_or_more_passes(
 
 
         def _flush() -> None:
-            return print("bye")
+            return logging.shutdown()
 
 
         atexit.register(_flush)
@@ -153,14 +190,14 @@ def test_a_local_function_only_passed_by_reference_twice_or_more_passes(
 
 
         def _once() -> None:
-            return print("once")
+            return logging.shutdown()
 
 
         atexit.register(_once)
 
 
         def _called() -> None:
-            return print("called")
+            return logging.shutdown()
 
 
         atexit.register(_called)
@@ -169,7 +206,7 @@ def test_a_local_function_only_passed_by_reference_twice_or_more_passes(
 
 
         def public() -> None:
-            return print("public")
+            return logging.shutdown()
 
 
         atexit.register(public)
@@ -179,7 +216,7 @@ def test_a_local_function_only_passed_by_reference_twice_or_more_passes(
     findings = engine.findings({"app/hooks.py": dedent(source)})
 
     assert findings == [
-        ("MNT401", "app/hooks.py", 21),
-        ("MNT401", "app/hooks.py", 28),
-        ("MNT401", "app/hooks.py", 37),
+        ("MNT401", "app/hooks.py", 22),
+        ("MNT401", "app/hooks.py", 29),
+        ("MNT401", "app/hooks.py", 38),
     ]
