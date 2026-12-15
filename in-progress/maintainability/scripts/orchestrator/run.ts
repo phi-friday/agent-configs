@@ -2,7 +2,12 @@ import { type FileChange, readChanges, resolveBase } from "./changes.ts";
 import { CHANGE_RULES } from "./codes.ts";
 import { readJsProperties, unusedColumns } from "./columns.ts";
 import { loadConfig, unmatchedGlobs } from "./config.ts";
-import { duplicateDeclarations, singleUseModules, smallModules } from "./declarations.ts";
+import {
+  duplicateDeclarations,
+  oneComponentPerFile,
+  singleUseModules,
+  smallModules,
+} from "./declarations.ts";
 import { duplicateApiCalls } from "./endpoints.ts";
 import {
   type EngineFinding,
@@ -177,29 +182,65 @@ function located({ code, file, line, message }: EngineFinding): Finding {
   return { code, path: file, line, message };
 }
 
+/** What the change rules read besides the engines' records. */
+interface ChangeInputs {
+  /** Table names of the base commit (MNT601). */
+  baseTables: ReadonlySet<string>;
+  /** Whether the repository's lint keeps one React component per file (MNT104, MNT105). */
+  oneComponent: boolean;
+}
+
+/**
+ * Reads what the change rules need from git and the repository's lint configs.
+ * @param repository The run's repository.
+ * @returns The inputs; empty without `--base`, when no change rule runs.
+ */
+async function readChangeInputs(repository: Repository): Promise<ChangeInputs> {
+  const { root, settings, compared } = repository;
+  if (compared === undefined) {
+    return { baseTables: new Set(), oneComponent: false };
+  }
+  const [baseTables, oneComponent] = await Promise.all([
+    settings.codes.has("MNT601")
+      ? readBaseTables(root, compared.base, file => isChecked(settings, file))
+      : new Set<string>(),
+    settings.codes.has("MNT104") || settings.codes.has("MNT105")
+      ? oneComponentPerFile(root)
+      : false,
+  ]);
+  return { baseTables, oneComponent };
+}
+
 /**
  * Findings of the rules that judge what a change adds (MNT104, MNT105, MNT601, MNT603).
  * @param repository The run's repository.
  * @param facts The engines' records.
  * @param imports Resolved imports of both languages.
- * @param baseTables Table names of the base commit.
+ * @param inputs What `readChangeInputs` read.
  * @returns The findings; none without `--base`.
  */
 function changeFindings(
   repository: Repository,
   facts: Facts,
   imports: readonly ImportRecord[],
-  baseTables: ReadonlySet<string>
+  inputs: ChangeInputs
 ): EngineFinding[] {
   const { settings, compared } = repository;
   if (compared === undefined) {
     return [];
   }
   const { changes } = compared;
+  const { baseTables, oneComponent } = inputs;
   return [
-    ...(settings.codes.has("MNT104") ? smallModules(facts.modules, changes) : []),
+    ...(settings.codes.has("MNT104") ? smallModules(facts.modules, changes, oneComponent) : []),
     ...(settings.codes.has("MNT105")
-      ? singleUseModules(facts.modules, imports, changes, file => isTestFile(settings, file))
+      ? singleUseModules(
+          facts.modules,
+          imports,
+          changes,
+          file => isTestFile(settings, file),
+          oneComponent
+        )
       : []),
     ...newTables(facts.tables, changes, baseTables),
     ...multipleRevisions(settings, facts.revisions, changes),
@@ -214,7 +255,7 @@ function changeFindings(
 async function runRules(repository: Repository): Promise<Finding[]> {
   const { root, files, settings, layers, configPath, compared } = repository;
   const checked = files.filter(file => isChecked(settings, file));
-  const [python, typescript, counts, jsReads, baseTables, styles] = await Promise.all([
+  const [python, typescript, counts, jsReads, changeInputs, styles] = await Promise.all([
     runPython(root, pythonRequest(repository, checked)),
     runOxlint(root, typeScriptRequest(repository, checked)),
     settings.codes.has("MNT103") && checked.some(file => languageOf(file) !== undefined)
@@ -223,9 +264,7 @@ async function runRules(repository: Repository): Promise<Finding[]> {
     settings.codes.has("MNT602") && checked.some(file => languageOf(file) === "javascript")
       ? readJsProperties(root)
       : [],
-    settings.codes.has("MNT601") && compared !== undefined
-      ? readBaseTables(root, compared.base, file => isChecked(settings, file))
-      : new Set<string>(),
+    readChangeInputs(repository),
     // Always read, so a style sheet's noqa for a rule the config turns off is MNT001.
     duplicateCssValues(
       root,
@@ -269,7 +308,7 @@ async function runRules(repository: Repository): Promise<Finding[]> {
     ...duplicateApiCalls(facts.requests, file => isTestExempt(settings, "MNT307", file)),
     ...absences,
     ...(settings.codes.has("MNT201") ? layerBoundary(settings, layers, imports) : []),
-    ...changeFindings(repository, facts, imports, baseTables),
+    ...changeFindings(repository, facts, imports, changeInputs),
   ].filter(
     finding =>
       !isTestExempt(settings, finding.code, finding.file) &&

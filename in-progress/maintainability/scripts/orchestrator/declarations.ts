@@ -1,7 +1,17 @@
 import type { FileChange } from "./changes.ts";
+import { ripgrep } from "./commands.ts";
 import type { DeclarationRecord, EngineFinding, ImportRecord, ModuleRecord } from "./engines.ts";
 import { byPlace } from "./files.ts";
 import { isPackageMarker, languageOf } from "./layout.ts";
+
+/** Files a React component can live in. */
+const JSX_MODULE = /\.[jt]sx$/u;
+/** A component's name: PascalCase with a lowercase letter, so not an UPPER_SNAKE constant. */
+const COMPONENT = /^[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*$/u;
+/** Lint configs, oxlint's and ESLint's, that may turn on `react/no-multi-comp`. */
+const LINT_CONFIGS = ["**/{oxlint,eslint}.config.*", "**/.{oxlintrc,eslintrc}*"];
+/** `react/no-multi-comp` set to a severity that is not off. */
+const ONE_COMPONENT = String.raw`react/no-multi-comp["']?\s*:\s*\[?\s*["']?(?:error|warn|1|2)\b`;
 
 /** Constants and PascalCase values must have one owner, like definitions. */
 const UPPER_SNAKE = /^_?[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/u;
@@ -59,18 +69,58 @@ export function duplicateDeclarations(declarations: readonly DeclarationRecord[]
 }
 
 /**
+ * Whether a lint config in the repository turns on `react/no-multi-comp`, so every React
+ * component has a file of its own and none can move into another component's file.
+ * @param root Repository root.
+ * @returns True when the rule is on.
+ */
+export async function oneComponentPerFile(root: string): Promise<boolean> {
+  const stdout = await ripgrep(root, [
+    "--hidden",
+    "--files-with-matches",
+    ...LINT_CONFIGS.flatMap(glob => ["-g", glob]),
+    "--regexp",
+    ONE_COMPONENT,
+    ".",
+  ]);
+  return stdout.trim() !== "";
+}
+
+/**
+ * Whether a module exports a React component: a JSX module with a PascalCase or default export.
+ * @param module A module fact.
+ * @returns True for component modules.
+ */
+function exportsComponent(module: ModuleRecord | undefined): boolean {
+  return (
+    module !== undefined &&
+    JSX_MODULE.test(module.file) &&
+    module.names.some(name => name === "default" || COMPONENT.test(name))
+  );
+}
+
+/**
  * MNT104: a module added since `--base` that defines one public name
- * or none. Package markers (`__init__.py`, `index.ts`) are left out.
+ * or none. Package markers (`__init__.py`, `index.ts`) are left out, and so are component
+ * modules when the repository keeps one component per file.
  * @param modules Module facts from the engines.
  * @param changes Changes since `--base`.
+ * @param oneComponent Whether `react/no-multi-comp` is on.
  * @returns One finding per such new module, on its one public name or first statement.
  */
 export function smallModules(
   modules: readonly ModuleRecord[],
-  changes: ReadonlyMap<string, FileChange>
+  changes: ReadonlyMap<string, FileChange>,
+  oneComponent: boolean
 ): EngineFinding[] {
-  return modules.flatMap(({ file, line, span, names }) => {
-    if (changes.get(file)?.isNew !== true || isPackageMarker(file) || names.length > 1) {
+  return modules.flatMap(module => {
+    const { file, line, span, names } = module;
+    if (
+      changes.get(file)?.isNew !== true ||
+      isPackageMarker(file) ||
+      names.length > 1 ||
+      (oneComponent && exportsComponent(module))
+    ) {
       return [];
     }
     const [name] = names;
@@ -94,26 +144,31 @@ export function smallModules(
  * MNT105: a module added since `--base` that exactly one module imports (checklist B). A
  * production module counts only production importers and must have no test of its own; a
  * helper in a test folder counts tests as its users. A package marker as that one importer
- * re-exports the module, so its real users are not known.
+ * re-exports the module, so its real users are not known. When the repository keeps one
+ * component per file, a component module whose importer is a component module cannot merge.
  * @param modules Module facts from the engines.
  * @param imports Resolved imports of both languages.
  * @param changes Changes since `--base`.
  * @param isTest Whether a file is a test.
+ * @param oneComponent Whether `react/no-multi-comp` is on.
  * @returns One finding per such new module, on its first public name or first statement.
  */
 export function singleUseModules(
   modules: readonly ModuleRecord[],
   imports: readonly ImportRecord[],
   changes: ReadonlyMap<string, FileChange>,
-  isTest: (file: string) => boolean
+  isTest: (file: string) => boolean,
+  oneComponent: boolean
 ): EngineFinding[] {
+  const byFile = new Map(modules.map(module => [module.file, module]));
   const importers = new Map<string, Set<string>>();
   for (const { file, target } of imports) {
     if (file !== target) {
       importers.set(target, (importers.get(target) ?? new Set()).add(file));
     }
   }
-  return modules.flatMap(({ file, line, span }) => {
+  return modules.flatMap(module => {
+    const { file, line, span } = module;
     const users = [...(importers.get(file) ?? [])];
     const [user] = users;
     const isHelper = isTest(file);
@@ -123,7 +178,8 @@ export function singleUseModules(
       user === undefined ||
       users.length > 1 ||
       (!isHelper && isTest(user)) ||
-      isPackageMarker(user)
+      isPackageMarker(user) ||
+      (oneComponent && exportsComponent(module) && exportsComponent(byFile.get(user)))
     ) {
       return [];
     }

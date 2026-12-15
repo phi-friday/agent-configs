@@ -470,9 +470,9 @@ describe("MNT105 single-use-module", () => {
     ]);
   });
 
-  test("a new TS component that one module imports fails", async () => {
+  test("a new TS component that one module imports fails while react/no-multi-comp is off", async () => {
     const repo = await committedRepo({
-      ".maintainability.toml": ignoreSmall,
+      "oxlint.config.ts": 'export default { rules: { "react/no-multi-comp": "off" } };\n',
       "src/main.tsx": 'export const ROOT = "root";\nexport const MODE = "app";\n',
     });
     await writeFiles(repo, {
@@ -492,7 +492,14 @@ describe("MNT105 single-use-module", () => {
 
     const result = await runCheck(repo, ["--base", "HEAD"]);
 
-    expect(result.findings.filter(({ code }) => code === "MNT105")).toEqual([
+    expect(result.findings.filter(({ code }) => code === "MNT104" || code === "MNT105")).toEqual([
+      {
+        code: "MNT104",
+        path: "src/Bar.tsx",
+        line: 1,
+        message:
+          "new module defines one public name, default; move it into the module that owns it",
+      },
       {
         code: "MNT105",
         path: "src/Bar.tsx",
@@ -509,6 +516,42 @@ describe("MNT105 single-use-module", () => {
           "new module is imported only by src/main.tsx and has no tests of its own; " +
           "move its code into src/main.tsx",
       },
+    ]);
+  });
+
+  test("with react/no-multi-comp on, a component module that a component imports passes", async () => {
+    const repo = await committedRepo({
+      "oxlint.config.ts": 'export default { rules: { "react/no-multi-comp": "error" } };\n',
+      "src/main.tsx": 'export const ROOT = "root";\nexport const MODE = "app";\n',
+    });
+    await writeFiles(repo, {
+      "src/Bar.tsx": "export default function Bar() {\n  return <div />;\n}\n",
+      "src/format.ts":
+        "export function format(value: number): string {\n  return value.toFixed(1);\n}\n",
+      "src/Foo.tsx": [
+        'import Bar from "./Bar";',
+        'import { format } from "./format";',
+        "",
+        "export function Foo() {",
+        "  return <Bar label={format(1)} />;",
+        "}",
+        "export const SIZE = 1;",
+        "",
+      ].join("\n"),
+      "src/main.tsx":
+        'import { Foo, SIZE } from "./Foo";\nexport const ROOT = Foo;\nexport const MODE = SIZE;\n',
+    });
+
+    const result = await runCheck(repo, ["--base", "HEAD"]);
+
+    expect(
+      result.findings
+        .filter(({ code }) => code === "MNT104" || code === "MNT105")
+        .map(({ code, path, line }) => [code, path, line])
+    ).toEqual([
+      ["MNT105", "src/Foo.tsx", 4],
+      ["MNT104", "src/format.ts", 1],
+      ["MNT105", "src/format.ts", 1],
     ]);
   });
 });

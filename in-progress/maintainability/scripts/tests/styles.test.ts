@@ -13,7 +13,7 @@ afterEach(removeRepos);
 function repeated(value: string, count: number): string {
   return (
     `"${value}" is written ${count} times in style files; ` +
-    "name it once as a $variable or custom property and use the name"
+    "name it once, as a $variable or a custom property the style lint accepts, and use the name"
   );
 }
 

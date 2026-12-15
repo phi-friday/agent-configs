@@ -69,8 +69,12 @@ names (`export *` is not checked). `@overload` and TS overloads of one name coun
 Not checked: `__init__.py` and `index.*`; entry scripts (`__main__.py`, a file
 that starts with `#!`, a Python module with a module-level
 `if __name__ == "__main__":`, a JS/TS module with a top-level
-`if (import.meta.main)`); and JS/TS tool configs (`*.config.*`) whose only
-export is the default one the tool reads. The finding sits on the one
+`if (import.meta.main)`); JS/TS tool configs (`*.config.*`) whose only
+export is the default one the tool reads; and, when a lint config in the
+repository (`oxlint.config.*`, `.oxlintrc*`, `eslint.config.*`, `.eslintrc*`)
+turns on `react/no-multi-comp`, a `.tsx` or `.jsx` module that exports a
+component (a PascalCase or default export): one component per file leaves it
+nowhere to go. The finding sits on the one
 public definition, or on the first statement when there is none. Fix: move the
 code into the module that owns it. Keep a one-name module when it is a role
 module for one leaf (a command, a group catalog) or owns one concept used by
@@ -84,12 +88,14 @@ for MNT201, type-only and dynamic ones included; a module importing it twice
 counts once. Not checked: what MNT104 leaves out (package markers, entry
 scripts, tool configs) and a TS module with `export *`; a module whose one
 importer is a package marker (`__init__.py`, `index.*`), which re-exports it
-to users the script cannot see. A helper among `[files] tests` counts too: when
+to users the script cannot see; and, under `react/no-multi-comp`, a component
+module whose importer exports a component too (a component module imported by
+a module without one is still reported). A helper among `[files] tests` counts too: when
 one test module is its only importer, it merges into that test. A production module
 whose only importer is a test is not reported. The finding sits where MNT104's
-does. Fix: move the code into the importer. Keep it, with a noqa, when the project keeps one
-component or role per file by a written convention, or when the module owns a
-concept the importer only uses.
+does. Fix: move the code into the importer. Keep it, with a noqa, when the
+project keeps one role per file by a written convention no lint rule states,
+or when the module owns a concept the importer only uses.
 
 ## Dependencies (MNT2xx)
 
@@ -197,7 +203,11 @@ reported value covers the smaller ones inside it on the same declaration.
 When a `$variable` or custom property (`--name`) holds the value as its whole
 value, that declaration is the owner and the others are told to use it.
 Fix: declare the value once (a `$variable`, or a custom property on `:root`)
-and use the name. When two values only look alike today, keep both and say
+and use the name. A custom property's name must pass the repository's style
+lint as well: stylelint-config-standard's `custom-property-pattern` accepts
+kebab-case only, in declarations and in `var()`, so Tailwind v4's theme names
+(`--text-sm--line-height`) fail it. In SCSS a `$variable` avoids the question;
+in CSS pick a kebab-case name, or ask before changing the lint config. When two values only look alike today, keep both and say
 why in a noqa: `// noqa: MNT306 -- reason` in SCSS, `/* noqa: MNT306 --
 reason */` in CSS, at the end of a line of the declaration (`noqa.md`).
 
