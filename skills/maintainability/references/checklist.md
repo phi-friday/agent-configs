@@ -203,7 +203,8 @@ name=encode_basic_credential; rg -l "\b${name}\b" . | rg -v '(^|/)tests?/|test_|
 
 **Judge.** Delete or inline a function that only:
 - returns one property, or compares one value;
-- forwards one call, or calls one constructor;
+- forwards one call, or calls one constructor, passing on only its own
+  parameters;
 - opens or accepts a session for one use;
 - repeats the body of another function (N functions with one body become one
   path).
@@ -216,7 +217,9 @@ for input the framework accepts natively.
 declare itself; public operations wrapping their internal composable op;
 `from_*` constructors; overload stubs; injection defaults that bind a global;
 type predicates; a named listener that is added and later removed (both calls
-need one reference); a function that names a contract several modules share.
+need one reference); a function that names a contract several modules share;
+a function that binds values to one call, as `partial` does
+(`foo(BAR_ID, "user", extra)`), so its callers need not repeat them.
 Being private to one module, having a docstring that names a policy, or being
 "the only place for this rule" does not exempt a wrapper: write the
 comparison at each call site (or `in` a constant set when the policy covers

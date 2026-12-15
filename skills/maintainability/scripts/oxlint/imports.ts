@@ -1,16 +1,18 @@
+// oxlint-disable-next-line import/no-relative-parent-imports -- the record contract both sides share
+import { IMPORT_CODES } from "../orchestrator/engines.ts";
 import type { Rule } from "./plugin.ts";
 import { type Node, type NodeOf, spanOf, staticString, type Visitor } from "./tree.ts";
 
 /**
- * MNT201 and MNT105 facts: every static specifier of an import, re-export, dynamic
+ * Import facts (`IMPORT_CODES`): every static specifier of an import, re-export, dynamic
  * import or `import()` type, type-only ones included. Resolution needs `await`, which a rule
  * handler cannot do, so the orchestrator resolves them.
  * @param state The file being walked.
  * @returns The rule's handlers.
  */
 export const importSpecifiers: Rule = (state): Visitor => {
-  // noqa: MNT104 -- one rule's visitor (MNT201, MNT105); plugin.ts lists each
-  if (!state.enabled.has("MNT201") && !state.enabled.has("MNT105")) {
+  // noqa: MNT104 -- one rule's visitor (IMPORT_CODES); plugin.ts lists each
+  if (!IMPORT_CODES.some(code => state.enabled.has(code))) {
     return {};
   }
   const record = (node: Node | null): void => {

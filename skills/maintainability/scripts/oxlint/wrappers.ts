@@ -72,6 +72,28 @@ function isPureForward(value: Node): boolean {
 }
 
 /**
+ * Whether the call passes a value the function does not take as a parameter: a literal, a
+ * name from outside the function, or a property of one (`makeFoo(BAR_ID, "user", extra)`).
+ * Such a function binds the value, as `partial` does, so its callers need not repeat it. Only
+ * the arguments count; the callee and its object are what the function calls.
+ * @param value The returned expression.
+ * @param parameters Every name the function's parameters declare, destructured ones included.
+ * @returns True for a call that passes such a value.
+ */
+function bindsValue(value: Node, parameters: ReadonlySet<string>): boolean {
+  return (
+    value.type === "CallExpression" &&
+    value.arguments.some(argument => {
+      let root: Node = argument.type === "SpreadElement" ? argument.argument : argument;
+      while (root.type === "MemberExpression") {
+        root = root.object;
+      }
+      return root.type === "Literal" || (root.type === "Identifier" && !parameters.has(root.name));
+    })
+  );
+}
+
+/**
  * Whether a call or property read starts at `globalThis`: the function binds the global at
  * each call, so a test or polyfill that replaces it later still takes effect (an injection
  * default).
@@ -170,10 +192,13 @@ function checkCandidate(state: FileState, node: Candidate): void {
   const parameters = new Set(
     found.fn.params.flatMap(parameter => (parameter.type === "Identifier" ? [parameter.name] : []))
   );
+  const declared = new Set(
+    state.context.sourceCode.getDeclaredVariables(found.fn).map(variable => variable.name)
+  );
   let what: string;
   if (value.type === "Identifier" && parameters.has(value.name)) {
     what = `${found.name}() returns its argument unchanged`;
-  } else if (isPureForward(value) && !readsGlobalThis(value)) {
+  } else if (isPureForward(value) && !readsGlobalThis(value) && !bindsValue(value, declared)) {
     const source = state.context.sourceCode.getText(value).replaceAll(/\s+/gu, " ");
     what = `${found.name}() only returns ${source.slice(0, 80)}`;
   } else {
@@ -198,8 +223,9 @@ function checkCandidate(state: FileState, node: Candidate): void {
 /**
  * MNT401 thin-wrapper: named functions whose whole body forwards one call, reads one property
  * or compares. Callbacks passed inline, accessors, constructors, decorated methods, `fromX`
- * factories, type predicates, local functions only passed by reference (twice or more) and
- * reads through `globalThis` are not checked.
+ * factories, type predicates, local functions only passed by reference (twice or more), reads
+ * through `globalThis` and calls that pass a value the function does not take as a parameter
+ * are not checked.
  * @param state The file being walked.
  * @returns The rule's handlers.
  */

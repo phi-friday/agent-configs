@@ -133,8 +133,15 @@ assignments to `UPPER_SNAKE`, `PascalCase` or a `lambda`; TypeScript
 `UPPER_SNAKE` and PascalCase constants, functions, function-valued bindings,
 types, interfaces, classes and enums. Other bindings are compared only against
 those. `main` in an entry script (see MNT104) is not checked: every script
-names its own. Decide whether the two are one concept (keep one in the owning module
-and import it) or two (rename both so each states its meaning). Known noise: a
+names its own. Names are compared only within one program: two files are in
+one when both import one module, or one file imports both, directly or through
+other modules. An app and a CLI beside it that never import each other may
+repeat a name, even when their build files share a module. A file that imports
+no repository file and that nothing imports is compared with every module.
+Decide whether the two are one concept (keep one in the owning module and
+import it) or two (rename both so each states its meaning). Before renaming,
+search the repository for the new name: when another module already declares
+it, MNT301 reports the new name too. Known noise: a
 framework convention that every file declares the same name (file routes
 exporting `Route`, migrations declaring `upgrade` and `downgrade`); pass
 those folders with `[per-file-ignores]` and say
@@ -282,7 +289,7 @@ Reads the checked SCSS files that are not tests. Fix: interpolate,
 
 | Code | Name | Lang | Reports |
 | --- | --- | --- | --- |
-| MNT401 | thin-wrapper | Py, TS | A named function whose whole body returns its argument unchanged, one property read, one comparison, or one call whose callee and arguments are names, literals, attribute reads or spreads. |
+| MNT401 | thin-wrapper | Py, TS | A named function whose whole body returns its argument unchanged, one property read, one comparison, or one call that passes on only its own parameters, their attributes or spreads of them. |
 | MNT402 | module-level-only | Py, TS | A call to a `[[module-level-only]]` name inside a function body. |
 
 **MNT401.** Not checked: dunders, `from_*` and TS `fromX` factories, decorated
@@ -295,11 +302,18 @@ reach (TS: not exported; Python: nested, or `_private` at module level) that
 its scope never calls and passes by reference two or more times, as a listener
 added and later removed is, because the uses need one identity; and in TS a
 function whose call or read starts at `globalThis` (`globalThis.fetch(input,
-init)`), an injection default that binds the global at each call. Fix: call
-the target at each call site, and move the reason the name carried into a
-comment there or onto a constant. Keep, with a noqa: injection defaults that
-bind a process API, or a global not reached through `globalThis`, and a
-function that names a contract several modules share.
+init)`), an injection default that binds the global at each call. Nor a
+function whose call passes a value it does not take: a literal, a name from
+outside the function, or a property of one (`foo(BAR_ID, "user", extra)`). It
+binds that value, as `functools.partial` does, so its callers need not repeat
+it. TS has no `partial`: a function that makes the call binds the same way and
+needs no spread around the call (`(extra) => foo(BAR_ID, "user", extra)`). The
+object a method is called on is what the function calls, not a value it
+passes: `DECODER.decode(data)` binds nothing and is reported. Fix: call the
+target at each call site, and move the reason the name carried into a comment
+there or onto a constant. Keep, with a noqa: injection defaults that bind a
+process API, or a global not reached through `globalThis`, and a function
+that names a contract several modules share.
 
 **MNT402.** Build the value once at module level. A call whose shape depends
 on input that cannot be enumerated stays, with a noqa that says which input.

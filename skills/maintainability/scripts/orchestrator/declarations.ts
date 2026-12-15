@@ -29,23 +29,83 @@ function namespaced(file: string, name: string): string {
 }
 
 /**
- * MNT301: a checked module-level name that another module of the
- * same language also declares, in any form. One finding per name and module, on its first
- * checked declaration.
+ * The files reachable along `edges` from a start file, the start included. Each start is
+ * walked once and remembered.
+ * @param edges The files each file leads to.
+ * @returns The lookup for one start file.
+ */
+function reachable(
+  edges: ReadonlyMap<string, ReadonlySet<string>>
+): (start: string) => Set<string> {
+  const known = new Map<string, Set<string>>();
+  return start => {
+    let seen = known.get(start);
+    if (seen === undefined) {
+      seen = new Set([start]);
+      // A set's iterator visits what is added while it runs.
+      for (const file of seen) {
+        for (const next of edges.get(file) ?? []) {
+          seen.add(next);
+        }
+      }
+      known.set(start, seen);
+    }
+    return seen;
+  };
+}
+
+/**
+ * Whether two files belong to programs that never import each other. Two files are in one
+ * program when both import one module, or one file imports both, directly or through other
+ * modules; a file counts as importing itself. Build files that share a module therefore do not
+ * join the programs they build. A file that imports no repository file and that none imports
+ * is compared with every file: it may be new, or a script run on its own.
+ * @param imports Resolved imports of both languages.
+ * @returns The test for two files.
+ */
+function programsApart(imports: readonly ImportRecord[]): (file: string, other: string) => boolean {
+  const targets = new Map<string, Set<string>>();
+  const importers = new Map<string, Set<string>>();
+  for (const { file, target } of imports) {
+    if (file !== target) {
+      targets.set(file, (targets.get(file) ?? new Set()).add(target));
+      importers.set(target, (importers.get(target) ?? new Set()).add(file));
+    }
+  }
+  const importsOf = reachable(targets);
+  const importersOf = reachable(importers);
+  const linked = (file: string): boolean => targets.has(file) || importers.has(file);
+  return (file, other) =>
+    linked(file) &&
+    linked(other) &&
+    importsOf(file).isDisjointFrom(importsOf(other)) &&
+    importersOf(file).isDisjointFrom(importersOf(other));
+}
+
+/**
+ * MNT301: a checked module-level name that another module of the same language also
+ * declares, in any form. Two programs that never import each other, such as an app and a CLI
+ * beside it, may repeat a name: neither can import the other's. One finding per name and
+ * module, on its first checked declaration.
  * @param declarations Declaration facts of both languages; each language is its own namespace.
+ * @param imports Resolved imports of both languages.
  * @returns The findings.
  */
-export function duplicateDeclarations(declarations: readonly DeclarationRecord[]): EngineFinding[] {
+export function duplicateDeclarations(
+  declarations: readonly DeclarationRecord[],
+  imports: readonly ImportRecord[]
+): EngineFinding[] {
   const owners = new Map<string, Set<string>>();
   for (const { name, file } of declarations) {
     owners.set(namespaced(file, name), (owners.get(namespaced(file, name)) ?? new Set()).add(file));
   }
+  const apart = programsApart(imports);
   const ordered = declarations.toSorted(byPlace);
   const reported = new Set<string>();
   return ordered.flatMap(({ file, line, span, extent, name, definition }) => {
     const checked = definition || UPPER_SNAKE.test(name) || PASCAL.test(name);
     const others = [...(owners.get(namespaced(file, name)) ?? [])]
-      .filter(other => other !== file)
+      .filter(other => other !== file && !apart(file, other))
       .sort();
     const key = `${file}\0${name}`;
     if (!checked || others.length === 0 || reported.has(key)) {
@@ -62,7 +122,8 @@ export function duplicateDeclarations(declarations: readonly DeclarationRecord[]
         code: "MNT301",
         message:
           `${name} is also declared at module level in ${others.join(", ")}; ` +
-          "import it from one owning module, or rename it to state its distinct meaning.",
+          "import it from one owning module, or rename it to state its distinct meaning; " +
+          "search the repository for the new name first.",
       },
     ];
   });

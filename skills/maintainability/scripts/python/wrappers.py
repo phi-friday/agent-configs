@@ -55,6 +55,27 @@ def _is_pure_forward(value: ast.expr) -> bool:
     return False
 
 
+def _binds_value(value: ast.expr, parameters: set[str]) -> bool:
+    """Whether the call passes a value the function does not take as a parameter.
+
+    That is a constant, a name from outside the function, or an attribute of one
+    (`make_foo(BAR_ID, "user", extra)`). Such a function binds the value, as
+    `functools.partial` does, so its callers need not repeat it. Only the arguments
+    count; the callee and its object are what the function calls.
+    """
+    if not isinstance(value, ast.Call):
+        return False
+    for argument in (*value.args, *(keyword.value for keyword in value.keywords)):
+        root = argument.value if isinstance(argument, ast.Starred) else argument
+        while isinstance(root, ast.Attribute):
+            root = root.value
+        if isinstance(root, ast.Constant) or (
+            isinstance(root, ast.Name) and root.id not in parameters
+        ):
+            return True
+    return False
+
+
 def _is_shared_reference(scope: ast.AST, name: str) -> bool:
     """Whether `scope` passes `name` by reference two or more times and never calls it.
 
@@ -95,7 +116,8 @@ class ThinWrapper(Rule):
     functions with decorators other than staticmethod/classmethod, and Protocol
     members. A `Depends(...)` provider is skipped unless it returns its own argument,
     which injects nothing. A nested or `_private` module-level function that its scope
-    only passes by reference, two or more times, is skipped too.
+    only passes by reference, two or more times, is skipped too, as is one whose call
+    passes a value it does not take as a parameter.
     """
 
     def __init__(self, state: FileState) -> None:
@@ -137,12 +159,13 @@ class ThinWrapper(Rule):
                 *node.args.posonlyargs,
                 *node.args.args,
                 *node.args.kwonlyargs,
+                *filter(None, (node.args.vararg, node.args.kwarg)),
             )
         }
         if isinstance(value, ast.Name) and value.id in parameters:
             what = f"{node.name}() returns its argument unchanged"
             self._found.append((node, what, True, self._local_scope(node)))
-        elif _is_pure_forward(value):
+        elif _is_pure_forward(value) and not _binds_value(value, parameters):
             what = f"{node.name}() only returns {ast.unparse(value)[:80]}"
             self._found.append((node, what, False, self._local_scope(node)))
 
