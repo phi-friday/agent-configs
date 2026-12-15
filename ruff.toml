@@ -106,7 +106,6 @@ docstring-code-line-length = "dynamic"
 line-ending = 'auto'
 
 [lint.per-file-ignores]
-# pytest tests (as in ylw-open-webui): plain asserts, literal expectations, no docstrings.
 "in-progress/**/tests/**/*.py" = ["S101", "PLR2004", "D101", "D102", "D103"]
 
 [lint.pep8-naming]

@@ -29,6 +29,5 @@ sequence = ["format", "_lint", "pyrefly", "_flake"]
 cmd = "pytest"
 
 [tool.pytest]
-# Same base as ylw-open-webui; no xdist: these tests run in-process and finish fast.
 addopts = ["-ra", "--color=yes"]
 testpaths = ["in-progress"]
