@@ -146,8 +146,21 @@ class CallRecord(TypedDict):
     """The first positional argument when it is a string literal."""
 
 
+class RequestRecord(TypedDict):
+    """A call that sends an HTTP request to a path written as a literal (MNT307)."""
+
+    kind: Literal["request"]
+    file: str
+    line: int
+    span: Span
+    method: str
+    """The method the call is named for: `get`, `post`, `put`, `patch` or `delete`."""
+    path: str
+    """The first argument, a string that starts with `/`."""
+
+
 class ModuleRecord(TypedDict):
-    """A module with at most one public name (MNT104, for new modules only)."""
+    """A module's public names (MNT104 and MNT105, for new modules only)."""
 
     kind: Literal["module"]
     file: str
@@ -211,6 +224,7 @@ type Record = (
     | FunctionRecord
     | ApiRecord
     | CallRecord
+    | RequestRecord
     | ModuleRecord
     | TableRecord
     | RevisionRecord

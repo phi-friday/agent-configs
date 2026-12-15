@@ -2,15 +2,15 @@ import type { Rule } from "./plugin.ts";
 import { type Node, type NodeOf, spanOf, staticString, type Visitor } from "./tree.ts";
 
 /**
- * MNT201 facts: every static specifier of an import, re-export, dynamic
+ * MNT201 and MNT105 facts: every static specifier of an import, re-export, dynamic
  * import or `import()` type, type-only ones included. Resolution needs `await`, which a rule
  * handler cannot do, so the orchestrator resolves them (decision 14 "TS import 해석").
  * @param state The file being walked.
  * @returns The rule's handlers.
  */
 export const importSpecifiers: Rule = (state): Visitor => {
-  // noqa: MNT104 -- one rule's visitor (MNT201); plugin.ts lists each
-  if (!state.enabled.has("MNT201")) {
+  // noqa: MNT104 -- one rule's visitor (MNT201, MNT105); plugin.ts lists each
+  if (!state.enabled.has("MNT201") && !state.enabled.has("MNT105")) {
     return {};
   }
   const record = (node: Node | null): void => {

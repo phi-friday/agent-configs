@@ -1,8 +1,8 @@
+// oxlint-disable-next-line import/no-relative-parent-imports -- one noqa grammar for every engine
+import { NOQA, noqaCodes } from "../orchestrator/noqa.ts";
 import type { FileState, Rule } from "./plugin.ts";
 import type { Comment, Visitor } from "./tree.ts";
 
-const NOQA = /[Nn][Oo][Qq][Aa]\s*:\s*(?<codes>[A-Z]+\d+(?:\s*,\s*[A-Z]+\d+|\s+[A-Z]+\d+)*)/gu;
-const CODE = /[A-Z]+\d+/gu;
 /** A comment that is another tool's directive; our noqa may follow its ` -- ` description. */
 const DIRECTIVE_START = /^\s*(?:oxlint-|eslint-)/u;
 /** Another tool's directive after ours would stop that tool from reading it (h7, t5). */
@@ -29,9 +29,7 @@ function read(state: FileState, comment: Comment): void {
     before !== null && OPENING.has(before.value) && before.loc.end.line === line - 1;
   const placed = comment.type === "Line" && (trailing || afterOpening);
   for (const match of comment.value.matchAll(NOQA)) {
-    const codes = [...(match.groups?.codes ?? "").matchAll(CODE)]
-      .map(([code]) => code)
-      .filter(code => code.startsWith("MNT"));
+    const codes = noqaCodes(match);
     if (codes.length === 0) {
       continue;
     }

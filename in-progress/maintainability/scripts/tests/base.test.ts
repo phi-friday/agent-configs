@@ -345,3 +345,170 @@ describe("MNT104 small-module in TypeScript", () => {
     ]);
   });
 });
+
+describe("MNT104 and MNT105 in test folders", () => {
+  test("a new helper module in a test folder is checked; test modules are not", async () => {
+    const repo = await committedRepo({
+      ".maintainability.toml": '[files]\ntests = ["tests/**", "e2e/**"]\n',
+      "tests/__init__.py": "",
+      "tests/test_existing.py": "def test_existing() -> None:\n    assert True\n",
+      "e2e/existing.spec.ts": 'import { test } from "@playwright/test";\ntest("x", () => {});\n',
+    });
+    await writeFiles(repo, {
+      "tests/helpers.py": [
+        '"""Helpers."""',
+        "",
+        '__all__ = ["foo"]',
+        "",
+        "",
+        "def foo() -> list[str]:",
+        '    return ["a"]',
+        "",
+      ].join("\n"),
+      "tests/test_foo.py":
+        "from tests.helpers import foo\n\n\ndef test_foo() -> None:\n    assert foo() == ['a']\n",
+      "tests/conftest.py":
+        "import pytest\n\n\n@pytest.fixture\ndef user() -> str:\n    return 'u'\n",
+      "tests/smoke_test.py": "def test_smoke() -> None:\n    assert True\n",
+      "e2e/support/bar.ts": "export async function bar(): Promise<void> {}\n",
+      "e2e/bar.spec.ts": [
+        'import { test } from "@playwright/test";',
+        'import { bar } from "./support/bar";',
+        'test("bar", async () => {',
+        "  await bar();",
+        "});",
+        "",
+      ].join("\n"),
+      "e2e/shared.ts": 'export const BASE_URL = "http://localhost";\nexport const BAZ = "baz";\n',
+      "e2e/home.spec.ts":
+        'import { test } from "@playwright/test";\nimport { BASE_URL } from "./shared";\ntest("home", () => {\n  void BASE_URL;\n});\n',
+      "e2e/baz.spec.ts":
+        'import { test } from "@playwright/test";\nimport { BAZ } from "./shared";\ntest("baz", () => {\n  void BAZ;\n});\n',
+    });
+
+    const result = await runCheck(repo, ["--base", "HEAD"]);
+
+    const small = (name: string): string =>
+      `new module defines one public name, ${name}; move it into the module that owns it`;
+    const single = (user: string): string =>
+      `new module is imported only by ${user}; move its code into ${user}`;
+    expect(
+      result.findings.map(({ code, path, line, message }) => [code, path, line, message])
+    ).toEqual([
+      ["MNT104", "e2e/support/bar.ts", 1, small("bar")],
+      ["MNT105", "e2e/support/bar.ts", 1, single("e2e/bar.spec.ts")],
+      ["MNT104", "tests/helpers.py", 6, small("foo")],
+      ["MNT105", "tests/helpers.py", 6, single("tests/test_foo.py")],
+    ]);
+  });
+});
+
+describe("MNT105 single-use-module", () => {
+  const ignoreSmall = '[rules]\nignore = ["MNT104"]\n';
+
+  test("a new Python module that one production module imports, with no test, fails", async () => {
+    const repo = await committedRepo({
+      ".maintainability.toml": `[files]\ntests = ["tests/**"]\n${ignoreSmall}`,
+      "app/__init__.py": "",
+      "app/existing.py": "def keep(value: str) -> int:\n    return len(value) + 1\n",
+    });
+    await writeFiles(repo, {
+      "app/helpers.py": '"""Helpers."""\n\n\ndef load(value: str) -> int:\n    return len(value)\n',
+      "app/shared.py": "def share(value: str) -> str:\n    return value.strip()\n",
+      "app/tested.py": "def tested(value: str) -> str:\n    return value.upper()\n",
+      "app/exported.py": "def exported(value: str) -> str:\n    return value.lower()\n",
+      "app/tools/__init__.py": "from app.tools.exported import exported\n",
+      "app/tools/exported.py": "def exported(value: str) -> str:\n    return value.title()\n",
+      "app/views.py": [
+        "from app.helpers import load",
+        "from app.shared import share",
+        "from app.tested import tested",
+        "",
+        "",
+        "def show(value: str) -> int:",
+        "    return load(share(tested(value)))",
+        "",
+      ].join("\n"),
+      "app/jobs.py":
+        "from app import shared\n\n\ndef run() -> str:\n    return shared.share(' a ')\n",
+      "tests/test_tested.py":
+        "from app.tested import tested\n\n\ndef test_tested() -> None:\n    assert tested('a') == 'A'\n",
+      "app/staged.py": "def staged(value: str) -> str:\n    return value.swapcase()\n",
+      "tests/test_staged.py":
+        "from app.staged import staged\n\n\ndef test_staged() -> None:\n    assert staged('a') == 'A'\n",
+    });
+
+    const result = await runCheck(repo, ["--base", "HEAD"]);
+
+    expect(result.findings.filter(({ code }) => code === "MNT105")).toEqual([
+      {
+        code: "MNT105",
+        path: "app/helpers.py",
+        line: 4,
+        message:
+          "new module is imported only by app/views.py and has no tests of its own; " +
+          "move its code into app/views.py",
+      },
+    ]);
+  });
+
+  test("[rules] ignore turns it off while the rules sharing its facts stay on", async () => {
+    const repo = await committedRepo({
+      ".maintainability.toml": '[rules]\nignore = ["MNT105"]\n[layers.app]\nfiles = ["src/**"]\n',
+      "src/main.ts": 'export const ROOT = "root";\nexport const MODE = "app";\n',
+    });
+    await writeFiles(repo, {
+      "src/foo.ts": 'export const FOO = "foo";\n',
+      "src/main.ts":
+        'import { FOO } from "./foo";\nexport const ROOT = FOO;\nexport const MODE = "app";\n',
+    });
+
+    const result = await runCheck(repo, ["--base", "HEAD"]);
+
+    expect(result.findings.map(({ code, path }) => [code, path])).toEqual([
+      ["MNT104", "src/foo.ts"],
+    ]);
+  });
+
+  test("a new TS component that one module imports fails", async () => {
+    const repo = await committedRepo({
+      ".maintainability.toml": ignoreSmall,
+      "src/main.tsx": 'export const ROOT = "root";\nexport const MODE = "app";\n',
+    });
+    await writeFiles(repo, {
+      "src/Bar.tsx": "export default function Bar() {\n  return <div />;\n}\n",
+      "src/Foo.tsx": [
+        'import Bar from "./Bar";',
+        "",
+        "export function Foo() {",
+        "  return <Bar />;",
+        "}",
+        "export const SIZE = 1;",
+        "",
+      ].join("\n"),
+      "src/main.tsx":
+        'import { Foo } from "./Foo";\nimport { SIZE } from "./Foo";\nexport const ROOT = Foo;\nexport const MODE = SIZE;\n',
+    });
+
+    const result = await runCheck(repo, ["--base", "HEAD"]);
+
+    expect(result.findings.filter(({ code }) => code === "MNT105")).toEqual([
+      {
+        code: "MNT105",
+        path: "src/Bar.tsx",
+        line: 1,
+        message:
+          "new module is imported only by src/Foo.tsx and has no tests of its own; " +
+          "move its code into src/Foo.tsx",
+      },
+      {
+        code: "MNT105",
+        path: "src/Foo.tsx",
+        line: 3,
+        message:
+          "new module is imported only by src/main.tsx and has no tests of its own; " +
+          "move its code into src/main.tsx",
+      },
+    ]);
+  });
+});

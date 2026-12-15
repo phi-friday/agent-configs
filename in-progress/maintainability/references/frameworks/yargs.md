@@ -15,7 +15,7 @@ the shared handler instead of writing its own.
 **Script support.** MNT101 (shared-prefix) reports sibling modules that share a
 first name segment (`detail-client.ts` beside `detail-model.ts`). MNT102
 (stutter) reports a module named after its own folder
-(`issue/issue-create.ts`). `[layers.*]` expresses the role order when the role
+(`foo/foo-create.ts`). `[layers.*]` expresses the role order when the role
 is the file name:
 
 ```toml

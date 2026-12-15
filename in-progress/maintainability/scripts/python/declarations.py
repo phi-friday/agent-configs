@@ -1,4 +1,4 @@
-"""Module-level names: MNT301 declarations, MNT304 shapes and MNT104 small modules.
+"""Module-level names: MNT301 declarations, MNT304 shapes and MNT104/MNT105 modules.
 
 The orchestrator judges all three from these facts: which names need one owner,
 which constants and functions share a shape, and whether a module is new (`--base`).
@@ -426,10 +426,10 @@ def _is_entry_script(state: FileState, module: ast.Module) -> bool:
     )
 
 
-class SmallModule(Rule):
-    """Records a module whose body defines at most one distinct public name.
+class PublicNames(Rule):
+    """Records the distinct public names a module body defines (MNT104, MNT105).
 
-    The record points at the first statement defining that name, where its noqa goes
+    The record points at the first statement defining one, where its noqa goes
     (decision 36), or at the first statement when there is none. Entry scripts are
     not modules other code imports, so they are left out: `__main__.py`, a `#!` line,
     or a module-level `if __name__ == "__main__":`.
@@ -437,15 +437,15 @@ class SmallModule(Rule):
 
     def visit_Module(self, node: ast.Module) -> None:
         """Reads the module body's definitions."""
-        if _is_entry_script(self.state, node):
+        if not {"MNT104", "MNT105"} & self.state.enabled or _is_entry_script(
+            self.state, node
+        ):
             return
         first: dict[str, ast.stmt] = {}
         for statement in node.body:
             for name in defined_names(statement):
                 if not name.startswith("_"):
                     first.setdefault(name, statement)
-                    if len(first) > 1:
-                        return
         anchor = next(iter(first.values()), node.body[0] if node.body else None)
         record: ModuleRecord = {
             "kind": "module",

@@ -3,6 +3,22 @@ import type { EngineFinding, NoqaRecord } from "./engines.ts";
 import type { Finding } from "./report.ts";
 import type { Settings } from "./settings.ts";
 
+/** Our noqa marker in a comment and its code list, which other tools' codes may share. */
+export const NOQA: RegExp =
+  /[Nn][Oo][Qq][Aa]\s*:\s*(?<codes>[A-Z]+\d+(?:\s*,\s*[A-Z]+\d+|\s+[A-Z]+\d+)*)/gu;
+const CODE = /[A-Z]+\d+/gu;
+
+/**
+ * The MNT codes a `NOQA` match lists; other tools' codes may share the list.
+ * @param match A match of `NOQA`.
+ * @returns The MNT codes.
+ */
+export function noqaCodes(match: RegExpMatchArray): string[] {
+  return [...(match.groups?.codes ?? "").matchAll(CODE)]
+    .map(([code]) => code)
+    .filter(code => code.startsWith("MNT"));
+}
+
 export interface NoqaResult {
   /** Findings no noqa suppresses. */
   kept: EngineFinding[];

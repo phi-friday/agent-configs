@@ -71,8 +71,8 @@ describe("configuration", () => {
         'unlayered-can-import = ["servce"]',
         "",
       ].join("\n"),
-      "app/routers/chat.py": "",
-      "app/services/chat.py": "",
+      "app/routers/foo.py": "",
+      "app/services/foo.py": "",
     });
 
     const result = await runCheck(repo);
@@ -125,7 +125,7 @@ describe("configuration", () => {
         'message = "hoist it"',
         "",
       ].join("\n"),
-      "app/routers/chat.py": "",
+      "app/routers/foo.py": "",
       "app/env.py": "",
     });
 
@@ -194,7 +194,7 @@ describe("configuration", () => {
         "",
       ].join("\n"),
       "app/models/user.py": "",
-      "app/routers/chat.py": "",
+      "app/routers/foo.py": "",
     });
 
     const result = await runCheck(repo);
@@ -250,7 +250,7 @@ describe("configuration", () => {
         'files = ["app/routrs/**", "app/routers/**"]',
         "",
       ].join("\n"),
-      "app/routers/chat.py": "",
+      "app/routers/foo.py": "",
       "app/generated/schema.py": "",
     });
 

@@ -14,8 +14,12 @@ interface CodeSpec {
     | "function-location"
     | "banned-api"
     | "module-level-only";
-  /** Test files are exempt: they may reach across layers, wrap, and set up inside functions. */
-  readonly testExempt?: true;
+  /**
+   * Test files are exempt: they may reach across layers, wrap, and set up inside functions.
+   * `test-modules`: only files named as tests (`test_*.py`, `conftest.py`, `*.test.ts`) are;
+   * helper modules in test folders are checked like any other.
+   */
+  readonly testExempt?: true | "test-modules";
   /** Judges what a change adds, so it runs only with `--base`. */
   readonly changeOnly?: true;
 }
@@ -30,7 +34,13 @@ const CODE_SPECS = {
   MNT101: { name: "shared-prefix", on: "default" },
   MNT102: { name: "stutter", on: "default" },
   MNT103: { name: "max-lines", on: "default" },
-  MNT104: { name: "small-module", on: "default", testExempt: true, changeOnly: true },
+  MNT104: { name: "small-module", on: "default", testExempt: "test-modules", changeOnly: true },
+  MNT105: {
+    name: "single-use-module",
+    on: "default",
+    testExempt: "test-modules",
+    changeOnly: true,
+  },
   MNT201: { name: "layer-boundary", on: "layers", testExempt: true },
   MNT202: { name: "import-private-name", on: "default" },
   MNT301: { name: "duplicate-declaration", on: "default" },
@@ -38,6 +48,8 @@ const CODE_SPECS = {
   MNT303: { name: "banned-api", on: "banned-api" },
   MNT304: { name: "duplicate-shape", on: "default" },
   MNT305: { name: "function-location", on: "function-location", testExempt: true },
+  MNT306: { name: "duplicate-css-value", on: "default" },
+  MNT307: { name: "duplicate-api-call", on: "default", testExempt: "test-modules" },
   MNT401: { name: "thin-wrapper", on: "default", testExempt: true },
   MNT402: { name: "module-level-only", on: "module-level-only", testExempt: true },
   MNT501: { name: "type-bypass", on: "default" },
@@ -45,6 +57,7 @@ const CODE_SPECS = {
   MNT601: { name: "new-table", changeOnly: true },
   MNT602: { name: "unused-column" },
   MNT603: { name: "multiple-revisions", changeOnly: true },
+  MNT701: { name: "removed-text-assertion", on: "default", changeOnly: true },
 } as const;
 
 export type Code = keyof typeof CODE_SPECS;
@@ -80,7 +93,12 @@ export const TABLE_CODES: ReadonlyMap<string, Code> = new Map(
 
 /** Rules test files are exempt from. */
 export const TEST_EXEMPT: ReadonlySet<string> = new Set(
-  codesWhere(rule => rule.testExempt === true)
+  codesWhere(rule => rule.testExempt !== undefined)
+);
+
+/** Of those, rules that still check helper modules in test folders. */
+export const TEST_MODULES_EXEMPT: ReadonlySet<string> = new Set(
+  codesWhere(rule => rule.testExempt === "test-modules")
 );
 
 /**

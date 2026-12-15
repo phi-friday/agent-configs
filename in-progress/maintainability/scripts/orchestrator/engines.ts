@@ -167,13 +167,38 @@ export interface CallRecord {
   argument: string | null;
 }
 
-/** A module with at most one public name; MNT104 reports it when the module is new. */
+/** A call that sends an HTTP request to a path written as a literal (MNT307). */
+export interface RequestRecord {
+  kind: "request";
+  file: string;
+  line: number;
+  span: [number, number];
+  /** The method the call is named for: `get`, `post`, `put`, `patch` or `delete`. */
+  method: string;
+  /** The first argument, a string that starts with `/`. */
+  path: string;
+}
+
+/** A module's distinct public names; MNT104 and MNT105 judge it when the module is new. */
 export interface ModuleRecord {
   kind: "module";
   file: string;
   line: number;
   span: [number, number];
   names: string[];
+}
+
+/**
+ * An assertion that a text is not shown (MNT701); the orchestrator reports it in a test when
+ * no other place in the repository holds the text.
+ */
+export interface AbsenceRecord {
+  kind: "absence";
+  file: string;
+  line: number;
+  span: [number, number];
+  /** The text, as the literal's value. */
+  text: string;
 }
 
 /** A class declaring `__tablename__`; MNT601 reports it when the table is new. */
@@ -229,7 +254,9 @@ export type EngineRecord =
   | FunctionRecord
   | ApiRecord
   | CallRecord
+  | RequestRecord
   | ModuleRecord
+  | AbsenceRecord
   | TableRecord
   | RevisionRecord
   | ColumnRecord
@@ -247,7 +274,9 @@ export interface Facts {
   functions: FunctionRecord[];
   apis: ApiRecord[];
   calls: CallRecord[];
+  requests: RequestRecord[];
   modules: ModuleRecord[];
+  absences: AbsenceRecord[];
   tables: TableRecord[];
   revisions: RevisionRecord[];
   columns: ColumnRecord[];
@@ -271,7 +300,9 @@ export function groupRecords(records: readonly EngineRecord[]): Facts {
     functions: [],
     apis: [],
     calls: [],
+    requests: [],
     modules: [],
+    absences: [],
     tables: [],
     revisions: [],
     columns: [],
@@ -319,8 +350,16 @@ export function groupRecords(records: readonly EngineRecord[]): Facts {
         facts.calls.push(record);
         break;
       }
+      case "request": {
+        facts.requests.push(record);
+        break;
+      }
       case "module": {
         facts.modules.push(record);
+        break;
+      }
+      case "absence": {
+        facts.absences.push(record);
         break;
       }
       case "table": {
@@ -413,7 +452,9 @@ const FIELDS: Fields = {
   function: { ...LOCATED, span: isSpan, extent: isSpan, name: isString },
   api: { ...LOCATED, span: isSpan, name: isString },
   call: { ...LOCATED, span: isSpan, name: isString, argument: isOptionalString },
+  request: { ...LOCATED, span: isSpan, method: isString, path: isString },
   module: { ...LOCATED, span: isSpan, names: isStringList },
+  absence: { ...LOCATED, span: isSpan, text: isString },
   table: { ...LOCATED, span: isSpan, name: isString, table: isString, at: isNumber },
   revision: { ...LOCATED, span: isSpan },
   column: { ...LOCATED, span: isSpan, name: isString, label: isString },

@@ -26,7 +26,7 @@ describe("MNT201 layer-boundary (python)", () => {
       "backend/foo/__init__.py": "",
       "backend/foo/routers/__init__.py": "",
       "backend/foo/routers/users.py": "ROUTER = 1\nNAMES = ('a', 'b')\n",
-      "backend/foo/routers/admin.py": "from foo.routers.users import ROUTER\n\nADMIN = ROUTER\n",
+      "backend/foo/routers/bar.py": "from foo.routers.users import ROUTER\n\nBAR = ROUTER\n",
       "backend/foo/services/__init__.py": "",
       "backend/foo/services/users.py": [
         "from foo.routers.users import ROUTER",

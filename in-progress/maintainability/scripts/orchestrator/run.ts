@@ -2,10 +2,18 @@ import { type FileChange, readChanges, resolveBase } from "./changes.ts";
 import { CHANGE_RULES } from "./codes.ts";
 import { readJsProperties, unusedColumns } from "./columns.ts";
 import { loadConfig, unmatchedGlobs } from "./config.ts";
-import { duplicateDeclarations, duplicateShapes, smallModules } from "./declarations.ts";
+import {
+  duplicateDeclarations,
+  duplicateShapes,
+  singleUseModules,
+  smallModules,
+} from "./declarations.ts";
+import { duplicateApiCalls } from "./endpoints.ts";
 import {
   type EngineFinding,
+  type Facts,
   groupRecords,
+  type ImportRecord,
   MIN_SHAPE_SIZE,
   type SpecifierRecord,
   type ValueRecord,
@@ -24,9 +32,10 @@ import {
 import { applyNoqa, FileIgnores } from "./noqa.ts";
 import { runOxlint, type TypeScriptRequest } from "./oxlint.ts";
 import { type PythonRequest, runPython } from "./python.ts";
+import { removedTextAssertions } from "./removal.ts";
 import { type Finding, frameworkDocs } from "./report.ts";
 import { readRuffConfig, type RuffConfig, sourceRoots, targetVersionFindings } from "./ruff.ts";
-import { multipleRevisions, newTables } from "./schema.ts";
+import { multipleRevisions, newTables, readBaseTables } from "./schema.ts";
 import {
   isChecked,
   isShapeIgnored,
@@ -36,6 +45,7 @@ import {
   type Settings,
 } from "./settings.ts";
 import { countLines, maxLines } from "./size.ts";
+import { duplicateCssValues } from "./styles.ts";
 
 export interface CheckOptions {
   /** `--config`: a config path instead of the default lookup. */
@@ -62,6 +72,8 @@ interface Repository {
   settings: Settings;
   layers: LayerMap;
   configPath: string | undefined;
+  /** The commit `--base` resolved to; undefined without `--base`. */
+  base: string | undefined;
   /** Changes since `--base`; undefined reports everything. */
   changes: ReadonlyMap<string, FileChange> | undefined;
   wholeFiles: boolean;
@@ -172,14 +184,42 @@ function located({ code, file, line, message }: EngineFinding): Finding {
 }
 
 /**
+ * Findings of the rules that judge what a change adds (MNT104, MNT105, MNT601, MNT603).
+ * @param repository The run's repository.
+ * @param facts The engines' records.
+ * @param imports Resolved imports of both languages.
+ * @param baseTables Table names of the base commit.
+ * @returns The findings; none without `--base`.
+ */
+function changeFindings(
+  repository: Repository,
+  facts: Facts,
+  imports: readonly ImportRecord[],
+  baseTables: ReadonlySet<string>
+): EngineFinding[] {
+  const { settings, changes } = repository;
+  if (changes === undefined) {
+    return [];
+  }
+  return [
+    ...(settings.codes.has("MNT104") ? smallModules(facts.modules, changes) : []),
+    ...(settings.codes.has("MNT105")
+      ? singleUseModules(facts.modules, imports, changes, file => isTestFile(settings, file))
+      : []),
+    ...newTables(facts.tables, changes, baseTables),
+    ...multipleRevisions(settings, facts.revisions, changes),
+  ];
+}
+
+/**
  * Runs the engines and every rule on a repository whose config is valid.
  * @param repository The repository and its settings.
  * @returns The findings that survive test exemptions, per-file-ignores and noqa.
  */
 async function runRules(repository: Repository): Promise<Finding[]> {
-  const { root, files, settings, layers, configPath } = repository;
+  const { root, files, settings, layers, configPath, base } = repository;
   const checked = files.filter(file => isChecked(settings, file));
-  const [python, typescript, counts, jsReads] = await Promise.all([
+  const [python, typescript, counts, jsReads, baseTables, styles] = await Promise.all([
     runPython(root, pythonRequest(repository, checked)),
     runOxlint(root, typeScriptRequest(repository, checked)),
     settings.codes.has("MNT103") && checked.some(file => languageOf(file) !== undefined)
@@ -188,13 +228,25 @@ async function runRules(repository: Repository): Promise<Finding[]> {
     settings.codes.has("MNT602") && checked.some(file => languageOf(file) === "javascript")
       ? readJsProperties(root)
       : [],
+    settings.codes.has("MNT601") && base !== undefined
+      ? readBaseTables(root, base, file => isChecked(settings, file))
+      : new Set<string>(),
+    // Always read, so a style sheet's noqa for a rule the config turns off is MNT001.
+    duplicateCssValues(
+      root,
+      checked.filter(file => !isTestFile(settings, file))
+    ),
   ]);
   const facts = groupRecords([...python, ...typescript]);
-  const [imports, targets] = await Promise.all([
-    settings.codes.has("MNT201")
+  const codes = engineCodes(repository);
+  const [imports, targets, absences] = await Promise.all([
+    codes.includes("MNT201") || codes.includes("MNT105")
       ? resolveSpecifiers(root, files, facts.specifiers).then(found => [...facts.imports, ...found])
       : [],
     valueTargets(root, files, facts.values),
+    codes.includes("MNT701") && base !== undefined
+      ? removedTextAssertions(root, base, facts.absences, file => isTestFile(settings, file))
+      : [],
   ]);
   const ignores = new FileIgnores(settings);
   const fileLevel = [
@@ -216,21 +268,23 @@ async function runRules(repository: Repository): Promise<Finding[]> {
     ...bannedApi(settings, facts.apis),
     ...moduleLevelOnly(settings, facts.calls),
     ...unusedColumns(settings, facts.columns, facts.reads, jsReads),
-    ...layerBoundary(settings, layers, imports),
-    ...(repository.changes === undefined
-      ? []
-      : [
-          ...smallModules(facts.modules, repository.changes),
-          ...newTables(facts.tables, repository.changes),
-          ...multipleRevisions(settings, facts.revisions, repository.changes),
-        ]),
+    ...(settings.codes.has("MNT306") ? styles.findings : []),
+    ...duplicateApiCalls(facts.requests, file => isTestExempt(settings, "MNT307", file)),
+    ...absences,
+    ...(settings.codes.has("MNT201") ? layerBoundary(settings, layers, imports) : []),
+    ...changeFindings(repository, facts, imports, baseTables),
   ].filter(
     finding =>
       !isTestExempt(settings, finding.code, finding.file) &&
       !ignores.ignores(finding.code, finding.file)
   );
   const unjudged = repository.changes === undefined ? CHANGE_RULES : new Set<string>();
-  const { kept, problems } = applyNoqa(judged, facts.noqa, settings.codes, unjudged);
+  const { kept, problems } = applyNoqa(
+    judged,
+    [...facts.noqa, ...styles.noqa],
+    settings.codes,
+    unjudged
+  );
   const statements = [
     ...kept,
     ...problems.filter(
@@ -260,14 +314,17 @@ async function runRules(repository: Repository): Promise<Finding[]> {
  */
 export async function check(cwd: string, options: CheckOptions): Promise<Report> {
   const root = await findRoot(cwd);
-  const [config, files, ruff, docs, changes] = await Promise.all([
+  const [config, files, ruff, docs, compared] = await Promise.all([
     loadConfig(root, options.config),
     listFiles(root),
     readRuffConfig(root),
     frameworkDocs(root),
     options.base === undefined
       ? undefined
-      : resolveBase(root, options.base).then(base => readChanges(root, base)),
+      : resolveBase(root, options.base).then(async base => ({
+          base,
+          changes: await readChanges(root, base),
+        })),
   ]);
   const settings = readSettings(config.raw);
   const layers = mapLayers(settings, files, config.path);
@@ -288,7 +345,8 @@ export async function check(cwd: string, options: CheckOptions): Promise<Report>
           settings,
           layers,
           configPath: config.path,
-          changes,
+          base: compared?.base,
+          changes: compared?.changes,
           wholeFiles: options.wholeFiles === true,
         });
   findings.sort(

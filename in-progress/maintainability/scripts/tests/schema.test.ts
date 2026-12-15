@@ -71,6 +71,53 @@ describe("MNT601 new-table", () => {
     ]);
   });
 
+  test("an existing table whose header line changed is not new", async () => {
+    const header = "class User(Base):  # noqa: MNT601 -- existing table\n";
+    const repo = await committedRepo({
+      ".maintainability.toml": '[rules]\nextend-select = ["MNT601"]\n',
+      "app/models.py": `class Base: ...\n\n\n${header}    __tablename__ = "users"\n`,
+    });
+    await writeFiles(repo, {
+      "app/models.py": `class Base: ...\n\n\n${model("Member", "users")}`,
+    });
+
+    const result = await runCheck(repo, ["--base", "HEAD"]);
+
+    expect(result.findings).toEqual([]);
+  });
+
+  test("a table moved to another module is not new", async () => {
+    const repo = await committedRepo({
+      ".maintainability.toml": '[rules]\nextend-select = ["MNT601"]\nignore = ["MNT104"]\n',
+      "app/models.py": `class Base: ...\n\n\n${model("User", "users")}`,
+    });
+    await writeFiles(repo, {
+      "app/models.py": "class Base: ...\n",
+      "app/users.py": `from app.models import Base\n\n\n${model("User", "users")}`,
+    });
+
+    const result = await runCheck(repo, ["--base", "HEAD"]);
+
+    expect(result.findings).toEqual([]);
+  });
+
+  test("a computed __tablename__ is new when its class lines changed", async () => {
+    const computed = 'class Base: ...\n\n\nPREFIX = "app_"\n\n\nclass User(Base):\n';
+    const repo = await committedRepo({
+      ".maintainability.toml": '[rules]\nextend-select = ["MNT601"]\n',
+      "app/models.py": `${computed}    __tablename__ = PREFIX + "users"\n`,
+    });
+    await writeFiles(repo, {
+      "app/models.py": `${computed}    __tablename__ = PREFIX + "members"\n`,
+    });
+
+    const result = await runCheck(repo, ["--base", "HEAD"]);
+
+    expect(result.findings.map(({ code, path, line }) => [code, path, line])).toEqual([
+      ["MNT601", "app/models.py", 7],
+    ]);
+  });
+
   test("does not run without --base", async () => {
     const repo = await addedTables();
 

@@ -6,13 +6,14 @@ reading audit; they do not replace it. They miss things and they misfire, so
 read the checklist letter of each code too (`checklist.md`).
 
 Languages: Py = Python, TS = TypeScript and JavaScript (`.ts`, `.tsx`, `.mts`,
-`.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`; `.d.ts` files are not checked).
+`.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`; `.d.ts` files are not checked), Style =
+SCSS and CSS (`.scss`, `.css`), which only MNT306 reads.
 
 ## Suppressions and config (MNT0xx)
 
 | Code | Name | Lang | Reports |
 | --- | --- | --- | --- |
-| MNT001 | unused-noqa | Py, TS | A noqa MNT code that suppressed nothing in this run, an unknown MNT code (`MNT999`), or a `[per-file-ignores]` entry that matches no file or suppresses nothing. Codes of rules that did not run because `--base` was not given (MNT104, MNT601, MNT603) are not judged. |
+| MNT001 | unused-noqa | Py, TS | A noqa MNT code that suppressed nothing in this run, an unknown MNT code (`MNT999`), or a `[per-file-ignores]` entry that matches no file or suppresses nothing. Codes of rules that did not run because `--base` was not given (MNT104, MNT105, MNT601, MNT603, MNT701) are not judged. |
 | MNT002 | invalid-config | all | The config cannot be trusted; nothing else runs. See `configuration.md`. |
 | MNT003 | syntax-error | Py, TS | A file the parser rejects. It is not checked further. |
 | MNT004 | misplaced-noqa | Py, TS | A noqa in a place `noqa.md` does not accept; it suppresses nothing. |
@@ -33,14 +34,15 @@ MNT003 off; a file that must not parse (a fixture) goes in
 | Code | Name | Lang | Reports |
 | --- | --- | --- | --- |
 | MNT101 | shared-prefix | Py, TS | Two or more sibling modules, folders counted, whose names share the first word: `detail_client.py` beside `detail_model.py`, `foo-bar-target.ts` beside `foo-bar-web-url.ts`. |
-| MNT102 | stutter | Py, TS | A module whose name is its folder's name or starts with it: `issue/issue.ts`, `issue/issue-create.ts`. |
+| MNT102 | stutter | Py, TS | A module whose name is its folder's name or starts with it: `foo/foo.ts`, `foo/foo-create.ts`. |
 | MNT103 | max-lines | Py, TS | A module longer than `[max-lines] max` (1000), tests included. |
 | MNT104 | small-module | Py, TS | A new module (with `--base`) whose public surface is one name or none. |
+| MNT105 | single-use-module | Py, TS | A new module (with `--base`) that exactly one production module imports and no test imports. |
 
 **MNT101.** A module and its test are one unit (`cache.py`, `test_cache.py`,
 `_cache.py`; `cache.ts`, `cache.test.ts`). A sibling folder is a unit too
-(`chat/ylw-dev-tools/` beside `chat/ylw-dev-command.ts`), and a folder and a
-module of one name (`issue.ts`, `issue/`) are one; the findings sit on the
+(`app/baz-tools/` beside `app/baz-command.ts`), and a folder and a
+module of one name (`foo.ts`, `foo/`) are one; the findings sit on the
 modules, so sibling folders with no module among them are not reported. Python modules whose first word is
 `init`, `main`, `conftest`, `test` or a number, and `index.*` in JS/TS, are not
 grouped. Fix: merge the siblings into one module, or move them into a package
@@ -49,7 +51,7 @@ Frontends often have a written threshold for grouping ("five files with one
 prefix"); set it for their folders with `[[shared-prefix]]`
 (`configuration.md`) and read checklist B.
 
-**MNT102.** Name the module by its role inside the package (`issue/create.ts`).
+**MNT102.** Name the module by its role inside the package (`foo/create.ts`).
 
 **MNT103.** Split by responsibility. A test file over the limit follows its
 module; when the module cannot split, split its tests by behavior inside the
@@ -71,7 +73,22 @@ export is the default one the tool reads. The finding sits on the one
 public definition, or on the first statement when there is none. Fix: move the
 code into the module that owns it. Keep a one-name module when it is a role
 module for one leaf (a command, a group catalog) or owns one concept used by
-several packages; say so in a noqa.
+several packages; say so in a noqa. In test folders only test modules
+(`test_*.py`, `*_test.py`, `conftest.py`, `*.test.*`, `*.spec.*`) are skipped;
+a helper beside them is checked like any module.
+
+**MNT105.** Checklist B: a helper module that only one module imports, and
+that has no tests of its own, merges into that module. Imports are resolved as
+for MNT201, type-only and dynamic ones included; a module importing it twice
+counts once. Not checked: what MNT104 leaves out (package markers, entry
+scripts, tool configs) and a TS module with `export *`; a module whose one
+importer is a package marker (`__init__.py`, `index.*`), which re-exports it
+to users the script cannot see. A helper in a test folder counts too: when one
+test module is its only importer, it merges into that test. A production module
+whose only importer is a test is not reported. The finding sits where MNT104's
+does. Fix: move the code into the importer. Keep it, with a noqa, when the project keeps one
+component or role per file by a written convention, or when the module owns a
+concept the importer only uses.
 
 ## Dependencies (MNT2xx)
 
@@ -100,6 +117,8 @@ API, or pin the reason in a noqa when the library offers no public path.
 | MNT303 | banned-api | Py, TS | A use of a `[[banned-api]]` name outside its `allow` files. |
 | MNT304 | duplicate-shape | Py, TS | Different names for the same value, function or type shape, or an inline copy of a named shape. |
 | MNT305 | function-location | Py, TS | A module-level function whose name matches `[[function-location]] names`, in the wrong file. |
+| MNT306 | duplicate-css-value | Style | A value written in two or more declarations of the repository's style sheets, or a copy of a value a `$variable` or custom property holds. |
+| MNT307 | duplicate-api-call | Py, TS | The same HTTP request (method and path) sent from two or more modules of the same language. |
 
 **MNT301.** Checked names: Python `class`, `def`, `type` aliases, and
 assignments to `UPPER_SNAKE`, `PascalCase` or a `lambda`; TypeScript
@@ -165,6 +184,35 @@ name means another role than the table's, such as a `render*` that fills a
 template instead of drawing output, rename it: one name, one meaning
 (checklist D).
 
+**MNT306.** Reads the style sheets that are checked and are not tests. Compared:
+each call of a function that states a value (`calc`, `cubic-bezier`, `rgb`,
+`color-mix`, `repeat`; not `var`, `env` or `url`), and the whole declaration
+value when it holds such a call. Both need a number or hex color and a size of
+at least 6, counted as in MNT304: a number or hex color counts two, a name,
+`$variable` or operator one, punctuation nothing. So `calc(1.25 / 0.875)` is
+compared and `scale(0.95)`, `minmax(0, 1fr)`, `#fff` and padding shorthands
+are not. Spacing does not matter; comments are skipped, `//` only in SCSS. A
+reported value covers the smaller ones inside it on the same declaration.
+When a `$variable` or custom property (`--name`) holds the value as its whole
+value, that declaration is the owner and the others are told to use it.
+Fix: declare the value once (a `$variable`, or a custom property on `:root`)
+and use the name. When two values only look alike today, keep both and say
+why in a noqa: `// noqa: MNT306 -- reason` in SCSS, `/* noqa: MNT306 --
+reason */` in CSS, at the end of a line of the declaration (`noqa.md`).
+
+**MNT307.** A call of a method named `get`, `post`, `put`, `patch` or
+`delete` whose first argument is a string literal starting with `/` (a TS
+template without `${}` counts) is a request. The query (`?limit=5`) is dropped
+before comparing. Not compared: a path of one segment (`/health`), a path with
+`:id` or `{id}`, a call that also passes an inline function (a route such as
+`app.get("/x", () => ...)`, or an `http.get` mock), a Python decorator
+(`@router.get("/x")`), and requests in test modules; a helper in a test folder
+is checked. Each copy parses the response on its own, so a change to the
+endpoint has to find every one. Fix: put the request and its response parsing
+in one function, in the module that owns that API's calls, and call it.
+Known false positive: an Express or Hono route whose handler is a name
+(`router.get("/a/b", handler)`) looks like a request.
+
 ## Functions (MNT4xx)
 
 | Code | Name | Lang | Reports |
@@ -229,7 +277,7 @@ see `frameworks/sqlalchemy.md` and `frameworks/alembic.md`.
 
 | Code | Name | Lang | Reports |
 | --- | --- | --- | --- |
-| MNT601 | new-table | Py | With `--base`: a class with `__tablename__` whose `__tablename__` line or class header changed (a rename is a new table). |
+| MNT601 | new-table | Py | With `--base`: a class whose string `__tablename__` no Python file of the base commit declares (a rename is a new table). |
 | MNT602 | unused-column | Py | A `Mapped[...]` column no code reads. With `--base`, only columns on changed lines. |
 | MNT603 | multiple-revisions | Py | With `--base`: two or more new Alembic revision modules; one finding on each `revision = ...` line. |
 
@@ -242,3 +290,35 @@ invisible: confirm before deleting a column, and ask the user.
 
 **MNT601, MNT603.** Each is a question for the user unless the change states
 why the table or the extra revision is needed.
+
+**MNT601.** The base's names come from its `__tablename__ = "..."` lines in
+the files the config checks, so a renamed class, an edited header comment or
+a table moved to another module is not new. A computed `__tablename__` (a
+name, an f-string) falls back to the lines: the module is new, or its class
+header or `__tablename__` line changed.
+
+## Removal (MNT7xx)
+
+| Code | Name | Lang | Reports |
+| --- | --- | --- | --- |
+| MNT701 | removed-text-assertion | TS | With `--base`: a test asserting that a text is absent, when a non-test file held the text at the base and no file holds it now outside such assertions. |
+
+**MNT701.** Checklist I: removing a feature leaves no test that only asserts
+it is gone. Code without the text cannot show it, so the assertion cannot
+fail. Assertions read: a Testing Library or Playwright query by text, role
+name, label, placeholder, display value, alt text, title or test id
+(`queryByText("x")`, `getByRole("button", { name: "x" })`, `getByLabel("x")`)
+under `.not.toBeInTheDocument()`, `.not.toBeVisible()`, `.not.toBeAttached()`,
+`.toBeNull()`, `.toBeHidden()`, `.toHaveCount(0)` or `.toHaveLength(0)`; and
+`.not.toHaveTextContent("x")`, `.not.toHaveText("x")`,
+`.not.toContainText("x")`. Only string literals are read: not regexes or
+template literals with substitutions. Every repository file counts, locale
+files included, outside the `.gitignore`. Only test files are reported, and
+an assertion that did not change is reported too, because the change that
+removed its text is what made it unable to fail. Not read: Python, and
+generic containment checks (`expect(html).not.toContain("x")`,
+`assert "x" not in body`), which also guard against leaks (a traceback in a
+response) that never had the text in the code; the search in checklist I finds
+those. A text built at run time from parts (a markdown link's label, a
+template) was never in a file as written, so it is not judged. Fix: delete the
+assertion; when the test checks nothing else, delete the test.

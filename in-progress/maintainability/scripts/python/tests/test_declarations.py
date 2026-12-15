@@ -53,7 +53,7 @@ def test_module_level_declarations_are_facts_marking_definitions_and_lambdas(
     ]
 
 
-def test_modules_with_at_most_one_public_name_are_facts(engine: Engine) -> None:
+def test_module_facts_list_distinct_public_names(engine: Engine) -> None:
     one = """\
         import os
         from typing import overload
@@ -82,10 +82,11 @@ def test_modules_with_at_most_one_public_name_are_facts(engine: Engine) -> None:
         ("app/empty.py", 1, (1, 1), []),
         ("app/none.py", 1, (1, 1), []),
         ("app/one.py", 7, (6, 7), ["load"]),
+        ("app/two.py", 1, (1, 1), ["A", "B"]),
     ]
 
 
-def test_entry_scripts_are_not_small_module_facts(engine: Engine) -> None:
+def test_entry_scripts_are_not_module_facts(engine: Engine) -> None:
     guarded = """\
         def main() -> None:
             print("run")

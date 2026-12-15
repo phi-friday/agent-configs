@@ -16,7 +16,8 @@ from pathlib import Path
 from .bypass import TypeBypass
 from .catches import ErrorMessageComparison
 from .comments import Comments, scan
-from .declarations import Declarations, SmallModule, Values
+from .declarations import Declarations, PublicNames, Values
+from .endpoints import ApiRequests
 from .imports import Imports
 from .modules import ModuleIndex
 from .names import ApiUse, ClassBases, Functions, ModuleLevelCalls
@@ -49,7 +50,8 @@ _RULES: tuple[tuple[type[Rule], str | None], ...] = (
     (Functions, "MNT305"),
     (ApiUse, "MNT303"),
     (ModuleLevelCalls, "MNT402"),
-    (SmallModule, "MNT104"),
+    (ApiRequests, "MNT307"),
+    (PublicNames, None),
     (Tables, "MNT601"),
     (Revisions, "MNT603"),
     (Columns, "MNT602"),

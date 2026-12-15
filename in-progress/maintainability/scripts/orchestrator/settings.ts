@@ -1,4 +1,12 @@
-import { type Code, DEFAULT_CODES, isCode, TABLE_CODES, TEST_EXEMPT } from "./codes.ts";
+import {
+  type Code,
+  DEFAULT_CODES,
+  isCode,
+  TABLE_CODES,
+  TEST_EXEMPT,
+  TEST_MODULES_EXEMPT,
+} from "./codes.ts";
+import { isTestModule } from "./layout.ts";
 import { isTable } from "./parsed.ts";
 
 /** Default `[max-lines] max`. */
@@ -214,7 +222,11 @@ export function readSettings(raw: Record<string, unknown>): Settings {
  * @returns True when the finding does not apply.
  */
 export function isTestExempt(settings: Settings, code: Code, file: string): boolean {
-  return TEST_EXEMPT.has(code) && isTestFile(settings, file);
+  return (
+    TEST_EXEMPT.has(code) &&
+    isTestFile(settings, file) &&
+    (!TEST_MODULES_EXEMPT.has(code) || isTestModule(file))
+  );
 }
 
 /**

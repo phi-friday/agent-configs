@@ -45,18 +45,18 @@ describe("MNT101 shared-prefix (typescript)", () => {
   test("counts a sibling folder as a unit; a folder and a module of one name are one", async () => {
     expect(
       await checkTs("MNT101", [
-        "src/chat/ylw-dev-command.ts",
-        "src/chat/ylw-dev-frontend-tools/index.ts",
-        "src/chat/ylw-dev-frontend-tools/tools.ts",
-        "src/chat/issue.ts",
-        "src/chat/issue/list.ts",
-        "src/chat/view.ts",
+        "src/app/baz-command.ts",
+        "src/app/baz-tools/index.ts",
+        "src/app/baz-tools/tools.ts",
+        "src/app/foo.ts",
+        "src/app/foo/list.ts",
+        "src/app/view.ts",
       ])
     ).toEqual([
       {
-        path: "src/chat/ylw-dev-command.ts",
+        path: "src/app/baz-command.ts",
         message:
-          'Sibling modules ylw-dev-command, ylw-dev-frontend-tools/ share the prefix "ylw-"; ' +
+          'Sibling modules baz-command, baz-tools/ share the prefix "baz-"; ' +
           "move them into a package named for their shared leading segments.",
       },
     ]);
@@ -129,18 +129,14 @@ describe("MNT101 group size by path ([[shared-prefix]])", () => {
       await reported(
         ["[[shared-prefix]]", 'files = ["src/**"]', "min-siblings = 3"],
         [
-          "src/chat/detail-header.ts",
-          "src/chat/detail-body.ts",
-          "src/chat/message-list.ts",
-          "src/chat/message-item.ts",
-          "src/chat/message-input.ts",
+          "src/app/detail-header.ts",
+          "src/app/detail-body.ts",
+          "src/app/message-list.ts",
+          "src/app/message-item.ts",
+          "src/app/message-input.ts",
         ]
       )
-    ).toEqual([
-      "src/chat/message-input.ts",
-      "src/chat/message-item.ts",
-      "src/chat/message-list.ts",
-    ]);
+    ).toEqual(["src/app/message-input.ts", "src/app/message-item.ts", "src/app/message-list.ts"]);
   });
 
   test("files no entry matches keep the default of two siblings", async () => {

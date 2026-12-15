@@ -166,6 +166,15 @@ export function spanOf(node: Node): [number, number] {
 }
 
 /**
+ * The property a non-computed member expression reads.
+ * @param node An expression.
+ * @returns `name` for `object.name`; undefined for anything else.
+ */
+export function propertyName(node: Node | null | undefined): string | undefined {
+  return node?.type === "MemberExpression" && !node.computed ? node.property.name : undefined;
+}
+
+/**
  * The text of a string literal, or of a template literal without substitutions.
  * @param node An expression.
  * @returns The text, or undefined when the value is computed.

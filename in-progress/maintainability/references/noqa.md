@@ -111,6 +111,26 @@ const raw = response as any; // oxlint-disable-line typescript/no-explicit-any /
 const raw = response as any; /* noqa: MNT501 -- reason */
 ```
 
+## Style sheets
+
+MNT306 reads SCSS and CSS. Put the noqa at the end of a line of the
+declaration, as the first thing in its comment: `//` in SCSS, `/* */` in CSS,
+which has no line comment.
+
+```scss
+.title {
+  line-height: calc(1.25 / 0.875); // noqa: MNT306 -- the vendor sheet's value
+}
+```
+
+```css
+.title {
+  line-height: calc(1.25 / 0.875); /* noqa: MNT306 -- the vendor sheet's value */
+}
+```
+
+A noqa on a line of its own is MNT004 here too.
+
 ## A comment that is itself the finding
 
 MNT501 reports `# type: ignore`, `# pyrefly: ignore`, `@ts-ignore`,

@@ -13,10 +13,12 @@ import { repoPath } from "../orchestrator/files.ts";
 import type { Affix } from "../orchestrator/names.ts";
 // oxlint-disable-next-line import/no-relative-parent-imports -- the shared guard for parsed values
 import { isStringList, isStringPairs } from "../orchestrator/parsed.ts";
+import { absenceAssertions } from "./absences.ts";
 import { typeBypass } from "./bypass.ts";
 import { errorMessageComparison } from "./catches.ts";
 import { noqaComments } from "./comments.ts";
-import { declarations, smallModule, values } from "./declarations.ts";
+import { declarations, publicNames, values } from "./declarations.ts";
+import { apiRequests } from "./endpoints.ts";
 import { importSpecifiers } from "./imports.ts";
 import { apiUse, classBases, functionNames, moduleLevelCalls } from "./names.ts";
 import type { Context, Node, Visitor } from "./tree.ts";
@@ -56,11 +58,13 @@ const RULES: readonly Rule[] = [
   importSpecifiers,
   declarations,
   values,
-  smallModule,
+  publicNames,
   classBases,
   functionNames,
   apiUse,
   moduleLevelCalls,
+  absenceAssertions,
+  apiRequests,
 ];
 
 function isOptions(value: unknown): value is Options {

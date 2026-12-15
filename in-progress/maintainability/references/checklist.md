@@ -69,7 +69,7 @@ never a module that holds one item.
 without limit; one-item modules make a reader open five files for one concept.
 Over-concentration, one module doing several roles, is a defect too.
 
-**Script.** MNT101, MNT102, MNT103, MNT104.
+**Script.** MNT101, MNT102, MNT103, MNT104, MNT105.
 
 **Check.**
 
@@ -230,7 +230,7 @@ owning module, and imported everywhere else. Search before writing a utility.
 **Why.** The function for a role usually exists already: find it instead of
 writing another, and never copy one. Copies drift.
 
-**Script.** MNT301, MNT303, MNT304.
+**Script.** MNT301, MNT303, MNT304, MNT306 (style sheets), MNT307 (HTTP requests).
 
 **Check.**
 
@@ -329,7 +329,8 @@ name=pending_since; rg -n "\.${name}\b|\[\"${name}\"\]|'${name}'" .
 change copies them as precedent. After a rebase, audit the newly arrived code
 for the violation you just fixed.
 
-**Script.** None.
+**Script.** MNT701 (only with `--base`: a test asserting that text the change
+removed is absent).
 
 **Check.**
 
