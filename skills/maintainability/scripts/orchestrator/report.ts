@@ -41,7 +41,7 @@ export function formatText(findings: readonly Finding[]): string {
   return `${lines.join("\n")}\nFound ${count}.\n`;
 }
 
-/** The skill's framework docs; each is named after the package it covers (decision 28). */
+/** The skill's framework docs; each is named after the package it covers. */
 const FRAMEWORKS = node_path.join(import.meta.dir, "..", "..", "references", "frameworks");
 
 /** The name at the start of a PEP 508 requirement such as `SQLAlchemy[asyncio]==2.1`. */

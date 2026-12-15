@@ -397,7 +397,7 @@ export async function duplicateCssValues(
         message:
           owner?.name === undefined
             ? `"${text}" is written ${copies.length} times in style files; ` +
-              "name it once as a $variable or custom property and use the name"
+              "name it once, as a $variable or a custom property the style lint accepts, and use the name"
             : `"${text}" copies ${owner.name} (${owner.file}:${owner.span[0]}); use the name`,
       }));
   });

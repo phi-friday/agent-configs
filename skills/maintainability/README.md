@@ -32,7 +32,7 @@ maintainability/
 └─ scripts/
    ├─ check.ts           entry point
    ├─ resolve.ts         TypeScript import resolution, run by check.ts
-   ├─ orchestrator/      bun: config, file rules, judging, --base, output
+   ├─ orchestrator/      bun: config, file rules, SCSS/CSS reader (MNT306), judging, --base, output
    ├─ python/            Python engine (stdlib ast)
    └─ oxlint/            TypeScript engine (one oxlint JS plugin rule)
 ```
@@ -52,7 +52,7 @@ maintainability/
 - `references/python.md`, `references/typescript.md`: Language conventions.
 - `references/frameworks/`: One file per package, listed by the script when
   the repository depends on it.
-- `scripts/check.ts`: Runs both engines, `rg` and `git` concurrently and
+- `scripts/check.ts`: Runs both engines, the style-sheet reader, `rg` and `git` concurrently and
   prints the findings.
 
 ## Requirements
@@ -102,7 +102,3 @@ Tool versions live only in `scripts/orchestrator/versions.ts`. After changing
 `OXLINT` there, run `bun run sync:oxlint` at the repository root: it installs
 the same oxlint as a dev dependency, which the plugin's types and the
 repository's lint come from. A test fails while the two differ.
-
-Design decisions are recorded outside the skill, in
-`maintainability-skill-decisions.md` and
-`maintainability-implementation-progress.md` at the repository root.

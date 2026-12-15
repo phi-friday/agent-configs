@@ -1,4 +1,4 @@
-import { ripgrep } from "./commands.ts";
+import { pathValues, ripgrep } from "./commands.ts";
 import { JS_DECLARATION_GLOB, JS_GLOB } from "./layout.ts";
 import type { Finding } from "./report.ts";
 
@@ -17,14 +17,7 @@ export async function countLines(root: string): Promise<Map<string, number>> {
     "",
     ...SOURCE_GLOBS.flatMap(glob => ["-g", glob]),
   ]);
-  const counts = new Map<string, number>();
-  for (const line of stdout.split("\n")) {
-    const separator = line.lastIndexOf(":");
-    if (separator > 0) {
-      counts.set(line.slice(0, separator), Number(line.slice(separator + 1)));
-    }
-  }
-  return counts;
+  return new Map(pathValues(stdout).map(([file, count]) => [file, Number(count)]));
 }
 
 /**

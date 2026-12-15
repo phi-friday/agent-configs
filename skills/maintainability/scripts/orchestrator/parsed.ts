@@ -6,6 +6,7 @@
  * @returns Whether `value` is a table.
  */
 export function isTable(value: unknown): value is Record<string, unknown> {
+  // noqa: MNT304 -- the skill imports nothing outside its own folder
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 

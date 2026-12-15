@@ -142,7 +142,7 @@ own, the next statement. Put our noqa at the end of that statement's line.
 
 - **Python (ruff)**: add `"MNT"` to `external` under `[lint]`, so ruff does not
   report our codes as unknown (RUF102). Keep existing entries:
-  `external = ["AGT", "MNT"]`. flake8 needs nothing.
+  `external = ["FOO", "MNT"]`. flake8 needs nothing.
 - **TypeScript (oxlint)**: nothing by default; oxlint does not read `noqa`. A
   repository that turns on `no-inline-comments` or `capitalized-comments`
   exempts ours:

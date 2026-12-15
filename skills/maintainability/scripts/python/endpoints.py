@@ -6,7 +6,7 @@ Which requests repeat across modules is the orchestrator's to know.
 import ast
 from typing import TYPE_CHECKING
 
-from .walker import FileState, Rule
+from .walker import FileState, Rule, first_string
 
 if TYPE_CHECKING:
     from .records import RequestRecord
@@ -46,15 +46,10 @@ class ApiRequests(Rule):  # noqa: MNT104, MNT105 -- one rule's visitor; run.py l
             id(node) in self._decorators
             or not isinstance(node.func, ast.Attribute)
             or node.func.attr not in _METHODS
-            or not node.args
         ):
             return
-        path = node.args[0]
-        if not (
-            isinstance(path, ast.Constant)
-            and isinstance(path.value, str)
-            and path.value.startswith("/")
-        ):
+        path = first_string(node)
+        if path is None or not path.startswith("/"):
             return
         record: RequestRecord = {
             "kind": "request",
@@ -62,6 +57,6 @@ class ApiRequests(Rule):  # noqa: MNT104, MNT105 -- one rule's visitor; run.py l
             "line": node.lineno,
             "span": self.state.span(),
             "method": node.func.attr,
-            "path": path.value,
+            "path": path,
         }
         self.state.records.append(record)

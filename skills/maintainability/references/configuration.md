@@ -39,7 +39,7 @@ does not say what it means mislead:
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `include` | every file | Files the rules report on. The file list is `rg --files`: `.gitignore` and hidden paths are skipped. |
-| `exclude` | none | Files no rule reports on (generated code, vendored bundles). Imports into them still resolve. |
+| `exclude` | none | Files no rule reports on (generated code, vendored bundles). Imports into them still resolve; reads in them do not count for MNT602. |
 | `tests` | none | Test files. MNT201, MNT302, MNT305, MNT306, MNT401, MNT402 and MNT502 skip them. MNT104, MNT105 and MNT307 skip only test modules (`test_*.py`, `*_test.py`, `conftest.py`, `*.test.*`, `*.spec.*`), not the helpers beside them. MNT701 checks only them; the other rules check them. |
 
 ### `[rules]`
@@ -175,7 +175,8 @@ module level.
 
 ### `[alembic]`
 
-`version-locations` (globs): the revision modules MNT603 counts. Without it,
+`version-locations` (globs): the revision modules MNT603 counts; reads in them
+do not count for MNT602. Without it,
 every module that assigns both `revision` and `down_revision` counts.
 
 ## A full example
@@ -236,6 +237,3 @@ message = "build fixed-shape statements once at module level"
 [alembic]
 version-locations = ["backend/migrations/versions/**"]
 ```
-
-`scripts/tests/fixtures/` holds the configs of two real repositories, one
-Python with a React frontend and one TypeScript CLI, as further examples.

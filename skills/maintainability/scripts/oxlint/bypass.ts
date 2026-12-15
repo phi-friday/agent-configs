@@ -38,7 +38,7 @@ function assertion(state: FileState, node: NodeOf<"TSAsExpression" | "TSTypeAsse
 
 /**
  * A suppression comment belongs to the statement it covers, the one starting after it; its
- * noqa goes there (decision 35).
+ * noqa goes there.
  * @param state The file being walked.
  * @param comment A `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck` comment.
  */

@@ -5,9 +5,11 @@ import type { EngineFinding, RevisionRecord, TableRecord } from "./engines.ts";
 import { compare } from "./files.ts";
 import type { Settings } from "./settings.ts";
 
+/** A quoted table name without escapes; group 2 is the name. */
+const QUOTED = String.raw`(["'])([^"'\\]+)\1`;
 /** A string `__tablename__`, as the engine writes it (`ast.unparse`) or as source states it. */
-const STRING_NAME = /^(["'])([^"'\\]+)\1$/u;
-const BASE_NAME = /__tablename__\s*=\s*(["'])([^"'\\]+)\1/u;
+const STRING_NAME = new RegExp(`^${QUOTED}$`, "u");
+const BASE_NAME = new RegExp(String.raw`__tablename__\s*=\s*${QUOTED}`, "u");
 
 /**
  * Table names the base commit's Python files declare as string `__tablename__` values.
@@ -21,11 +23,9 @@ export async function readBaseTables(
   base: string,
   isChecked: (file: string) => boolean
 ): Promise<Set<string>> {
-  const stdout = await grepCommit(root, base, ["-E", "--no-color", "__tablename__[[:space:]]*="]);
+  const matches = await grepCommit(root, base, ["-E", "__tablename__[[:space:]]*="]);
   const names = new Set<string>();
-  for (const line of stdout.split("\n")) {
-    const [location = "", text = ""] = line.split("\0");
-    const file = location.slice(base.length + 1);
+  for (const { file, text } of matches) {
     const name = BASE_NAME.exec(text)?.[2];
     if (name !== undefined && file.endsWith(".py") && isChecked(file)) {
       names.add(name);

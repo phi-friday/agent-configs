@@ -4,7 +4,7 @@ import { readJsProperties, unusedColumns } from "./columns.ts";
 import { loadConfig, unmatchedGlobs } from "./config.ts";
 import {
   duplicateDeclarations,
-  duplicateShapes,
+  oneComponentPerFile,
   singleUseModules,
   smallModules,
 } from "./declarations.ts";
@@ -18,8 +18,8 @@ import {
   type SpecifierRecord,
   type ValueRecord,
 } from "./engines.ts";
-import { compare, findRoot, listFiles } from "./files.ts";
-import { layerBoundary, type LayerMap, mapLayers, resolveSpecifiers } from "./layers.ts";
+import { compare, findRoot, listFiles, resolveSpecifiers } from "./files.ts";
+import { layerBoundary, type LayerMap, mapLayers } from "./layers.ts";
 import { languageOf, sharedPrefix, stutter } from "./layout.ts";
 import {
   type Affix,
@@ -44,6 +44,7 @@ import {
   readSettings,
   type Settings,
 } from "./settings.ts";
+import { duplicateShapes } from "./shapes.ts";
 import { countLines, maxLines } from "./size.ts";
 import { duplicateCssValues } from "./styles.ts";
 
@@ -57,7 +58,7 @@ export interface CheckOptions {
 }
 
 export interface Report {
-  /** Framework docs the repository's dependencies call for (decision 28). */
+  /** Framework docs the repository's dependencies call for. */
   docs: string[];
   /** Every finding, in path, line and code order. */
   findings: Finding[];
@@ -72,10 +73,8 @@ interface Repository {
   settings: Settings;
   layers: LayerMap;
   configPath: string | undefined;
-  /** The commit `--base` resolved to; undefined without `--base`. */
-  base: string | undefined;
-  /** Changes since `--base`; undefined reports everything. */
-  changes: ReadonlyMap<string, FileChange> | undefined;
+  /** With `--base`: the commit it resolved to and what changed since; undefined reports all. */
+  compared: { base: string; changes: ReadonlyMap<string, FileChange> } | undefined;
   wholeFiles: boolean;
 }
 
@@ -89,11 +88,11 @@ interface Repository {
  * @returns True when the finding is reported.
  */
 function inScope(repository: Repository, file: string, span?: readonly [number, number]): boolean {
-  const { changes, wholeFiles } = repository;
-  if (changes === undefined) {
+  const { compared, wholeFiles } = repository;
+  if (compared === undefined) {
     return true;
   }
-  const change = changes.get(file);
+  const change = compared.changes.get(file);
   if (change === undefined) {
     return false;
   }
@@ -115,8 +114,8 @@ function inScope(repository: Repository, file: string, span?: readonly [number, 
  * @returns The codes.
  */
 function engineCodes(repository: Repository): string[] {
-  const { settings, changes } = repository;
-  return [...settings.codes].filter(code => changes !== undefined || !CHANGE_RULES.has(code));
+  const { settings, compared } = repository;
+  return [...settings.codes].filter(code => compared !== undefined || !CHANGE_RULES.has(code));
 }
 
 /**
@@ -183,28 +182,65 @@ function located({ code, file, line, message }: EngineFinding): Finding {
   return { code, path: file, line, message };
 }
 
+/** What the change rules read besides the engines' records. */
+interface ChangeInputs {
+  /** Table names of the base commit (MNT601). */
+  baseTables: ReadonlySet<string>;
+  /** Whether the repository's lint keeps one React component per file (MNT104, MNT105). */
+  oneComponent: boolean;
+}
+
+/**
+ * Reads what the change rules need from git and the repository's lint configs.
+ * @param repository The run's repository.
+ * @returns The inputs; empty without `--base`, when no change rule runs.
+ */
+async function readChangeInputs(repository: Repository): Promise<ChangeInputs> {
+  const { root, settings, compared } = repository;
+  if (compared === undefined) {
+    return { baseTables: new Set(), oneComponent: false };
+  }
+  const [baseTables, oneComponent] = await Promise.all([
+    settings.codes.has("MNT601")
+      ? readBaseTables(root, compared.base, file => isChecked(settings, file))
+      : new Set<string>(),
+    settings.codes.has("MNT104") || settings.codes.has("MNT105")
+      ? oneComponentPerFile(root)
+      : false,
+  ]);
+  return { baseTables, oneComponent };
+}
+
 /**
  * Findings of the rules that judge what a change adds (MNT104, MNT105, MNT601, MNT603).
  * @param repository The run's repository.
  * @param facts The engines' records.
  * @param imports Resolved imports of both languages.
- * @param baseTables Table names of the base commit.
+ * @param inputs What `readChangeInputs` read.
  * @returns The findings; none without `--base`.
  */
 function changeFindings(
   repository: Repository,
   facts: Facts,
   imports: readonly ImportRecord[],
-  baseTables: ReadonlySet<string>
+  inputs: ChangeInputs
 ): EngineFinding[] {
-  const { settings, changes } = repository;
-  if (changes === undefined) {
+  const { settings, compared } = repository;
+  if (compared === undefined) {
     return [];
   }
+  const { changes } = compared;
+  const { baseTables, oneComponent } = inputs;
   return [
-    ...(settings.codes.has("MNT104") ? smallModules(facts.modules, changes) : []),
+    ...(settings.codes.has("MNT104") ? smallModules(facts.modules, changes, oneComponent) : []),
     ...(settings.codes.has("MNT105")
-      ? singleUseModules(facts.modules, imports, changes, file => isTestFile(settings, file))
+      ? singleUseModules(
+          facts.modules,
+          imports,
+          changes,
+          file => isTestFile(settings, file),
+          oneComponent
+        )
       : []),
     ...newTables(facts.tables, changes, baseTables),
     ...multipleRevisions(settings, facts.revisions, changes),
@@ -217,9 +253,9 @@ function changeFindings(
  * @returns The findings that survive test exemptions, per-file-ignores and noqa.
  */
 async function runRules(repository: Repository): Promise<Finding[]> {
-  const { root, files, settings, layers, configPath, base } = repository;
+  const { root, files, settings, layers, configPath, compared } = repository;
   const checked = files.filter(file => isChecked(settings, file));
-  const [python, typescript, counts, jsReads, baseTables, styles] = await Promise.all([
+  const [python, typescript, counts, jsReads, changeInputs, styles] = await Promise.all([
     runPython(root, pythonRequest(repository, checked)),
     runOxlint(root, typeScriptRequest(repository, checked)),
     settings.codes.has("MNT103") && checked.some(file => languageOf(file) !== undefined)
@@ -228,9 +264,7 @@ async function runRules(repository: Repository): Promise<Finding[]> {
     settings.codes.has("MNT602") && checked.some(file => languageOf(file) === "javascript")
       ? readJsProperties(root)
       : [],
-    settings.codes.has("MNT601") && base !== undefined
-      ? readBaseTables(root, base, file => isChecked(settings, file))
-      : new Set<string>(),
+    readChangeInputs(repository),
     // Always read, so a style sheet's noqa for a rule the config turns off is MNT001.
     duplicateCssValues(
       root,
@@ -244,8 +278,10 @@ async function runRules(repository: Repository): Promise<Finding[]> {
       ? resolveSpecifiers(root, files, facts.specifiers).then(found => [...facts.imports, ...found])
       : [],
     valueTargets(root, files, facts.values),
-    codes.includes("MNT701") && base !== undefined
-      ? removedTextAssertions(root, base, facts.absences, file => isTestFile(settings, file))
+    settings.codes.has("MNT701") && compared !== undefined
+      ? removedTextAssertions(root, compared.base, facts.absences, file =>
+          isTestFile(settings, file)
+        )
       : [],
   ]);
   const ignores = new FileIgnores(settings);
@@ -272,13 +308,13 @@ async function runRules(repository: Repository): Promise<Finding[]> {
     ...duplicateApiCalls(facts.requests, file => isTestExempt(settings, "MNT307", file)),
     ...absences,
     ...(settings.codes.has("MNT201") ? layerBoundary(settings, layers, imports) : []),
-    ...changeFindings(repository, facts, imports, baseTables),
+    ...changeFindings(repository, facts, imports, changeInputs),
   ].filter(
     finding =>
       !isTestExempt(settings, finding.code, finding.file) &&
       !ignores.ignores(finding.code, finding.file)
   );
-  const unjudged = repository.changes === undefined ? CHANGE_RULES : new Set<string>();
+  const unjudged = compared === undefined ? CHANGE_RULES : new Set<string>();
   const { kept, problems } = applyNoqa(
     judged,
     [...facts.noqa, ...styles.noqa],
@@ -345,8 +381,7 @@ export async function check(cwd: string, options: CheckOptions): Promise<Report>
           settings,
           layers,
           configPath: config.path,
-          base: compared?.base,
-          changes: compared?.changes,
+          compared,
           wholeFiles: options.wholeFiles === true,
         });
   findings.sort(

@@ -1,3 +1,5 @@
+import node_path from "node:path";
+
 import {
   type Code,
   DEFAULT_CODES,
@@ -6,7 +8,6 @@ import {
   TEST_EXEMPT,
   TEST_MODULES_EXEMPT,
 } from "./codes.ts";
-import { isTestModule } from "./layout.ts";
 import { isTable } from "./parsed.ts";
 
 /** Default `[max-lines] max`. */
@@ -47,7 +48,7 @@ export interface Settings {
   sharedPrefix: readonly SharedPrefix[];
   /** `[per-file-ignores]`, in file order. */
   perFileIgnores: readonly FileIgnore[];
-  /** `[alembic] version-locations` (MNT603); undefined counts any revision module. */
+  /** `[alembic] version-locations` (MNT602, MNT603); undefined counts any revision module. */
   versionLocations: readonly Bun.Glob[] | undefined;
 }
 
@@ -238,6 +239,19 @@ export function isTestExempt(settings: Settings, code: Code, file: string): bool
 export function isShapeIgnored(settings: Settings, name: string): boolean {
   const bare = name.replace(/^_+/u, "");
   return settings.shapeIgnoreNames.some(glob => glob.match(bare));
+}
+
+/** File names of test modules and pytest's fixture module; other files in test folders are helpers. */
+const TEST_MODULE = /(?:^test_.*\.py|_test\.py|^conftest\.py|\.(?:test|spec)\.[cm]?[jt]sx?)$/u;
+
+/**
+ * Whether a file is named as a test module: `test_*.py`, `*_test.py`, `conftest.py`,
+ * `*.test.ts`, `*.spec.ts`.
+ * @param file A repository file.
+ * @returns True for test modules; false for helpers beside them.
+ */
+export function isTestModule(file: string): boolean {
+  return TEST_MODULE.test(node_path.posix.basename(file));
 }
 
 /**

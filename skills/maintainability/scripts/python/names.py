@@ -1,19 +1,19 @@
 """Name facts: class bases, module-level functions, banned-api uses and calls.
 
 They feed MNT302, MNT305, MNT303 and MNT402. Names resolve through the file's
-imports (decision 30); the orchestrator matches the config's globs against them.
+imports; the orchestrator matches the config's globs against them.
 """
 
 import ast
 from typing import TYPE_CHECKING, override
 
-from .walker import Rule, statement_extent
+from .walker import Rule, first_string, statement_extent
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from .records import ApiRecord, CallRecord, ClassRecord, FunctionRecord
-    from .walker import Affix, FileState
+    from .walker import Affix, FileState, Function
 
 
 def _passes(name: str, affixes: Sequence[Affix]) -> bool:
@@ -23,19 +23,10 @@ def _passes(name: str, affixes: Sequence[Affix]) -> bool:
     )
 
 
-def _first_string(node: ast.Call) -> str | None:
-    """The first positional argument, when it is a string literal."""
-    if node.args:
-        first = node.args[0]
-        if isinstance(first, ast.Constant) and isinstance(first.value, str):
-            return first.value
-    return None
-
-
 class ClassBases(Rule):
     """Records each public class with a base the config's `extends` could match.
 
-    Private classes (`_Name`) are not placed (decision 30). A subscripted base such as
+    Private classes (`_Name`) are not placed. A subscripted base such as
     `RootModel[int]` counts as the class it subscripts; bases that are not names, such
     as calls, are left out.
     """
@@ -79,7 +70,7 @@ class Functions(Rule):
         """An `async def` at module level."""
         self._record(node)
 
-    def _record(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+    def _record(self, node: Function) -> None:
         # The Scope rule has pushed the node itself: one scope means module level.
         if len(self.state.scopes) != 1:
             return
@@ -159,7 +150,7 @@ class _Callers(ast.NodeVisitor):
             self.visit(node)
         self._context = outer
 
-    def _function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+    def _function(self, node: Function) -> None:
         defaults = [item for item in node.args.kw_defaults if item is not None]
         for item in (*node.decorator_list, *node.args.defaults, *defaults):
             self.visit(item)
@@ -264,7 +255,7 @@ class ModuleLevelCalls(Rule):
             "line": node.lineno,
             "span": self.state.span(),
             "name": name,
-            "argument": _first_string(node),
+            "argument": first_string(node),
         }
         # The module-level function whose own body makes the call, outside any lambda.
         owner = scopes[0] if len(scopes) == 1 and not self._lambdas else None

@@ -19,11 +19,11 @@ export interface NoqaRecord {
   file: string;
   line: number;
   codes: string[];
-  /** Decision 17 does not accept its position: it suppresses nothing and is MNT004. */
+  /** `noqa.md` does not accept its position: it suppresses nothing and is MNT004. */
   misplaced: boolean;
 }
 
-/** An import that resolves to a repository file; MNT201 is judged from these. */
+/** An import that resolves to a repository file; MNT105 and MNT201 are judged from these. */
 export interface ImportRecord {
   kind: "import";
   file: string;
@@ -35,7 +35,10 @@ export interface ImportRecord {
   target: string;
 }
 
-/** A static JS/TS import specifier, not yet resolved; the orchestrator resolves it (MNT201). */
+/**
+ * A static JS/TS import specifier, not yet resolved; the orchestrator resolves it (MNT105,
+ * MNT201).
+ */
 export interface SpecifierRecord {
   kind: "specifier";
   file: string;
@@ -393,7 +396,7 @@ const isNumber: Check = value => typeof value === "number";
 const isSpan: Check = value =>
   Array.isArray(value) && value.length === 2 && value.every(item => isNumber(item));
 const isBoolean: Check = value => typeof value === "boolean";
-const isOptionalString: Check = value => value === null || isString(value);
+const isNullableString: Check = value => value === null || isString(value);
 const isOptionalSpan: Check = value => value === undefined || isSpan(value);
 const LOCATED = { file: isString, line: isNumber };
 const isForm: Check = value => value === "value" || value === "function" || value === "type";
@@ -451,7 +454,7 @@ const FIELDS: Fields = {
   class: { ...LOCATED, span: isSpan, extent: isSpan, name: isString, bases: isStringList },
   function: { ...LOCATED, span: isSpan, extent: isSpan, name: isString },
   api: { ...LOCATED, span: isSpan, name: isString },
-  call: { ...LOCATED, span: isSpan, name: isString, argument: isOptionalString },
+  call: { ...LOCATED, span: isSpan, name: isString, argument: isNullableString },
   request: { ...LOCATED, span: isSpan, method: isString, path: isString },
   module: { ...LOCATED, span: isSpan, names: isStringList },
   absence: { ...LOCATED, span: isSpan, text: isString },

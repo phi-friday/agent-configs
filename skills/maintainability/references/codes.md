@@ -7,16 +7,17 @@ read the checklist letter of each code too (`checklist.md`).
 
 Languages: Py = Python, TS = TypeScript and JavaScript (`.ts`, `.tsx`, `.mts`,
 `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`; `.d.ts` files are not checked), Style =
-SCSS and CSS (`.scss`, `.css`), which only MNT306 reads.
+SCSS and CSS (`.scss`, `.css`), which MNT306 reads, and MNT001 and MNT004 for
+their noqa comments.
 
 ## Suppressions and config (MNT0xx)
 
 | Code | Name | Lang | Reports |
 | --- | --- | --- | --- |
-| MNT001 | unused-noqa | Py, TS | A noqa MNT code that suppressed nothing in this run, an unknown MNT code (`MNT999`), or a `[per-file-ignores]` entry that matches no file or suppresses nothing. Codes of rules that did not run because `--base` was not given (MNT104, MNT105, MNT601, MNT603, MNT701) are not judged. |
+| MNT001 | unused-noqa | Py, TS, Style | A noqa MNT code that suppressed nothing in this run, an unknown MNT code (`MNT999`), or a `[per-file-ignores]` entry that matches no file or suppresses nothing. Codes of rules that did not run because `--base` was not given (MNT104, MNT105, MNT601, MNT603, MNT701) are not judged. |
 | MNT002 | invalid-config | all | The config cannot be trusted; nothing else runs. See `configuration.md`. |
 | MNT003 | syntax-error | Py, TS | A file the parser rejects. It is not checked further. |
-| MNT004 | misplaced-noqa | Py, TS | A noqa in a place `noqa.md` does not accept; it suppresses nothing. |
+| MNT004 | misplaced-noqa | Py, TS, Style | A noqa in a place `noqa.md` does not accept; it suppresses nothing. |
 
 **MNT001.** Delete the code from the noqa, or the entry from the config. A
 noqa for a rule turned off in the config is dead too.
@@ -68,14 +69,18 @@ names (`export *` is not checked). `@overload` and TS overloads of one name coun
 Not checked: `__init__.py` and `index.*`; entry scripts (`__main__.py`, a file
 that starts with `#!`, a Python module with a module-level
 `if __name__ == "__main__":`, a JS/TS module with a top-level
-`if (import.meta.main)`); and JS/TS tool configs (`*.config.*`) whose only
-export is the default one the tool reads. The finding sits on the one
+`if (import.meta.main)`); JS/TS tool configs (`*.config.*`) whose only
+export is the default one the tool reads; and, when a lint config in the
+repository (`oxlint.config.*`, `.oxlintrc*`, `eslint.config.*`, `.eslintrc*`)
+turns on `react/no-multi-comp`, a `.tsx` or `.jsx` module that exports a
+component (a PascalCase or default export): one component per file leaves it
+nowhere to go. The finding sits on the one
 public definition, or on the first statement when there is none. Fix: move the
 code into the module that owns it. Keep a one-name module when it is a role
 module for one leaf (a command, a group catalog) or owns one concept used by
-several packages; say so in a noqa. In test folders only test modules
-(`test_*.py`, `*_test.py`, `conftest.py`, `*.test.*`, `*.spec.*`) are skipped;
-a helper beside them is checked like any module.
+several packages; say so in a noqa. Of the files `[files] tests` matches, only
+test modules (`test_*.py`, `*_test.py`, `conftest.py`, `*.test.*`, `*.spec.*`)
+are skipped; a helper beside them is checked like any module.
 
 **MNT105.** Checklist B: a helper module that only one module imports, and
 that has no tests of its own, merges into that module. Imports are resolved as
@@ -83,12 +88,14 @@ for MNT201, type-only and dynamic ones included; a module importing it twice
 counts once. Not checked: what MNT104 leaves out (package markers, entry
 scripts, tool configs) and a TS module with `export *`; a module whose one
 importer is a package marker (`__init__.py`, `index.*`), which re-exports it
-to users the script cannot see. A helper in a test folder counts too: when one
-test module is its only importer, it merges into that test. A production module
+to users the script cannot see; and, under `react/no-multi-comp`, a component
+module whose importer exports a component too (a component module imported by
+a module without one is still reported). A helper among `[files] tests` counts too: when
+one test module is its only importer, it merges into that test. A production module
 whose only importer is a test is not reported. The finding sits where MNT104's
-does. Fix: move the code into the importer. Keep it, with a noqa, when the project keeps one
-component or role per file by a written convention, or when the module owns a
-concept the importer only uses.
+does. Fix: move the code into the importer. Keep it, with a noqa, when the
+project keeps one role per file by a written convention no lint rule states,
+or when the module owns a concept the importer only uses.
 
 ## Dependencies (MNT2xx)
 
@@ -196,7 +203,11 @@ reported value covers the smaller ones inside it on the same declaration.
 When a `$variable` or custom property (`--name`) holds the value as its whole
 value, that declaration is the owner and the others are told to use it.
 Fix: declare the value once (a `$variable`, or a custom property on `:root`)
-and use the name. When two values only look alike today, keep both and say
+and use the name. A custom property's name must pass the repository's style
+lint as well: stylelint-config-standard's `custom-property-pattern` accepts
+kebab-case only, in declarations and in `var()`, so Tailwind v4's theme names
+(`--text-sm--line-height`) fail it. In SCSS a `$variable` avoids the question;
+in CSS pick a kebab-case name, or ask before changing the lint config. When two values only look alike today, keep both and say
 why in a noqa: `// noqa: MNT306 -- reason` in SCSS, `/* noqa: MNT306 --
 reason */` in CSS, at the end of a line of the declaration (`noqa.md`).
 
@@ -206,8 +217,8 @@ template without `${}` counts) is a request. The query (`?limit=5`) is dropped
 before comparing. Not compared: a path of one segment (`/health`), a path with
 `:id` or `{id}`, a call that also passes an inline function (a route such as
 `app.get("/x", () => ...)`, or an `http.get` mock), a Python decorator
-(`@router.get("/x")`), and requests in test modules; a helper in a test folder
-is checked. Each copy parses the response on its own, so a change to the
+(`@router.get("/x")`), and requests in test modules that `[files] tests`
+matches; a helper there is checked. Each copy parses the response on its own, so a change to the
 endpoint has to find every one. Fix: put the request and its response parsing
 in one function, in the module that owns that API's calls, and call it.
 Known false positive: an Express or Hono route whose handler is a name
@@ -285,7 +296,8 @@ see `frameworks/sqlalchemy.md` and `frameworks/alembic.md`.
 anywhere in the repository. Not reads: assignment, deletion or loop targets;
 copying into a same-named field (`x=row.x`, `{"x": row.x}`); inside the module
 that declares the column, anything but `self.x` and `cls.x`; reads in test
-files and in the files `[alembic] version-locations` matches. Indirect reads (`model_validate`, serializers) are
+files, in files `[files] include` and `exclude` leave out, and in the files
+`[alembic] version-locations` matches. Indirect reads (`model_validate`, serializers) are
 invisible: confirm before deleting a column, and ask the user.
 
 **MNT601, MNT603.** Each is a question for the user unless the change states
@@ -313,7 +325,8 @@ under `.not.toBeInTheDocument()`, `.not.toBeVisible()`, `.not.toBeAttached()`,
 `.not.toHaveTextContent("x")`, `.not.toHaveText("x")`,
 `.not.toContainText("x")`. Only string literals are read: not regexes or
 template literals with substitutions. Every repository file counts, locale
-files included, outside the `.gitignore`. Only test files are reported, and
+files included, outside the `.gitignore`. Only files `[files] tests` matches
+are reported (without that key MNT701 reports nothing), and
 an assertion that did not change is reported too, because the change that
 removed its text is what made it unable to fail. Not read: Python, and
 generic containment checks (`expect(html).not.toContain("x")`,

@@ -14,7 +14,7 @@ _NORMALIZERS = frozenset({"lower", "upper", "casefold", "strip"})
 _TEXT_MATCHES = frozenset({"startswith", "endswith"})
 # Calls that match a pattern against the text: `re.search(p, str(exc))`.
 _PATTERN_MATCHES = frozenset({"search", "match", "fullmatch"})
-_EQUALITY = (ast.Eq, ast.NotEq, ast.In, ast.NotIn)
+_COMPARISONS = (ast.Eq, ast.NotEq, ast.In, ast.NotIn)
 
 
 class ErrorMessageComparison(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
@@ -39,7 +39,7 @@ class ErrorMessageComparison(Rule):  # noqa: MNT104 -- one rule's visitor; run.p
 
     def visit_Compare(self, node: ast.Compare) -> None:
         """`str(exc) == "x"`, `"x" in str(exc)`, `str(exc) in KNOWN`."""
-        if not any(isinstance(op, _EQUALITY) for op in node.ops):
+        if not any(isinstance(op, _COMPARISONS) for op in node.ops):
             return
         for operand in (node.left, *node.comparators):
             self._report(self._text(operand))
