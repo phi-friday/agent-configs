@@ -67,8 +67,12 @@ description: "코드를 추가·이동·리팩터링할 때, 그리고 구현·�
      `--whole-files`(`--base`와 함께만)는 바뀐 파일의 바뀌지 않은 줄도 보고한다.
      `--json`은 `{"docs": [...], "findings": [...]}`를 출력한다. `--config <경로>`로
      설정 파일을 지정한다. 없는 파일이면 MNT002다.
-   - 종료 코드 0: 지적 없음. 1: 지적 있음. 2: 잘못된 인자, 없는 리비전, 도구 고장(stderr를
-     읽는다).
+   - 경로를 주면 그 아래 파일의 지적만 보고한다. 경로는 실행한 위치 기준이다:
+     `check.ts src/foo backend/app/foo`. 검사는 여전히 모든 파일을 읽는다. 복사본이나
+     레이어 위반은 경로 밖 파일에 달려 있기 때문이다. `--base` 바로 뒤의 단어는 그
+     리비전이므로 경로를 앞에 둔다: `check.ts src/foo --base`.
+   - 종료 코드 0: 지적 없음. 1: 지적 있음. 2: 잘못된 인자, 없는 경로, 없는 리비전, 도구
+     고장(stderr를 읽는다).
    - `bun`, `uv`, `rg`, `git`이 필요하다. 처음 실행할 때
      `scripts/orchestrator/versions.ts`가 고정한 free-threaded Python(uv)과
      oxlint(bunx)를 내려받는다. 저장소에는 아무것도 쓰지 않는다.

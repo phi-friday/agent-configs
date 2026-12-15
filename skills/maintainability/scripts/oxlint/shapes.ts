@@ -5,16 +5,21 @@
  */
 /* oxlint-disable import/no-relative-parent-imports -- the record contract both sides share */
 import {
+  FIXED_END,
+  FIXED_START,
   KEY_REF,
   LITERAL_END,
   LITERAL_START,
   MIN_SHAPE_SIZE,
+  PARAMETER_END,
+  PARAMETER_START,
   type ShapeForm,
-  type Subtree,
+  type ValueRecord,
 } from "../orchestrator/engines.ts";
 /* oxlint-enable import/no-relative-parent-imports */
 import type { FileState, Rule } from "./plugin.ts";
 import {
+  bodyExpression,
   declarationOf,
   EQUALITY,
   extentOf,
@@ -22,6 +27,7 @@ import {
   importBinding,
   isFunction,
   isFunctionValue,
+  isPlain,
   type Node,
   type NodeOf,
   propertyName,
@@ -82,15 +88,16 @@ interface Writing {
   types: boolean;
   /** Each local the record names, in the order it first names them. */
   locals: Map<Variable, number>;
+  /** The function the record is, whose parameters and fixed values are marked. */
+  fn: FunctionNode | undefined;
+  /** The name of each of `fn`'s parameters the shape marks, by its index (`ValueRecord`). */
+  parameters: Record<string, string>;
+  /** A node's source text. */
+  source: (node: Node) => string;
 }
 
 /** One shape, written in source order (`ValueRecord`). */
-interface Shape {
-  size: number;
-  parts: string[];
-  refs: [string, string][];
-  subtrees: Subtree[];
-}
+type Shape = Pick<ValueRecord, "size" | "parts" | "refs" | "subtrees" | "body" | "fixed">;
 
 /** One module-level declaration MNT304 compares. */
 interface Compared {
@@ -332,93 +339,23 @@ function isKey(node: Node, writing: Writing): boolean {
   }
 }
 
-/**
- * Whether an expression is made only of names, literals and property reads, and calls,
- * templates, objects, arrays or spreads of those.
- * @param written An expression, or null for an array hole.
- * @returns True when nothing in it is computed but its calls.
- */
-function isPlain(written: Node | null): boolean {
-  if (written === null) {
-    return true;
-  }
-  const node = withoutTypes(written);
-  switch (node.type) {
-    case "Identifier":
-    case "Literal": {
-      return true;
-    }
-    case "SpreadElement": {
-      return isPlain(node.argument);
-    }
-    case "ChainExpression": {
-      return isPlain(node.expression);
-    }
-    case "TemplateLiteral": {
-      return node.expressions.every(expression => isPlain(expression));
-    }
-    case "MemberExpression": {
-      return isPlain(node.object) && (!node.computed || isPlain(node.property));
-    }
-    case "CallExpression":
-    case "NewExpression": {
-      return isPlain(node.callee) && node.arguments.every(argument => isPlain(argument));
-    }
-    case "ArrayExpression": {
-      return node.elements.every(element => isPlain(element));
-    }
-    case "ObjectExpression": {
-      return node.properties.every(property =>
-        property.type === "SpreadElement"
-          ? isPlain(property.argument)
-          : property.kind === "init" &&
-            !property.method &&
-            (!property.computed || isPlain(property.key)) &&
-            isPlain(property.value)
-      );
-    }
-    default: {
-      return false;
-    }
-  }
-}
-
-/**
- * The one expression a function's whole body is, awaited or not: an arrow's expression, or a
- * block's only statement when it returns a value or is an expression.
- * @param fn A function.
- * @returns The expression, and whether the function returns it.
- */
-function bodyExpression(fn: FunctionNode): { value: Node; returns: boolean } | undefined {
-  let value: Node | null | undefined = fn.body;
-  let returns = true;
-  if (value?.type === "BlockStatement") {
-    const [only, ...rest] = value.body;
-    returns = only?.type === "ReturnStatement";
-    value =
-      rest.length > 0
-        ? undefined
-        : only?.type === "ReturnStatement"
-          ? only.argument
-          : only?.type === "ExpressionStatement"
-            ? only.expression
-            : undefined;
-  }
-  if (value?.type === "AwaitExpression") {
-    value = value.argument;
-  }
-  return value === null || value === undefined ? undefined : { value, returns };
-}
+/** Expressions that call something: a JSX element calls its component. */
+const CALLS: ReadonlySet<string> = new Set([
+  "CallExpression",
+  "JSXElement",
+  "JSXFragment",
+  "NewExpression",
+]);
 
 /**
  * Whether a function's whole body is one call made of plain parts (`isPlain`):
- * `click(screen.getByRole("button", { name: "Open" }))`.
+ * `click(screen.getByRole("button", { name: "Open" }))`, `<Layout title="Foo" />`.
  * @param fn A function.
  * @returns True for such a body.
  */
 function forwards(fn: FunctionNode): boolean {
   const value = bodyExpression(fn)?.value;
-  return (value?.type === "CallExpression" || value?.type === "NewExpression") && isPlain(value);
+  return value !== undefined && CALLS.has(value.type) && isPlain(value);
 }
 
 /**
@@ -433,7 +370,7 @@ function returnsData(fn: FunctionNode): boolean {
 }
 
 function emptyShape(): Shape {
-  return { size: 0, parts: [""], refs: [], subtrees: [] };
+  return { size: 0, parts: [""], refs: [], subtrees: [], body: null, fixed: [] };
 }
 
 /**
@@ -473,14 +410,62 @@ function localName(variable: Variable, item: Node, writing: Writing): string {
         depth += 1;
       }
     }
-    const parameters = variable.scope.variables.filter(other =>
-      other.defs.some(def => def.type === "Parameter")
-    );
-    return `param:${depth}:${parameters.indexOf(variable)}`;
+    const index = variable.scope.variables
+      .filter(other => other.defs.some(def => def.type === "Parameter"))
+      .indexOf(variable);
+    const name = `param:${depth}:${index}`;
+    if (variable.scope.block !== writing.fn) {
+      return name;
+    }
+    writing.parameters[index] = variable.name;
+    return `${PARAMETER_START}${name}${PARAMETER_END}`;
   }
   const index = writing.locals.get(variable) ?? writing.locals.size;
   writing.locals.set(variable, index);
   return `$${index}`;
+}
+
+/**
+ * Whether a node is what a call calls: `parse` in `parse(x)`, `Kind.parse` in `Kind.parse(x)`.
+ * @param node An expression.
+ * @returns True for a callee or a template tag.
+ */
+function isCallee(node: Node): boolean {
+  const { parent } = node;
+  return (
+    ((parent?.type === "CallExpression" || parent?.type === "NewExpression") &&
+      parent.callee === node) ||
+    (parent?.type === "TaggedTemplateExpression" && parent.tag === node)
+  );
+}
+
+/**
+ * Whether a node is a fixed value of the compared function, which is marked (`FIXED_START`): a
+ * module-level or global name, or a property or template of them, read whole; not a callee or a
+ * key. `Kind` in `Kind.Foo` is part of a larger value; `Kind.Foo` in `Kind.Foo.trim()` is read
+ * whole.
+ * @param node A node of the compared function.
+ * @param writing How the shape is written.
+ * @returns True for such a value; false for a literal, which has its own marks.
+ */
+function marksFixed(node: Node, writing: Writing): boolean {
+  const { parent } = node;
+  if (
+    parent === null ||
+    node.type === "Literal" ||
+    !isFixed(node, writing) ||
+    isCallee(node) ||
+    isKey(node, writing)
+  ) {
+    return false;
+  }
+  const extended =
+    (parent.type === "MemberExpression" &&
+      parent.object === node &&
+      !parent.computed &&
+      !isCallee(parent)) ||
+    (parent.type === "TemplateLiteral" && isFixed(parent, writing));
+  return !extended;
 }
 
 function leafOf(item: Node, writing: Writing): string | [string, string] | undefined {
@@ -706,12 +691,16 @@ class ShapeWriter {
     this.text(`(Function async=${String(item.async)} generator=${String(item.generator)} params=`);
     this.write(item.params);
     this.text(" body=");
+    const from = this.position();
     if (item.body?.type === "BlockStatement") {
       this.write(item.body);
     } else {
       this.text("(BlockStatement body=[(ReturnStatement argument=");
       this.write(item.body);
       this.text("),])");
+    }
+    if (item === this.writing.fn) {
+      this.shape.body = { from, to: this.position() };
     }
     this.text(")");
   }
@@ -783,6 +772,22 @@ class ShapeWriter {
     }
   }
 
+  /**
+   * Writes a node, between the fixed-value marks when it is one (`marksFixed`).
+   * @param item The node.
+   */
+  private writeMarked(item: Node): void {
+    const fixed = this.writing.fn !== undefined && marksFixed(item, this.writing);
+    if (fixed) {
+      this.text(FIXED_START);
+      this.shape.fixed.push(this.writing.source(item));
+    }
+    this.writeNode(item);
+    if (fixed) {
+      this.text(FIXED_END);
+    }
+  }
+
   private write(item: unknown): void {
     if (Array.isArray(item)) {
       this.text("[");
@@ -811,7 +816,7 @@ class ShapeWriter {
     }
     const from = this.position();
     const before = this.shape.size;
-    this.writeNode(item);
+    this.writeMarked(item);
     if (item !== this.root && this.shape.size - before >= MIN_SHAPE_SIZE) {
       const conversion =
         item.type === "BlockStatement" && isFunction(item.parent)
@@ -926,6 +931,14 @@ export const values: Rule = (state: FileState): Visitor => {
         for (const { name, line, root, form } of compared(statement)) {
           const value = withoutTypes(root);
           const fn = form === "function" && isFunction(value) ? value : undefined;
+          const writing: Writing = {
+            bindings,
+            types: form === "type",
+            locals: new Map(),
+            fn,
+            parameters: {},
+            source: item => state.context.sourceCode.getText(item),
+          };
           state.records.push({
             kind: "value",
             file: state.path,
@@ -934,10 +947,8 @@ export const values: Rule = (state: FileState): Visitor => {
             extent: extentOf(statement),
             name,
             form,
-            ...new ShapeWriter({ bindings, types: form === "type", locals: new Map() }).build(
-              root,
-              true
-            ),
+            ...new ShapeWriter(writing).build(root, true),
+            parameters: writing.parameters,
             guard: fn?.returnType?.typeAnnotation.type === "TSTypePredicate",
             table: fn !== undefined && returnsData(fn),
             forwards: fn !== undefined && forwards(fn),

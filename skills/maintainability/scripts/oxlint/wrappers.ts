@@ -1,5 +1,6 @@
 import type { FileState, Rule } from "./plugin.ts";
 import {
+  bodyExpression,
   extentOf,
   type FunctionNode,
   isFunction,
@@ -85,21 +86,6 @@ function readsGlobalThis(value: Node): boolean {
   return root.type === "Identifier" && root.name === "globalThis";
 }
 
-/**
- * The expression a function body only returns: an arrow's expression body, or a block that
- * is one `return <expression>`. A returned `await` counts as what it awaits.
- * @param fn A function node.
- * @returns The expression, or undefined.
- */
-function returnedValue(fn: FunctionNode): Node | undefined {
-  let value: Node | null | undefined = fn.body;
-  if (value?.type === "BlockStatement") {
-    const [only, ...rest] = value.body;
-    value = rest.length === 0 && only?.type === "ReturnStatement" ? only.argument : undefined;
-  }
-  return value?.type === "AwaitExpression" ? value.argument : (value ?? undefined);
-}
-
 type Candidate = NodeOf<"FunctionDeclaration" | "MethodDefinition" | "VariableDeclarator">;
 
 /**
@@ -170,13 +156,14 @@ function checkCandidate(state: FileState, node: Candidate): void {
   const found = named(node);
   // `fromX` builds a value from another kind of input: a factory, not a wrapper. A type
   // predicate (`value is T`, `asserts value is T`) narrows at the call site, which only a
-  // function can do.
-  const value =
+  // function can do. Only a returned expression is checked.
+  const body =
     found === undefined ||
     /^from[A-Z_]/u.test(found.name) ||
     found.fn.returnType?.typeAnnotation.type === "TSTypePredicate"
       ? undefined
-      : returnedValue(found.fn);
+      : bodyExpression(found.fn);
+  const value = body?.returns === true ? body.value : undefined;
   if (found === undefined || value === undefined) {
     return;
   }

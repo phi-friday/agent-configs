@@ -21,7 +21,8 @@ own. A reason after ` -- ` is optional; write one.
   another of its lines does not break it.
 - For a function, class, `if`, `for` and other compound statements, only the
   header counts: from the first line (decorators included) to the line where
-  the body opens. A noqa inside the body never covers the header.
+  the body opens. A noqa inside the body never covers the header. A TS arrow
+  function with an expression body has no body statement: all its lines count.
 - Only comment tokens count. `noqa` inside a string is ignored.
 - A noqa without codes (`# noqa`) suppresses nothing of ours. Codes of other
   tools may share the list (`# noqa: F401, MNT201`); only MNT codes are read.
@@ -83,16 +84,45 @@ const raw = response as any; // noqa: MNT501 -- reason
 
 // a function or class: the end of the header line
 export function firstTag(tags: string[]): string { // noqa: MNT401 -- public name of the plugin API
+
+// an arrow function with a block body: the end of a header line, up to the one with `{`
+export const deleteFoo = async (id: string): Promise<void> => { // noqa: MNT304 -- reason
+  await send(`/foo/${id}`, { method: "DELETE" });
+};
+
+// an arrow function with an expression body: the end of any of its lines
+export const lockFoo = (id: string): Promise<Foo> => // noqa: MNT304 -- reason
+  send(`/foo/${id}/lock`, { method: "POST" });
 ```
 
-oxfmt moves a comment after `{`, `(` or `[` to the next line. That spot counts
-too, for the statement on the bracket's line:
+oxfmt moves a comment after `{`, `(`, `[` or `=>` to the next line. That spot
+counts too, for the line the comment was moved from:
 
 ```ts
 export function firstTag(tags: string[]): string {
   // noqa: MNT401 -- public name of the plugin API
   return tags[0];
 }
+
+export const deleteFoo = async (id: string): Promise<void> => {
+  // noqa: MNT304 -- reason
+  await send(`/foo/${id}`, { method: "DELETE" });
+};
+
+export const lockFoo = (id: string): Promise<Foo> =>
+  // noqa: MNT304 -- reason
+  send(`/foo/${id}/lock`, { method: "POST" });
+```
+
+A noqa on a line of a block body belongs to the statement there, not to the
+function. It suppresses nothing, and the MNT001 it gets names the lines where
+the function's noqa goes:
+
+```ts
+// wrong: MNT001, and the function's MNT304 stays
+export const deleteFoo = async (id: string): Promise<void> => {
+  await send(`/foo/${id}`, { method: "DELETE" }); // noqa: MNT304 -- reason
+};
 ```
 
 ```ts

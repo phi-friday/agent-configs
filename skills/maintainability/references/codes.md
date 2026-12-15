@@ -190,9 +190,23 @@ constants; functions under 12 syntax nodes once their literals are left out
 (`test_*.py`, `*_test.py`, `conftest.py`, `*.test.*`, `*.spec.*`; fixtures and
 helpers beside them are compared); and constants and types, where one table
 per mode or environment is normal. Two functions whose whole body is one call
-of names and literals (`click(screen.getByRole("button", { name: "Open" }))`)
-are reported only when they also share a value; otherwise each already passes
-its own values to that call.
+of names and literals, or of choices between them
+(`click(screen.getByRole("button", { name: "Open" }))`; a JSX element such as
+`<Layout title="Foo" />` calls its component), are reported only when they
+share a value and pass the same text. When they share nothing, or pass another
+address, label or message, each is one use of the function it calls, whatever
+method or schema they also pass.
+
+Functions are also compared with three things left out of their bodies: reads
+of their own parameters, fixed values (a module-level or builtin name, or a
+property or template of one, such as `Kind.Foo`, but not a callee or a key),
+and literals. Their parameter lists are ignored. When two then match and, at
+some places, one reads a parameter where the other has a value, both are
+reported: one is the other called with those values. Every other value must be
+the same in both, and each parameter must line up with the same thing in the
+other function everywhere it is read. The functions left out above are left
+out here too, and two functions that each make one call are not compared this
+way.
 
 Not compared: classes, shapes under 12 syntax nodes as written (literals
 count twice; a bare alias or `z.string().min(1)` is too small), tests against

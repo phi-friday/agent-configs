@@ -74,8 +74,13 @@ finding outside it is a question.
      whole. `--whole-files` (only with `--base`) also reports unchanged lines
      of changed files. `--json` prints `{"docs": [...], "findings": [...]}`.
      `--config <path>` names a config; a missing file is MNT002.
-   - Exit 0: nothing found. Exit 1: findings. Exit 2: bad arguments, an
-     unknown revision, or a broken tool; read stderr.
+   - Paths report only the findings in files under them, relative to where
+     it runs: `check.ts src/foo backend/app/foo`. Every file is still checked,
+     since a copy or a layer crossing depends on files outside them. A word
+     right after `--base` is its revision, so put paths first:
+     `check.ts src/foo --base`.
+   - Exit 0: nothing found. Exit 1: findings. Exit 2: bad arguments, a path
+     that does not exist, an unknown revision, or a broken tool; read stderr.
    - Needs `bun`, `uv`, `rg` and `git`. The first run downloads the
      free-threaded Python (uv) and the oxlint (bunx) that
      `scripts/orchestrator/versions.ts` pins. Nothing is written to the

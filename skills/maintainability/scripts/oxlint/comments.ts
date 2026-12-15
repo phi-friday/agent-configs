@@ -7,7 +7,8 @@ import type { Comment, Visitor } from "./tree.ts";
 const DIRECTIVE_START = /^\s*(?:oxlint-|eslint-)/u;
 /** Another tool's directive after ours would stop that tool from reading it (h7, t5). */
 const DIRECTIVE = /oxlint-|eslint-|@ts-|prettier-ignore|biome-ignore|(?:istanbul|c8|v8)\s+ignore/iu;
-const OPENING: ReadonlySet<string> = new Set(["(", "[", "{"]);
+/** Tokens oxfmt moves a trailing comment below: an opening bracket, and `=>` before an expression. */
+const BREAKS_AFTER: ReadonlySet<string> = new Set(["(", "[", "{", "=>"]);
 
 /**
  * Whether a noqa match opens its comment, or follows a directive's ` -- ` description.
@@ -24,10 +25,11 @@ function read(state: FileState, comment: Comment): void {
   const line = comment.loc.start.line;
   const before = state.context.sourceCode.getTokenBefore(comment);
   const trailing = before !== null && before.loc.end.line === line;
-  // oxfmt moves `{ // noqa` to the next line; that comment belongs to the bracket's line.
-  const afterOpening =
-    before !== null && OPENING.has(before.value) && before.loc.end.line === line - 1;
-  const placed = comment.type === "Line" && (trailing || afterOpening);
+  // oxfmt moves `{ // noqa` and `=> // noqa` to the next line; that comment belongs to the
+  // line it was moved from.
+  const moved =
+    before !== null && BREAKS_AFTER.has(before.value) && before.loc.end.line === line - 1;
+  const placed = comment.type === "Line" && (trailing || moved);
   for (const match of comment.value.matchAll(NOQA)) {
     const codes = noqaCodes(match);
     if (codes.length === 0) {
