@@ -157,6 +157,47 @@ describe("noqa in TypeScript", () => {
     expect(result.findings).toEqual([]);
   });
 
+  test("the comment line right after an arrow counts as the arrow's line", async () => {
+    const repo = await makeRepo({
+      "src/value.ts": [
+        "const raw: unknown = 1;",
+        "export const value = (): unknown =>",
+        "  // noqa: MNT501 -- oxfmt moves `=> // noqa` here",
+        "  raw as any;",
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings).toEqual([]);
+  });
+
+  test("a noqa in a function's body says which lines take the function's noqa", async () => {
+    const repo = await makeRepo({
+      "src/size.ts": [
+        "export const size = (",
+        "  items: string[]",
+        "): number => {",
+        "  return items.length; // noqa: MNT401 -- reason",
+        "};",
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line, message }) => [code, line, message])).toEqual([
+      ["MNT401", 1, expect.stringMatching(/^size\(\) only returns items\.length;/u)],
+      [
+        "MNT001",
+        4,
+        "noqa: MNT401 sits in the body of the statement reported on line 1; move it to the " +
+          "end of one of lines 1-3",
+      ],
+    ]);
+  });
+
   test("a comment line further below an opening bracket is its own line", async () => {
     const repo = await makeRepo({
       "src/value.ts": [

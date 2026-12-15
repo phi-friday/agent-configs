@@ -98,6 +98,123 @@ export function withoutTypes(node: Node): Node {
 }
 
 /**
+ * JSX as `isPlain` reads it: an element is a call whose attributes and children are its
+ * arguments.
+ * @param node An expression.
+ * @returns Whether it is plain; undefined when it is not JSX.
+ */
+function isPlainJsx(node: Node): boolean | undefined {
+  switch (node.type) {
+    case "JSXElement": {
+      return (
+        node.openingElement.attributes.every(attribute =>
+          attribute.type === "JSXSpreadAttribute"
+            ? isPlain(attribute.argument)
+            : isPlain(attribute.value)
+        ) && node.children.every(child => isPlain(child))
+      );
+    }
+    case "JSXFragment": {
+      return node.children.every(child => isPlain(child));
+    }
+    case "JSXExpressionContainer": {
+      return node.expression.type === "JSXEmptyExpression" || isPlain(node.expression);
+    }
+    case "JSXSpreadChild": {
+      return isPlain(node.expression);
+    }
+    case "JSXText": {
+      return true;
+    }
+    default: {
+      return undefined;
+    }
+  }
+}
+
+/**
+ * Whether an expression is made only of names, literals and property reads, and calls,
+ * templates, objects, arrays, spreads or choices (`a ? b : c`) of those. A JSX element is a
+ * call (`isPlainJsx`).
+ * @param written An expression, or null for an array hole.
+ * @returns True when nothing in it is computed but its calls.
+ */
+export function isPlain(written: Node | null): boolean {
+  if (written === null) {
+    return true;
+  }
+  const node = withoutTypes(written);
+  switch (node.type) {
+    case "Identifier":
+    case "Literal": {
+      return true;
+    }
+    case "SpreadElement": {
+      return isPlain(node.argument);
+    }
+    case "ChainExpression": {
+      return isPlain(node.expression);
+    }
+    case "TemplateLiteral": {
+      return node.expressions.every(expression => isPlain(expression));
+    }
+    case "MemberExpression": {
+      return isPlain(node.object) && (!node.computed || isPlain(node.property));
+    }
+    case "CallExpression":
+    case "NewExpression": {
+      return isPlain(node.callee) && node.arguments.every(argument => isPlain(argument));
+    }
+    case "ArrayExpression": {
+      return node.elements.every(element => isPlain(element));
+    }
+    case "ConditionalExpression": {
+      return isPlain(node.test) && isPlain(node.consequent) && isPlain(node.alternate);
+    }
+    case "ObjectExpression": {
+      return node.properties.every(property =>
+        property.type === "SpreadElement"
+          ? isPlain(property.argument)
+          : property.kind === "init" &&
+            !property.method &&
+            (!property.computed || isPlain(property.key)) &&
+            isPlain(property.value)
+      );
+    }
+    default: {
+      return isPlainJsx(node) ?? false;
+    }
+  }
+}
+
+/**
+ * The one expression a function's whole body is, awaited or not: an arrow's expression, or a
+ * block's only statement when it returns a value or is an expression.
+ * @param fn A function.
+ * @returns The expression, and whether the function returns it.
+ */
+export function bodyExpression(fn: FunctionNode): { value: Node; returns: boolean } | undefined {
+  let value: Node | null | undefined = fn.body;
+  let returns = true;
+  if (value?.type === "BlockStatement") {
+    const [only, ...rest] = value.body;
+    returns = only?.type === "ReturnStatement";
+    value =
+      rest.length > 0
+        ? undefined
+        : only?.type === "ReturnStatement"
+          ? only.argument
+          : only?.type === "ExpressionStatement"
+            ? only.expression
+            : undefined;
+  }
+  if (value?.type === "AwaitExpression") {
+    value = value.argument;
+  }
+  return value === null || value === undefined ? undefined : { value, returns };
+}
+
+/**
  * Whether an expression is a function, through parentheses and type assertions.
  * @param node An expression, or nothing.
  * @returns True for function expressions and arrows.

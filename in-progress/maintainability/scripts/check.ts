@@ -19,8 +19,9 @@ function bareBase(args: readonly string[]): string[] {
 }
 
 try {
-  const { values } = parseArgs({
+  const { values, positionals } = parseArgs({
     args: bareBase(process.argv.slice(2)),
+    allowPositionals: true,
     options: {
       config: { type: "string" },
       json: { type: "boolean" },
@@ -35,6 +36,7 @@ try {
     config: values.config,
     base: values.base,
     wholeFiles: values["whole-files"],
+    paths: positionals,
   });
   for (const notice of report.notices) {
     console.error(`maintainability: ${notice}`);

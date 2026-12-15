@@ -42,6 +42,32 @@ function commentFinding(
 }
 
 /**
+ * The innermost kept finding of `code` whose statement contains the comment: a function's
+ * finding, say, whose noqa was written in its body.
+ * @param kept Findings no noqa suppresses.
+ * @param comment A noqa comment.
+ * @param code One of its codes that suppressed nothing.
+ * @returns The finding, if there is one.
+ */
+function enclosing(
+  kept: readonly EngineFinding[],
+  comment: NoqaRecord,
+  code: string
+): EngineFinding | undefined {
+  const holders = kept.flatMap(finding => {
+    const { extent } = finding;
+    return finding.file === comment.file &&
+      finding.code === code &&
+      extent !== undefined &&
+      extent[0] <= comment.line &&
+      comment.line <= extent[1]
+      ? [{ finding, size: extent[1] - extent[0] }]
+      : [];
+  });
+  return holders.toSorted((first, second) => first.size - second.size)[0]?.finding;
+}
+
+/**
  * Applies noqa comments: a comment suppresses the findings it names on any line of their
  * statement span. A code that suppressed nothing is MNT001, unless its rule did not run.
  * @param findings Findings with the span of their statement.
@@ -88,6 +114,19 @@ export function applyNoqa(
       }
       if (unjudged.has(code) || used.get(comment)?.has(code) === true) {
         return [];
+      }
+      const around = enclosing(kept, comment, code);
+      if (around !== undefined) {
+        const [start, end] = around.span;
+        const lines = start === end ? `line ${start}` : `one of lines ${start}-${end}`;
+        return [
+          commentFinding(
+            comment,
+            "MNT001",
+            `noqa: ${code} sits in the body of the statement reported on line ` +
+              `${around.line}; move it to the end of ${lines}`
+          ),
+        ];
       }
       return [
         commentFinding(

@@ -323,11 +323,12 @@ describe("MNT304 functions compared without their literal values in TypeScript",
     expect(result.findings).toEqual([]);
   });
 
-  test("one call of names and literals is compared only when the pair shares a value", async () => {
+  test("one call of names and literals is compared only when the pair shares a value and passes the same text", async () => {
     const repo = await makeRepo({
       "src/actions.ts": [
         'import { fireEvent } from "@testing-library/react";',
         'import { page } from "./page.ts";',
+        'import { send } from "./send.ts";',
         "const openFoo = (scope: Scope): void => {",
         '  fireEvent.click(scope.getByRole("button", { name: "Open foo" }));',
         "};",
@@ -343,6 +344,25 @@ describe("MNT304 functions compared without their literal values in TypeScript",
         // A callback is more than names and literals.
         'const fooNames = (rows: Row[]) => rows.filter(row => row.size > 10).map(row => row.name.padEnd(30, "-"));',
         'const barNames = (rows: Row[]) => rows.filter(row => row.size > 20).map(row => row.name.padEnd(40, "="));',
+        // Another address: the method and the schema they share are each one's own.
+        'const ROOT = "/api";',
+        "const FooSchema = z.object({ id: z.string().min(1), size: z.number().int().max(10) });",
+        "const lockFoo = (id: string, options: Options = {}) =>",
+        '  send({ label: "lock foo", method: "POST", url: `${ROOT}/foo/${id}/lock` }, FooSchema, options);',
+        "const unlockFoo = (id: string, options: Options = {}) =>",
+        '  send({ label: "unlock foo", method: "POST", url: `${ROOT}/foo/${id}/unlock` }, FooSchema, options);',
+        "const deleteFoo = async (id: string): Promise<void> => {",
+        '  await send({ method: "DELETE", url: `${ROOT}/foo/${encodeURIComponent(id)}` }, FooSchema);',
+        "};",
+        "const deleteBar = async (id: string): Promise<void> => {",
+        '  await send({ method: "DELETE", url: `${ROOT}/bar/${encodeURIComponent(id)}` }, FooSchema);',
+        "};",
+        // A choice between two values is still names and literals.
+        'const FOO_ERROR = "The foo request failed.";',
+        "const confirmFoo = (step: Step, starting: boolean) =>",
+        '  send(step, `${ROOT}/foo/${starting ? "start/check" : "check"}`, { error: FOO_ERROR });',
+        "const confirmBar = (step: Step, starting: boolean) =>",
+        '  send(step, `${ROOT}/bar/${starting ? "start/check" : "check"}`, { error: FOO_ERROR });',
       ].join("\n"),
       "src/page.ts":
         "export const page = (items: Item[], options: Options) => ({ items, ...options });",
@@ -351,15 +371,57 @@ describe("MNT304 functions compared without their literal values in TypeScript",
     const result = await runCheck(repo);
 
     expect(result.findings.map(({ line, message }) => [line, message])).toEqual([
-      [9, `fooPage matches barPage (src/actions.ts:10) with 100 instead of 11; ${OTHER_LITERALS}`],
-      [10, `barPage matches fooPage (src/actions.ts:9) with 11 instead of 100; ${OTHER_LITERALS}`],
-      [
-        15,
-        `fooNames matches barNames (src/actions.ts:16) with 20, 40, "=" instead of 10, 30, "-"; ${OTHER_LITERALS}`,
-      ],
+      [10, `fooPage matches barPage (src/actions.ts:11) with 100 instead of 11; ${OTHER_LITERALS}`],
+      [11, `barPage matches fooPage (src/actions.ts:10) with 11 instead of 100; ${OTHER_LITERALS}`],
       [
         16,
-        `barNames matches fooNames (src/actions.ts:15) with 10, 30, "-" instead of 20, 40, "="; ${OTHER_LITERALS}`,
+        `fooNames matches barNames (src/actions.ts:17) with 20, 40, "=" instead of 10, 30, "-"; ${OTHER_LITERALS}`,
+      ],
+      [
+        17,
+        `barNames matches fooNames (src/actions.ts:16) with 10, 30, "-" instead of 20, 40, "="; ${OTHER_LITERALS}`,
+      ],
+    ]);
+  });
+
+  test("a component that returns one element of names and literals is one call", async () => {
+    const repo = await makeRepo({
+      "src/views.tsx": [
+        'import { Button, Layout } from "./layout.tsx";',
+        'const FOO_LINKS = [{ label: "Foo", to: "/foo/a" }, { label: "Bar", to: "/foo/b" }];',
+        'const BAR_LINKS = [{ label: "Baz", to: "/bar/a" }, { label: "Qux", to: "/bar/b" }];',
+        "function FooView(): ReactNode {",
+        '  return <Layout title="Foo tools" links={FOO_LINKS} />;',
+        "}",
+        "function BarView(): ReactNode {",
+        '  return <Layout title="Bar tools" links={BAR_LINKS} />;',
+        "}",
+        "function FooTitle({ id }: { id: string }): ReactNode {",
+        '  return <Layout title="Foo" links={FOO_LINKS} id={id}><span>{id}</span></Layout>;',
+        "}",
+        "function BarTitle({ id }: { id: string }): ReactNode {",
+        '  return <Layout title="Bar" links={FOO_LINKS} id={id}><span>{id}</span></Layout>;',
+        "}",
+        // A callback is more than names and literals.
+        "function FooButton({ go }: { go: Go }): ReactNode {",
+        '  return <Button label="Open" links={FOO_LINKS} onClick={() => go("/foo", 10)} />;',
+        "}",
+        "function BarButton({ go }: { go: Go }): ReactNode {",
+        '  return <Button label="Open" links={FOO_LINKS} onClick={() => go("/foo", 20)} />;',
+        "}",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ line, message }) => [line, message])).toEqual([
+      [
+        16,
+        `FooButton matches BarButton (src/views.tsx:19) with 20 instead of 10; ${OTHER_LITERALS}`,
+      ],
+      [
+        19,
+        `BarButton matches FooButton (src/views.tsx:16) with 10 instead of 20; ${OTHER_LITERALS}`,
       ],
     ]);
   });
@@ -608,7 +670,7 @@ describe("MNT304 functions compared without their literal values (python)", () =
     expect(result.findings).toEqual([]);
   });
 
-  test("one call of names and literals is compared only when the pair shares a value (python)", async () => {
+  test("one call of names and literals is compared only when the pair shares a value and passes the same text (python)", async () => {
     const repo = await makeRepo({
       "app/actions.py": [
         "from app.page import page",
@@ -628,6 +690,18 @@ describe("MNT304 functions compared without their literal values (python)", () =
         '    return sorted(rows, key=lambda row: (row.size > 10, row.name.ljust(30, "-")))',
         "def bar_names(rows):",
         '    return sorted(rows, key=lambda row: (row.size > 20, row.name.ljust(40, "=")))',
+        // Another address: the method and the schema they share are each one's own.
+        'ROOT = "/api"',
+        "async def lock_foo(item_id, options=None):",
+        '    return await send(f"{ROOT}/foo/{item_id}/lock", FooSchema, method="POST", options=options)',
+        "async def unlock_foo(item_id, options=None):",
+        '    return await send(f"{ROOT}/foo/{item_id}/unlock", FooSchema, method="POST", options=options)',
+        // A choice between two values is still names and literals.
+        'FOO_ERROR = "The foo request failed."',
+        "async def confirm_foo(step, starting):",
+        `    return await send(step, f"{ROOT}/foo/{'start/check' if starting else 'check'}", error=FOO_ERROR)`,
+        "async def confirm_bar(step, starting):",
+        `    return await send(step, f"{ROOT}/bar/{'start/check' if starting else 'check'}", error=FOO_ERROR)`,
         "",
       ].join("\n"),
       "app/page.py": 'def page(items, options):\n    return {"items": items, **options}\n',

@@ -75,6 +75,9 @@ Subtree = TypedDict(
 """A sub-expression from the minimum compared size up: where it starts and ends in
 `parts` (`(part, offset)`, end exclusive), and the statement it sits in."""
 
+Body = TypedDict("Body", {"from": tuple[int, int], "to": tuple[int, int]})
+"""Where a function's body starts and ends in `parts`, its parameters left out."""
+
 
 class ValueRecord(TypedDict):
     """A module-level constant or function (MNT304 judges these across files)."""
@@ -100,6 +103,12 @@ class ValueRecord(TypedDict):
     """It takes no parameters and returns one plain expression (`shapes._is_plain`)."""
     forwards: bool
     """Its whole body is one call of plain parts (`shapes._is_plain`)."""
+    body: Body | None
+    """Where a function's body is in `parts`; None for a value."""
+    parameters: dict[str, str]
+    """The name of each parameter the shape marks, by the number its mark ends in."""
+    fixed: list[str]
+    """The source of each fixed value the function reads, in written order."""
 
 
 class FunctionRecord(TypedDict):

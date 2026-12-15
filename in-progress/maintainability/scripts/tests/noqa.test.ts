@@ -72,6 +72,28 @@ describe("noqa matching", () => {
     ]);
   });
 
+  test("a noqa in a function's body says which line takes the function's noqa", async () => {
+    const repo = await makeRepo({
+      "app/helpers.py": [
+        "def wrap(value: list[int]) -> int:",
+        "    return len(value)  # noqa: MNT401 -- reason",
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line, message }) => [code, line, message])).toEqual([
+      ["MNT401", 1, expect.stringMatching(/^wrap\(\) /u)],
+      [
+        "MNT001",
+        2,
+        "noqa: MNT401 sits in the body of the statement reported on line 1; move it to the " +
+          "end of line 1",
+      ],
+    ]);
+  });
+
   test("a noqa naming an unknown MNT code fails with MNT001", async () => {
     const repo = await makeRepo({
       "app/value.py": pythonCast("  # noqa: MNT501, MNT999 -- the literal is an int"),

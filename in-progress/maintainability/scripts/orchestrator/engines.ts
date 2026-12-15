@@ -83,6 +83,19 @@ export const LITERAL_START = "\u0001";
 export const LITERAL_END = "\u0002";
 
 /**
+ * Marks in a compared function's shape around each read of its own parameters, and around each
+ * fixed value it reads: a module-level or global name, or a property or template of them
+ * (`Kind.Foo`, `${ROOT}/foo`), but not a callee (`Kind.parse` in `Kind.parse(x)`) or a key
+ * (`isKey`). With these and the literal values left out, MNT304 finds a function that has
+ * values where another takes parameters. Each mark wraps the text as written, so removing the
+ * marks gives the shape every other comparison reads. The Python engine writes the same four.
+ */
+export const PARAMETER_START = "\u0003";
+export const PARAMETER_END = "\u0004";
+export const FIXED_START = "\u0005";
+export const FIXED_END = "\u0006";
+
+/**
  * The start of a ref's name where the name is structure, as a bare literal is: a key
  * (`{ [FOO]: x }`, `row[FOO]`), a case (`state === FOO`) or what it returns, or a name a
  * Python decorator reads. Its value is written in without literal marks, so `{ [FOO]: x }`
@@ -146,12 +159,21 @@ export interface ValueRecord {
   guard: boolean;
   /**
    * A function without parameters whose whole body returns one plain expression: names,
-   * literals and property reads, and calls, templates, objects, arrays or spreads of them.
-   * It is data written as a function.
+   * literals and property reads, and calls (JSX elements too), templates, objects, arrays,
+   * spreads or choices of them. It is data written as a function.
    */
   table: boolean;
   /** A function whose whole body is one call of plain parts, as for `table`: `click(screen.getByRole("button"))`. */
   forwards: boolean;
+  /** Where a function's body is in `parts`, its parameters left out; null for a value or type. */
+  body: { from: [number, number]; to: [number, number] } | null;
+  /**
+   * The name of each parameter a function's shape marks, by the number its marked text ends
+   * in (`PARAMETER_START`).
+   */
+  parameters: Record<string, string>;
+  /** The source text of each fixed value (`FIXED_START`), in the order written. */
+  fixed: string[];
 }
 
 /** A module-level function; MNT305 is judged from these. */
@@ -445,6 +467,18 @@ const isSubtree: Check = value =>
   "extent" in value &&
   isSpan(value.extent);
 const isSubtrees: Check = value => Array.isArray(value) && value.every(item => isSubtree(item));
+const isBody: Check = value =>
+  value === null ||
+  (typeof value === "object" &&
+    "from" in value &&
+    isSpan(value.from) &&
+    "to" in value &&
+    isSpan(value.to));
+const isNames: Check = value =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every(item => isString(item));
 
 const isCodeValue: Check = value => typeof value === "string" && isCode(value);
 
@@ -483,6 +517,9 @@ const FIELDS: Fields = {
     guard: isBoolean,
     table: isBoolean,
     forwards: isBoolean,
+    body: isBody,
+    parameters: isNames,
+    fixed: isStringList,
   },
   class: { ...LOCATED, span: isSpan, extent: isSpan, name: isString, bases: isStringList },
   function: { ...LOCATED, span: isSpan, extent: isSpan, name: isString },

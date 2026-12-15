@@ -41,6 +41,16 @@ describe("--base", () => {
     ]);
   });
 
+  test("paths before a bare --base narrow its report", async () => {
+    const repo = await changedRepo();
+
+    const result = await runCheck(repo, ["app/old.py", "--base"]);
+
+    expect(result.findings.map(({ code, path, line }) => [code, path, line])).toEqual([
+      ["MNT401", "app/old.py", 5],
+    ]);
+  });
+
   test("--whole-files reports every finding in a changed file", async () => {
     const repo = await changedRepo();
 

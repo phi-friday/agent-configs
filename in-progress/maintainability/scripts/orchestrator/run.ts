@@ -1,4 +1,7 @@
-import { type FileChange, readChanges, resolveBase } from "./changes.ts";
+import { realpath } from "node:fs/promises";
+import node_path from "node:path";
+
+import { type FileChange, readChanges, resolveBase, UsageError } from "./changes.ts";
 import { CHANGE_RULES } from "./codes.ts";
 import { readJsProperties, unusedColumns } from "./columns.ts";
 import { loadConfig, unmatchedGlobs } from "./config.ts";
@@ -18,7 +21,7 @@ import {
   type SpecifierRecord,
   type ValueRecord,
 } from "./engines.ts";
-import { compare, findRoot, listFiles, resolveSpecifiers } from "./files.ts";
+import { compare, findRoot, listFiles, repoPath, resolveSpecifiers } from "./files.ts";
 import { layerBoundary, type LayerMap, mapLayers } from "./layers.ts";
 import { languageOf, sharedPrefix, stutter } from "./layout.ts";
 import {
@@ -55,6 +58,8 @@ export interface CheckOptions {
   base?: string;
   /** `--whole-files`: with `--base`, report every finding in a changed file. */
   wholeFiles?: boolean;
+  /** Files and folders to report on, relative to the working directory; none reports all. */
+  paths?: readonly string[];
 }
 
 export interface Report {
@@ -343,6 +348,39 @@ async function runRules(repository: Repository): Promise<Finding[]> {
 }
 
 /**
+ * Which repository paths the report keeps. Every file is still checked: whether a shape is
+ * copied or an import crosses a layer depends on files outside the paths.
+ * @param root Repository root.
+ * @param cwd Where the check was started.
+ * @param paths Files and folders relative to `cwd`; none keeps every path.
+ * @returns Whether a repository path is kept.
+ */
+async function reportedPaths(
+  root: string,
+  cwd: string,
+  paths: readonly string[]
+): Promise<(path: string) => boolean> {
+  if (paths.length === 0) {
+    return () => true;
+  }
+  // The real path, as git gives the root: a temporary folder on macOS sits behind a symlink.
+  const kept = await Promise.all(
+    paths.map(async path => {
+      const real = await realpath(node_path.resolve(cwd, path)).catch(() => {
+        throw new UsageError(`${path} does not exist`);
+      });
+      const relative = repoPath(root, real);
+      if (relative === ".." || relative.startsWith("../") || node_path.isAbsolute(relative)) {
+        throw new UsageError(`${path} is outside the repository`);
+      }
+      return relative;
+    })
+  );
+  return path =>
+    kept.some(prefix => prefix === "" || path === prefix || path.startsWith(`${prefix}/`));
+}
+
+/**
  * Checks the repository around a directory.
  * @param cwd Where the check was started; the repository root is found from here.
  * @param options Command-line options.
@@ -350,11 +388,12 @@ async function runRules(repository: Repository): Promise<Finding[]> {
  */
 export async function check(cwd: string, options: CheckOptions): Promise<Report> {
   const root = await findRoot(cwd);
-  const [config, files, ruff, docs, compared] = await Promise.all([
+  const [config, files, ruff, docs, reported, compared] = await Promise.all([
     loadConfig(root, options.config),
     listFiles(root),
     readRuffConfig(root),
     frameworkDocs(root),
+    reportedPaths(root, cwd, options.paths ?? []),
     options.base === undefined
       ? undefined
       : resolveBase(root, options.base).then(async base => ({
@@ -374,16 +413,18 @@ export async function check(cwd: string, options: CheckOptions): Promise<Report>
   const findings =
     configFindings.length > 0
       ? configFindings
-      : await runRules({
-          root,
-          files,
-          ruff,
-          settings,
-          layers,
-          configPath: config.path,
-          compared,
-          wholeFiles: options.wholeFiles === true,
-        });
+      : (
+          await runRules({
+            root,
+            files,
+            ruff,
+            settings,
+            layers,
+            configPath: config.path,
+            compared,
+            wholeFiles: options.wholeFiles === true,
+          })
+        ).filter(finding => reported(finding.path));
   findings.sort(
     (first, second) =>
       compare(first.path, second.path) ||
