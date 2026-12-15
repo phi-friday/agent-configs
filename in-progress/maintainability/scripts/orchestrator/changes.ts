@@ -23,22 +23,23 @@ async function gitOutput(root: string, args: readonly string[]): Promise<Output>
 }
 
 /**
- * Searches a commit's files with `git grep -z -I`.
+ * Searches a commit's text files with `git grep`.
  * @param root Repository root.
  * @param base The commit.
  * @param args Options and patterns; the commit and `--` follow them.
- * @returns The output: `<base>:<path>` locations, NUL-terminated as `-z` writes them.
+ * @returns Each matching line and the file it is in.
  * @throws {Error} When git grep fails; it exits 1 for no match, above 1 for an error.
  */
 export async function grepCommit(
   root: string,
   base: string,
   args: readonly string[]
-): Promise<string> {
+): Promise<{ file: string; text: string }[]> {
   const { stdout, stderr, exitCode } = await gitOutput(root, [
     "grep",
     "-z",
     "-I",
+    "--no-color",
     ...args,
     base,
     "--",
@@ -46,7 +47,13 @@ export async function grepCommit(
   if (exitCode > 1) {
     throw new Error(`git grep at ${base} failed in ${root}: ${stderr.trim()}`);
   }
-  return stdout;
+  // `-z` ends each `<base>:<path>` with NUL instead of `:`.
+  return stdout.split("\n").flatMap(line => {
+    const separator = line.indexOf("\0");
+    return separator < 0
+      ? []
+      : [{ file: line.slice(base.length + 1, separator), text: line.slice(separator + 1) }];
+  });
 }
 
 /**
@@ -120,7 +127,7 @@ function parseDiff(diff: string): Map<string, FileChange> {
 
 /**
  * Files changed from the base commit to the working tree: committed, uncommitted and
- * untracked (decision 26).
+ * untracked.
  * @param root Repository root.
  * @param base A commit from `resolveBase`.
  * @returns Changes per file path relative to the root.

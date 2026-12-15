@@ -1,5 +1,6 @@
 /**
- * oxlint's own plugin API types and the statement spans the rules share.
+ * oxlint's own plugin API types and what the rules share: statement spans, function and import
+ * tests, and name resolution through imports.
  *
  * The types come from the published `RuleTester.run(name, rule, tests)` signature of the
  * `oxlint` package, which declares but does not name them. The import is type-only and erased
@@ -65,6 +66,46 @@ export function isFunction(node: Node | null | undefined): node is FunctionNode 
   );
 }
 
+/** Wrappers that only tell the type checker something: the value is what they wrap. */
+export const TYPE_ONLY: ReadonlySet<string> = new Set([
+  "ParenthesizedExpression",
+  "TSAsExpression",
+  "TSInstantiationExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+]);
+
+/**
+ * Whether an expression is a function, through parentheses and type assertions.
+ * @param node An expression, or nothing.
+ * @returns True for function expressions and arrows.
+ */
+export function isFunctionValue(node: Node | null | undefined): boolean {
+  if (
+    node !== null &&
+    node !== undefined &&
+    TYPE_ONLY.has(node.type) &&
+    "expression" in node &&
+    typeof node.expression === "object"
+  ) {
+    return isFunctionValue(node.expression);
+  }
+  return node?.type === "ArrowFunctionExpression" || node?.type === "FunctionExpression";
+}
+
+/**
+ * What a module-level statement declares: the statement itself, or what its `export` wraps.
+ * @param statement A program statement.
+ * @returns The declaration; null for `export { a }` and re-exports.
+ */
+export function declarationOf(statement: Node): Node | null {
+  return statement.type === "ExportNamedDeclaration" ||
+    statement.type === "ExportDefaultDeclaration"
+    ? statement.declaration
+    : statement;
+}
+
 /**
  * A function's block body; arrows with an expression body have none.
  * @param node A node that may be a function.
@@ -111,7 +152,7 @@ function headerEnd(node: Node): Node | undefined {
 }
 
 /**
- * Lines a noqa comment may sit on for a statement (decision 35). A compound statement counts
+ * Lines a noqa comment may sit on for a statement. A compound statement counts
  * its header only: from its first line to the line its body opens on (`{` ends the header
  * line), so a noqa inside the body does not suppress the header's findings.
  * @param node A statement.
@@ -211,4 +252,54 @@ export function importBinding(variable: Variable): [string, string] | undefined 
         ? "default"
         : "*";
   return [declaration.source.value, name];
+}
+
+/**
+ * What an imported binding refers to: `import { a } from "m"` is `m.a`; default and
+ * namespace imports are the module `m` itself.
+ * @param variable A variable a reference resolved to.
+ * @returns The imported name, or undefined when the variable is not an import.
+ */
+function importedName(variable: Variable): string | undefined {
+  const binding = importBinding(variable);
+  if (binding === undefined) {
+    return undefined;
+  }
+  const [source, name] = binding;
+  return name === "default" || name === "*" ? source : `${source}.${name}`;
+}
+
+/**
+ * Resolves names through the file's imports, reading the scope analysis once.
+ * Names that are not imported stay as written.
+ * @param context oxlint's rule context for the file.
+ * @returns A function from an identifier or property chain to its dotted name.
+ */
+export function resolver(context: Context): (node: Node) => string | undefined {
+  let imports: Map<number, string> | undefined;
+  const importOf = (node: Node): string | undefined => {
+    if (imports === undefined) {
+      imports = new Map();
+      for (const scope of context.sourceCode.scopeManager.scopes) {
+        for (const { identifier, resolved } of scope.references) {
+          const name = resolved === null ? undefined : importedName(resolved);
+          if (name !== undefined) {
+            imports.set(identifier.range[0], name);
+          }
+        }
+      }
+    }
+    return imports.get(node.range[0]);
+  };
+  const resolve = (node: Node): string | undefined => {
+    if (node.type === "Identifier") {
+      return importOf(node) ?? node.name;
+    }
+    if (node.type === "MemberExpression" && !node.computed) {
+      const base = resolve(node.object);
+      return base === undefined ? undefined : `${base}.${node.property.name}`;
+    }
+    return undefined;
+  };
+  return resolve;
 }

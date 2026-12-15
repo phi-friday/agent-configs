@@ -16,7 +16,7 @@ class TypeBypass(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
     """Reports `typing.cast` calls and `# type: ignore` / `# pyrefly: ignore` comments.
 
     A suppression comment belongs to the statement it covers: the one it ends, or for a
-    comment on its own line, the next one. Its noqa goes there (decision 35).
+    comment on its own line, the next one. Its noqa goes there.
     """
 
     def __init__(self, state: FileState) -> None:

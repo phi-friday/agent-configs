@@ -1,6 +1,6 @@
-"""Which repository file an import names (decision 24).
+"""Which repository file an import names.
 
-Search roots, in order: the repository's ruff `src` (decision 29), then the parent of
+Search roots, in order: the repository's ruff `src`, then the parent of
 the top-level package that holds the importing file (its own directory when it is not
 in a package). That matched `ruff analyze graph` on 11,600 imports of a large
 repository.

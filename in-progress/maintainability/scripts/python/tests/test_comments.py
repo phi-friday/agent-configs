@@ -1,4 +1,4 @@
-"""noqa comments: which ones are ours, and where decision 17 accepts them."""
+"""noqa comments: which ones are ours, and where noqa.md accepts them."""
 
 from textwrap import dedent
 from typing import TYPE_CHECKING

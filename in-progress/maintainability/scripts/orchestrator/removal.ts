@@ -67,10 +67,8 @@ async function hadText(
   text: string,
   isTest: (file: string) => boolean
 ): Promise<boolean> {
-  const stdout = await grepCommit(root, base, ["-l", "--fixed-strings", "-e", text]);
-  return stdout
-    .split("\0")
-    .some(location => location !== "" && !isTest(location.slice(base.length + 1)));
+  const matches = await grepCommit(root, base, ["--fixed-strings", "-e", text]);
+  return matches.some(({ file }) => !isTest(file));
 }
 
 /**

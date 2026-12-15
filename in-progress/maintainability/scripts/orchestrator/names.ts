@@ -66,7 +66,7 @@ export function bannedApi(settings: Settings, apis: readonly ApiRecord[]): Engin
 
 /**
  * MNT402: a call inside a function to a name matching a `[[module-level-only]]` glob, unless
- * its first string argument matches the entry's `allow-args` (case ignored, decision 30).
+ * its first string argument matches the entry's `allow-args` (case ignored).
  * @param settings The run's settings.
  * @param calls Call facts from the engines, already narrowed by the entries' prefilters.
  * @returns The findings, from the first matching entry.

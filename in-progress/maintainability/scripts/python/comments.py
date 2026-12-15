@@ -1,7 +1,7 @@
 """Comment tokens: our noqa comments and type-suppression comments.
 
 Only `tokenize` COMMENT tokens count, so `noqa` inside a string is ignored, and line
-numbers come from the tokenizer, never from splitting the text (decision 35).
+numbers come from the tokenizer, never from splitting the text.
 """
 
 import io
@@ -39,7 +39,7 @@ class Comments:
     """What the comments of one file say."""
 
     noqa: list[NoqaRecord] = field(default_factory=list[NoqaRecord])
-    """Noqa comments naming MNT codes; `misplaced` when decision 17 does not accept
+    """Noqa comments naming MNT codes; `misplaced` when noqa.md does not accept
     the position, and then it suppresses nothing."""
     suppressions: list[tuple[int, int]] = field(default_factory=list[tuple[int, int]])
     """`# type: ignore` and `# pyrefly: ignore`: (comment line, line it covers)."""

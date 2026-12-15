@@ -1,4 +1,4 @@
-import { ripgrep } from "./commands.ts";
+import { pathValues, ripgrep } from "./commands.ts";
 import type { ColumnRecord, EngineFinding, ReadsRecord } from "./engines.ts";
 import { JS_GLOB } from "./layout.ts";
 import { isChecked, isTestFile, type Settings } from "./settings.ts";
@@ -22,10 +22,7 @@ export async function readJsProperties(root: string): Promise<[string, string][]
     JS_GLOB,
     PROPERTY_READ,
   ]);
-  return stdout.split("\n").flatMap((line): [string, string][] => {
-    const separator = line.lastIndexOf(":");
-    return separator > 0 ? [[line.slice(0, separator), line.slice(separator + 1)]] : [];
-  });
+  return pathValues(stdout);
 }
 
 /**

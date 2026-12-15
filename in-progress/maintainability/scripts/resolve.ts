@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
- * Internal: resolves JS/TS import specifiers for orchestrator/layers.ts, the way Bun does,
- * reading the repository's tsconfig `paths` and package.json `imports` (decision 29). It is
+ * Internal: resolves JS/TS import specifiers for orchestrator/files.ts, the way Bun does,
+ * reading the repository's tsconfig `paths` and package.json `imports`. It is
  * run as `bun --no-install`, so a package that is not installed fails at once instead of being
  * downloaded into Bun's global cache (Bun auto-installs when it finds no node_modules).
  *

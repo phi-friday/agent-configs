@@ -158,6 +158,8 @@ describe("MNT305 function-location", () => {
         "",
         'export const renderMode = "table";',
         "",
+        "export const renderCell = ((cell: string): string => cell) satisfies Render;",
+        "",
       ].join("\n"),
       "src/list/renderer.ts": 'export function renderList(): string {\n  return "";\n}\n',
       "src/list/command.test.ts": 'export function renderFake(): string {\n  return "";\n}\n',
@@ -166,6 +168,7 @@ describe("MNT305 function-location", () => {
     expect(found).toEqual([
       ["src/list/command.ts", 1, "renderTable matches render*; define it in **/renderer.ts"],
       ["src/list/command.ts", 5, "renderRow matches render*; define it in **/renderer.ts"],
+      ["src/list/command.ts", 20, "renderCell matches render*; define it in **/renderer.ts"],
     ]);
   });
 

@@ -4,9 +4,14 @@ import ast
 from typing import override
 
 from .records import finding
-from .walker import FileState, Rule, statement_extent, statement_span
-
-type Function = ast.FunctionDef | ast.AsyncFunctionDef
+from .walker import (
+    FileState,
+    Function,
+    Rule,
+    statement_extent,
+    statement_span,
+    without_docstring,
+)
 
 _PASSTHROUGH_DECORATORS = frozenset({"staticmethod", "classmethod"})
 # Two uses by reference (register, then unregister) need one shared identity.
@@ -81,13 +86,7 @@ def _is_shared_reference(scope: ast.AST, name: str) -> bool:
 
 def _single_return_value(node: Function) -> ast.expr | None:
     """The expression of a body that is only `return <expr>`, after any docstring."""
-    body = node.body
-    if (
-        body
-        and isinstance(body[0], ast.Expr)
-        and isinstance(body[0].value, ast.Constant)
-    ):
-        body = body[1:]
+    body = without_docstring(node.body)
     if len(body) != 1 or not isinstance(body[0], ast.Return):
         return None
     value = body[0].value
@@ -125,10 +124,12 @@ class ThinWrapper(Rule):
             for item in node.decorator_list
         ):
             return False
-        classes = self.state.classes
+        # `scopes[-1]` is the function itself; a method's enclosing scope is its class.
+        scopes = self.state.scopes
+        owner = scopes[-2] if len(scopes) > 1 else None
         return not (
-            classes
-            and any(_last_name(base) == "Protocol" for base in classes[-1].bases)
+            isinstance(owner, ast.ClassDef)
+            and any(_last_name(base) == "Protocol" for base in owner.bases)
         )
 
     def _check(self, node: Function) -> None:

@@ -1,11 +1,11 @@
 /**
  * The TypeScript engine: one oxlint rule, `mnt/check`, that walks each file once and writes
- * records for the orchestrator (decisions 15, 25 and 33). It never calls `context.report`, so
- * an `oxlint-disable` comment in the checked repository cannot hide our findings.
+ * records for the orchestrator. It never calls `context.report`, so an `oxlint-disable`
+ * comment in the checked repository cannot hide our findings.
  */
 import { appendFileSync } from "node:fs";
 
-// oxlint-disable-next-line import/no-relative-parent-imports -- one record type for both sides; a skill has no package.json import map (decision 2)
+// oxlint-disable-next-line import/no-relative-parent-imports -- one record type for both sides; a skill has no package.json import map
 import type { EngineRecord } from "../orchestrator/engines.ts";
 // oxlint-disable-next-line import/no-relative-parent-imports -- records name files as the orchestrator does
 import { repoPath } from "../orchestrator/files.ts";
@@ -17,11 +17,12 @@ import { absenceAssertions } from "./absences.ts";
 import { typeBypass } from "./bypass.ts";
 import { errorMessageComparison } from "./catches.ts";
 import { noqaComments } from "./comments.ts";
-import { declarations, publicNames, values } from "./declarations.ts";
+import { declarations, publicNames } from "./declarations.ts";
 import { apiRequests } from "./endpoints.ts";
 import { importSpecifiers } from "./imports.ts";
 import { apiUse, classBases, functionNames, moduleLevelCalls } from "./names.ts";
-import type { Context, Node, Visitor } from "./tree.ts";
+import { values } from "./shapes.ts";
+import { type Context, type Node, resolver, type Visitor } from "./tree.ts";
 import { thinWrapper } from "./wrappers.ts";
 
 /** What the orchestrator puts in the rule's options. */
@@ -46,6 +47,8 @@ export interface FileState {
   readonly apis: readonly Affix[];
   readonly calls: readonly Affix[];
   readonly records: EngineRecord[];
+  /** The dotted name an identifier or property chain refers to, through the file's imports. */
+  readonly resolve: (node: Node) => string | undefined;
 }
 
 export type Rule = (state: FileState) => Visitor;
@@ -132,6 +135,7 @@ function create(context: Context): Visitor {
     apis: options.apis,
     calls: options.calls,
     records: [],
+    resolve: resolver(context),
   };
   const exit = (): void => {
     if (state.records.length > 0) {

@@ -42,8 +42,8 @@ function commentFinding(
 }
 
 /**
- * Applies noqa comments (decision 35): a comment suppresses the findings it names on any
- * line of their statement span. Decision 36 decides which unused codes are MNT001.
+ * Applies noqa comments: a comment suppresses the findings it names on any line of their
+ * statement span. A code that suppressed nothing is MNT001, unless its rule did not run.
  * @param findings Findings with the span of their statement.
  * @param noqa Every noqa comment the engines read.
  * @param enabled Rules turned on for this run.
@@ -105,7 +105,7 @@ export function applyNoqa(
 
 /**
  * `[per-file-ignores]`, applied before noqa as ruff does, so a noqa for a code its file
- * ignores suppresses nothing (decision 36).
+ * ignores suppresses nothing.
  */
 export class FileIgnores {
   readonly #settings: Settings;

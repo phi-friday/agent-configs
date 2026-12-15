@@ -123,6 +123,7 @@ export async function committedRepo(files: Record<string, string>): Promise<stri
  * @param files Relative path → file content.
  */
 export async function writeFiles(root: string, files: Record<string, string>): Promise<void> {
+  // noqa: MNT304 -- the skill imports nothing outside its own folder
   await Promise.all(
     Object.entries(files).map(async ([path, content]) => {
       const target = node_path.join(root, path);
@@ -134,6 +135,7 @@ export async function writeFiles(root: string, files: Record<string, string>): P
 
 /** Deletes every directory `makeTempDirectory` created, repositories included. */
 export async function removeRepos(): Promise<void> {
+  // noqa: MNT304 -- the skill imports nothing outside its own folder
   await Promise.all(created.splice(0).map(root => rm(root, { recursive: true, force: true })));
 }
 

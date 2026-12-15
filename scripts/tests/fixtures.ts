@@ -32,6 +32,7 @@ export async function newTempDirectory(): Promise<string> {
 
 /** Deletes every directory `newTempDirectory` created. */
 export async function removeTempDirectories(): Promise<void> {
+  // noqa: MNT304 -- in-progress skills are self-contained, so they cannot share this
   await Promise.all(
     created.splice(0).map(directory => rm(directory, { recursive: true, force: true }))
   );
@@ -43,6 +44,7 @@ export async function removeTempDirectories(): Promise<void> {
  * @param files Relative path → file content.
  */
 export async function writeTree(root: string, files: Record<string, string>): Promise<void> {
+  // noqa: MNT304 -- in-progress skills are self-contained, so they cannot share this
   await Promise.all(
     Object.entries(files).map(async ([relative, content]) => {
       const path = node_path.join(root, relative);

@@ -16,7 +16,8 @@ interface CodeSpec {
     | "module-level-only";
   /**
    * Test files are exempt: they may reach across layers, wrap, and set up inside functions.
-   * `test-modules`: only files named as tests (`test_*.py`, `conftest.py`, `*.test.ts`) are;
+   * `test-modules`: only files named as tests (`test_*.py`, `*_test.py`, `conftest.py`,
+   * `*.test.*`, `*.spec.*`) are;
    * helper modules in test folders are checked like any other.
    */
   readonly testExempt?: true | "test-modules";

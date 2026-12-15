@@ -159,7 +159,7 @@ async function runChunk(
     JSON.stringify({
       plugins: [],
       categories: { correctness: "off" },
-      // Other rules' disable comments in the repository would all be "unused" (decision 35).
+      // Other rules' disable comments in the repository would all be "unused".
       options: { reportUnusedDisableDirectives: "off" },
       jsPlugins: [PLUGIN],
       rules: { "mnt/check": ["error", options] },
@@ -200,7 +200,7 @@ async function runChunk(
 /**
  * Runs oxlint with the skill's plugin as the only rule, one process per chunk of files, all at
  * once. Configs and output live in a fresh temporary directory, removed afterwards, so nothing
- * is written to the repository or the skill (decision 33). The repository's own oxlint config,
+ * is written to the repository or the skill. The repository's own oxlint config,
  * nested configs and ignore files are not read: the orchestrator already chose the files.
  * @param root Repository root.
  * @param request Files and rules to check.
@@ -214,7 +214,7 @@ export async function runOxlint(root: string, request: TypeScriptRequest): Promi
   const directory = await mkdtemp(node_path.join(tmpdir(), "maintainability-"));
   try {
     // Without node_modules Bun would download any package the plugin imports at run time;
-    // the plugin may import only node builtins and its own files (decision 2).
+    // the plugin may import only node builtins and its own files.
     await writeFile(node_path.join(directory, "bunfig.toml"), '[install]\nauto = "disable"\n');
     const paths = request.files.map(file => node_path.join(root, file));
     const results = await Promise.all(

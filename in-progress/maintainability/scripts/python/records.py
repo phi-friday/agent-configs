@@ -1,9 +1,9 @@
-"""Records the engine prints, one JSON object per line (decision 33)."""
+"""Records the engine prints, one JSON object per line."""
 
 from typing import Literal, NotRequired, TypedDict
 
 type Span = tuple[int, int]
-"""First and last line of the statement a noqa comment may sit on (decision 17)."""
+"""First and last line of the statement a noqa comment may sit on."""
 
 
 class EngineFinding(TypedDict):

@@ -2,16 +2,16 @@
 import type { Affix } from "../orchestrator/names.ts";
 import type { FileState, Rule } from "./plugin.ts";
 import {
+  declarationOf,
   extentOf,
   type FunctionNode,
-  importBinding,
   isFunction,
+  isFunctionValue,
   type Node,
   type NodeOf,
   spanOf,
   statementSpan,
   staticString,
-  type Variable,
   type Visitor,
 } from "./tree.ts";
 
@@ -20,58 +20,8 @@ function passes(name: string, affixes: readonly Affix[]): boolean {
 }
 
 /**
- * What an imported binding refers to: `import { a } from "m"` is `m.a`; default and
- * namespace imports are the module `m` itself.
- * @param variable A variable a reference resolved to.
- * @returns The imported name, or undefined when the variable is not an import.
- */
-function importedName(variable: Variable): string | undefined {
-  const binding = importBinding(variable);
-  if (binding === undefined) {
-    return undefined;
-  }
-  const [source, name] = binding;
-  return name === "default" || name === "*" ? source : `${source}.${name}`;
-}
-
-/**
- * Resolves names through the file's imports (decision 30), reading the scope analysis once.
- * Names that are not imported stay as written.
- * @param state The file being walked.
- * @returns A function from an identifier or property chain to its dotted name.
- */
-function resolver(state: FileState): (node: Node) => string | undefined {
-  let imports: Map<number, string> | undefined;
-  const importOf = (node: Node): string | undefined => {
-    if (imports === undefined) {
-      imports = new Map();
-      for (const scope of state.context.sourceCode.scopeManager.scopes) {
-        for (const { identifier, resolved } of scope.references) {
-          const name = resolved === null ? undefined : importedName(resolved);
-          if (name !== undefined) {
-            imports.set(identifier.range[0], name);
-          }
-        }
-      }
-    }
-    return imports.get(node.range[0]);
-  };
-  const resolve = (node: Node): string | undefined => {
-    if (node.type === "Identifier") {
-      return importOf(node) ?? node.name;
-    }
-    if (node.type === "MemberExpression" && !node.computed) {
-      const base = resolve(node.object);
-      return base === undefined ? undefined : `${base}.${node.property.name}`;
-    }
-    return undefined;
-  };
-  return resolve;
-}
-
-/**
  * MNT302 facts: each public class and the direct base it extends, resolved. A private class
- * (`_Name`) is not placed (decision 30); a base that is not a name, such as a call, is left out.
+ * (`_Name`) is not placed; a base that is not a name, such as a call, is left out.
  * @param state The file being walked.
  * @returns The rule's handlers.
  */
@@ -79,7 +29,7 @@ export const classBases: Rule = (state): Visitor => {
   if (!state.enabled.has("MNT302")) {
     return {};
   }
-  const resolve = resolver(state);
+  const { resolve } = state;
   return {
     ClassDeclaration(node: NodeOf<"ClassDeclaration">): void {
       const base = node.superClass === null ? undefined : resolve(node.superClass);
@@ -106,16 +56,13 @@ export const classBases: Rule = (state): Visitor => {
  * @returns Each function's name and the line it is named on.
  */
 function definedFunctions(statement: Node): { name: string; line: number }[] {
-  const inner =
-    statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-      ? statement.declaration
-      : statement;
+  const inner = declarationOf(statement);
   if (inner?.type === "FunctionDeclaration") {
     return inner.id === null ? [] : [{ name: inner.id.name, line: inner.id.loc.start.line }];
   }
   if (inner?.type === "VariableDeclaration") {
     return inner.declarations.flatMap(({ id, init }) =>
-      id.type === "Identifier" && isFunction(init)
+      id.type === "Identifier" && isFunctionValue(init)
         ? [{ name: id.name, line: id.loc.start.line }]
         : []
     );
@@ -142,7 +89,7 @@ export const functionNames: Rule = (state): Visitor => {
             file: state.path,
             line,
             span: statementSpan(statement),
-            extent: [statement.loc.start.line, statement.loc.end.line],
+            extent: extentOf(statement),
             name,
           });
         }
@@ -162,7 +109,7 @@ export const apiUse: Rule = (state): Visitor => {
   if (!state.enabled.has("MNT303") || state.apis.length === 0) {
     return {};
   }
-  const resolve = resolver(state);
+  const { resolve } = state;
   const record = (node: Node): void => {
     const name = resolve(node);
     if (name !== undefined && passes(name, state.apis)) {
@@ -275,7 +222,7 @@ export const moduleLevelCalls: Rule = (state): Visitor => {
   if (!state.enabled.has("MNT402") || state.calls.length === 0) {
     return {};
   }
-  const resolve = resolver(state);
+  const { resolve } = state;
   const runsAtImport = importOnly(state);
   const check = (node: NodeOf<"CallExpression" | "NewExpression">): void => {
     const name = resolve(node.callee);

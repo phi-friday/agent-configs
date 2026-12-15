@@ -1,4 +1,4 @@
-"""One traversal per file that calls every rule's handlers (decisions 9 and 25)."""
+"""One traversal per file that calls every rule's handlers."""
 
 import ast
 from collections.abc import Callable, Sequence
@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 type Affix = tuple[str, str]
 """Literal prefix and suffix of a name glob: names outside both cannot match it."""
+type Function = ast.FunctionDef | ast.AsyncFunctionDef
 type Handler = Callable[[Rule, ast.AST], None]
 type Handlers = tuple[tuple[int, Handler], ...]
 type Value = (
@@ -56,7 +57,7 @@ _DECORATED = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 
 def statement_span(node: ast.stmt) -> Span:
-    """Lines a noqa comment may sit on for this statement (decision 35).
+    """Lines a noqa comment may sit on for this statement.
 
     A compound statement counts only its header: decorators through the line before
     its body, so a noqa inside the body never suppresses the header's findings.
@@ -92,6 +93,24 @@ def assigned_names(statement: ast.stmt) -> list[str]:
     return []
 
 
+def without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
+    """A function body without its docstring, which says nothing about what it does."""
+    match body:
+        case [ast.Expr(value=ast.Constant(value=str())), *rest]:
+            return rest
+        case _:
+            return body
+
+
+def first_string(node: ast.Call) -> str | None:
+    """The first positional argument, when it is a string literal."""
+    if node.args:
+        first = node.args[0]
+        if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            return first.value
+    return None
+
+
 def defined_names(statement: ast.stmt) -> list[str]:
     """Names a module-level statement defines: a definition's, else assigned ones."""
     if isinstance(statement, DEFINITIONS):
@@ -115,7 +134,7 @@ class FileState:
     calls: tuple[Affix, ...] = ()
     """Module-level-only prefilters (MNT402)."""
     min_shape_size: int = 0
-    """Shapes from this size up are compared (MNT304); smaller ones are not recorded."""
+    """Copies inside a declaration are recorded from this size up (MNT304)."""
     suppressions: list[tuple[int, int]] = field(default_factory=list[tuple[int, int]])
     """Type-suppression comments: (comment line, line of the code it covers)."""
     records: list[Record] = field(default_factory=list[Record])
@@ -123,7 +142,6 @@ class FileState:
     """Local name -> dotted name it was imported as."""
     statements: list[ast.stmt] = field(default_factory=list[ast.stmt])
     function_depth: int = 0
-    classes: list[ast.ClassDef] = field(default_factory=list[ast.ClassDef])
     scopes: list[ast.AST] = field(default_factory=list[ast.AST])
     """The class and function definitions around the node, innermost last."""
 
@@ -134,7 +152,7 @@ class FileState:
     def resolve(self, node: ast.expr) -> str | None:
         """Dotted name an expression refers to, following imports.
 
-        Names that were not imported stay as written (decision 30).
+        Names that were not imported stay as written.
         """
         if isinstance(node, ast.Name):
             return self.aliases.get(node.id, node.id)
@@ -160,21 +178,18 @@ class Rule:
 
 
 class Scope(Rule):
-    """Keeps `state.classes`, `state.function_depth` and `state.scopes` current.
+    """Keeps `state.function_depth` and `state.scopes` current.
 
     It runs first, so on a class or function node the other rules already see that
-    node counted: `classes[-1]` and `scopes[-1]` are the node itself; the depth
-    includes the function.
+    node counted: `scopes[-1]` is the node itself; the depth includes the function.
     """
 
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
         """Enters a class body."""
-        self.state.classes.append(node)
         self.state.scopes.append(node)
 
     def leave_ClassDef(self, node: ast.ClassDef) -> None:  # noqa: ARG002
         """Leaves a class body."""
-        self.state.classes.pop()
         self.state.scopes.pop()
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
@@ -204,7 +219,7 @@ class Walker(ast.NodeVisitor):
     Only `visit` is overridden. Each walker builds its own per-class plan: the
     handlers, and a reader for the child fields except `ctx`. The shared `Load`/`Store`
     singletons, class names and `_fields` tuples are then not touched per node, which
-    is what keeps free-threaded threads from contending (decision 9). Use one walker
+    is what keeps free-threaded threads from contending. Use one walker
     per thread.
     """
 

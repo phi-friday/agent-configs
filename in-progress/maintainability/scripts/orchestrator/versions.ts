@@ -1,6 +1,6 @@
 /**
  * Tool versions the skill runs, pinned here instead of in the repository config:
- * a repository-chosen version could break the skill's own runner (decision 23).
+ * a repository-chosen version could break the skill's own runner.
  * This is the only place they are written: the docs point here, and the dev dependency
  * the plugin's types come from follows OXLINT through `bun run sync:oxlint` (a test checks).
  */

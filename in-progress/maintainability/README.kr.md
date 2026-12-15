@@ -28,7 +28,7 @@ maintainability/
 └─ scripts/
    ├─ check.ts           진입점
    ├─ resolve.ts         TypeScript import 해석, check.ts가 실행
-   ├─ orchestrator/      bun: 설정, 파일 규칙, 판정, --base, 출력
+   ├─ orchestrator/      bun: 설정, 파일 규칙, SCSS/CSS 읽기(MNT306), 판정, --base, 출력
    ├─ python/            Python 엔진(stdlib ast)
    └─ oxlint/            TypeScript 엔진(oxlint JS 플러그인 규칙 하나)
 ```
@@ -44,7 +44,7 @@ maintainability/
 - `references/python.md`, `references/typescript.md`: 언어별 관례.
 - `references/frameworks/`: 패키지당 문서 하나. 저장소가 그 패키지에 의존하면 스크립트가
   목록에 낸다.
-- `scripts/check.ts`: 두 엔진과 `rg`, `git`을 동시에 돌리고 결과를 출력한다.
+- `scripts/check.ts`: 두 엔진과 스타일 시트 읽기, `rg`, `git`을 동시에 돌리고 결과를 출력한다.
 
 ## 필요한 것
 
@@ -88,6 +88,3 @@ uv run ruff check in-progress/maintainability && uv run pyrefly check in-progres
 도구 버전은 `scripts/orchestrator/versions.ts`에만 둔다. 거기서 `OXLINT`를 바꾼 뒤 저장소 루트에서
 `bun run sync:oxlint`를 실행한다. 같은 oxlint를 개발 의존성으로 설치하며, 플러그인 타입과 저장소
 린트가 거기서 온다. 둘이 다르면 테스트가 실패한다.
-
-설계 결정은 스킬 밖, 저장소 루트의 `maintainability-skill-decisions.md`와
-`maintainability-implementation-progress.md`에 기록한다.

@@ -44,7 +44,13 @@ message = "read settings through the settings object"
 
 # Fixed-shape SQL is built once at module level.
 [[module-level-only]]
-names = ["sqlalchemy.select", "sqlalchemy.insert", "sqlalchemy.update", "sqlalchemy.delete", "sqlalchemy.text"]
+names = [
+  "sqlalchemy.select",
+  "sqlalchemy.insert",
+  "sqlalchemy.update",
+  "sqlalchemy.delete",
+  "sqlalchemy.text",
+]
 allow-args = ["BEGIN*", "PRAGMA*", "SET *", "SAVEPOINT*", "RELEASE*", "COMMIT*", "ROLLBACK*"]
 message = "build fixed-shape SQL statements once, as module-level stmt_* and bind_*"
 

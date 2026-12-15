@@ -50,7 +50,7 @@ class Tables(Rule):
 class Revisions(Rule):
     """Records a module that assigns both `revision` and `down_revision` (Alembic).
 
-    The record is the `revision = ...` statement, where the noqa goes (decision 36).
+    The record is the `revision = ...` statement, where the noqa goes.
     """
 
     def visit_Module(self, node: ast.Module) -> None:
@@ -114,7 +114,7 @@ def _attributes(target: ast.expr) -> list[ast.Attribute]:
 class Reads(Rule):
     """Collects the attribute names a file reads.
 
-    Writes are found from the statement that writes, not from `ctx` (decision 9).
+    Writes are found from the statement that writes, not from `ctx`.
     `x=a.x` and `{"x": a.x}` only copy a value under its own name and do not count.
     `own` holds the reads through `self` or `cls`, the only ones that count inside a
     model module, where `dto.x` reads input rather than the column.

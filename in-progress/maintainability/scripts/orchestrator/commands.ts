@@ -50,3 +50,15 @@ export async function ripgrep(
   }
   return stdout;
 }
+
+/**
+ * Splits rg's `path:value` lines, as `--count` or `--with-filename --replace` print them.
+ * @param stdout rg's output.
+ * @returns `[path, value]` per line; the value follows the last `:`.
+ */
+export function pathValues(stdout: string): [string, string][] {
+  return stdout.split("\n").flatMap((line): [string, string][] => {
+    const separator = line.lastIndexOf(":");
+    return separator > 0 ? [[line.slice(0, separator), line.slice(separator + 1)]] : [];
+  });
+}

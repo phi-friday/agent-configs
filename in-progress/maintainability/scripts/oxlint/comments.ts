@@ -13,7 +13,7 @@ const OPENING: ReadonlySet<string> = new Set(["(", "[", "{"]);
  * Whether a noqa match opens its comment, or follows a directive's ` -- ` description.
  * @param value The comment text.
  * @param index Where the noqa starts.
- * @returns True when decision 17 accepts its place in the comment.
+ * @returns True when noqa.md accepts its place in the comment.
  */
 function opensSegment(value: string, index: number): boolean {
   const before = value.slice(0, index);
@@ -46,7 +46,7 @@ function read(state: FileState, comment: Comment): void {
 }
 
 /**
- * Our noqa comments (decisions 15, 17 and 35): only comment tokens, so text in strings is not
+ * Our noqa comments: only comment tokens, so text in strings is not
  * read, with the parser's line numbers.
  * @param state The file being walked.
  * @returns The rule's handlers.

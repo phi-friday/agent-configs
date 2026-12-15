@@ -16,13 +16,14 @@ from pathlib import Path
 from .bypass import TypeBypass
 from .catches import ErrorMessageComparison
 from .comments import Comments, scan
-from .declarations import Declarations, PublicNames, Values
+from .declarations import Declarations, PublicNames
 from .endpoints import ApiRequests
 from .imports import Imports
 from .modules import ModuleIndex
 from .names import ApiUse, ClassBases, Functions, ModuleLevelCalls
 from .records import Record, finding
 from .schema import Columns, Reads, Revisions, Tables
+from .shapes import Values
 from .walker import Affix, FileState, Rule, Scope, Walker
 from .wrappers import ThinWrapper
 

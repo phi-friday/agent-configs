@@ -19,6 +19,7 @@ type JsonObject = Record<string, unknown>;
  * @returns Whether it is an object.
  */
 function isJsonObject(value: unknown): value is JsonObject {
+  // noqa: MNT304 -- in-progress skills are self-contained, so they cannot share this
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
