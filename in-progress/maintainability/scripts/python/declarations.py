@@ -1,17 +1,23 @@
-"""Module-level names: MNT301 declarations and MNT104/MNT105 modules.
+"""Module-level names: MNT301 declarations, MNT104/MNT105 modules, MNT702 exports.
 
-The orchestrator judges both from these facts: which names need one owner, and
-whether a module is new (`--base`).
+The orchestrator judges each from these facts: which names need one owner, whether a
+module is new (`--base`), and which exported names no module imports any more.
 """
 
 import ast
 from typing import TYPE_CHECKING
 
-from .walker import DEFINITIONS, Rule, defined_names, statement_extent, statement_span
+from .walker import (
+    DEFINITIONS,
+    Rule,
+    defined_names,
+    first_statements,
+    statement_extent,
+    statement_span,
+)
 
 if TYPE_CHECKING:
-    from .records import DeclarationRecord, ModuleRecord
-    from .walker import FileState
+    from .records import DeclarationRecord, ExportRecord, ModuleRecord
 
 
 # An entry script's entry function: every script may name its own.
@@ -32,7 +38,7 @@ class Declarations(Rule):
 
         An entry script's `main` is left out: every script may name its own.
         """
-        entry = _is_entry_script(self.state, node)
+        entry = self.state.entry
         for statement in node.body:
             definition = isinstance(statement, DEFINITIONS) or (
                 isinstance(statement, ast.Assign | ast.AnnAssign)
@@ -69,11 +75,11 @@ def _is_main_guard(statement: ast.stmt) -> bool:
     )
 
 
-def _is_entry_script(state: FileState, module: ast.Module) -> bool:
+def is_entry_script(path: str, source: bytes, module: ast.Module) -> bool:
     """A module run as a program: `__main__.py`, a `#!` line, or a main guard."""
     return (
-        state.shebang
-        or state.path.rpartition("/")[2] == "__main__.py"
+        source.startswith(b"#!")
+        or path.rpartition("/")[2] == "__main__.py"
         or any(_is_main_guard(statement) for statement in module.body)
     )
 
@@ -89,15 +95,13 @@ class PublicNames(Rule):
 
     def visit_Module(self, node: ast.Module) -> None:
         """Reads the module body's definitions."""
-        if not {"MNT104", "MNT105"} & self.state.enabled or _is_entry_script(
-            self.state, node
-        ):
+        if not {"MNT104", "MNT105"} & self.state.enabled or self.state.entry:
             return
-        first: dict[str, ast.stmt] = {}
-        for statement in node.body:
-            for name in defined_names(statement):
-                if not name.startswith("_"):
-                    first.setdefault(name, statement)
+        first = {
+            name: statement
+            for name, statement in first_statements(node.body).items()
+            if not name.startswith("_")
+        }
         anchor = next(iter(first.values()), node.body[0] if node.body else None)
         record: ModuleRecord = {
             "kind": "module",
@@ -107,3 +111,61 @@ class PublicNames(Rule):
             "names": list(first),
         }
         self.state.records.append(record)
+
+
+def _all_names(module: ast.Module) -> tuple[ast.stmt, list[str]] | None:
+    """The module's literal `__all__` and the names it lists, if it has one."""
+    for statement in module.body:
+        match statement:
+            case (
+                ast.Assign(
+                    targets=[ast.Name(id="__all__")],
+                    value=ast.List() | ast.Tuple() as value,
+                )
+                | ast.AnnAssign(
+                    target=ast.Name(id="__all__"),
+                    value=ast.List() | ast.Tuple() as value,
+                )
+            ):
+                return statement, [
+                    item.value
+                    for item in value.elts
+                    if isinstance(item, ast.Constant) and isinstance(item.value, str)
+                ]
+            case _:
+                pass
+    return None
+
+
+class Exports(Rule):
+    """Records each name a module offers (MNT702): its `__all__`, else its public names.
+
+    A name sits on the statement that defines it, or on `__all__` when it is imported
+    there (a package's re-export). Entry scripts are left out: tests import them to
+    run them.
+    """
+
+    def visit_Module(self, node: ast.Module) -> None:
+        """Reads the module body's names."""
+        if self.state.entry:
+            return
+        defined = first_statements(node.body)
+        listed = _all_names(node)
+        names = (
+            [
+                (name, statement)
+                for name, statement in defined.items()
+                if not name.startswith("_")
+            ]
+            if listed is None
+            else [(name, defined.get(name, listed[0])) for name in listed[1]]
+        )
+        for name, statement in names:
+            record: ExportRecord = {
+                "kind": "export",
+                "file": self.state.path,
+                "line": statement.lineno,
+                "span": statement_span(statement),
+                "name": name,
+            }
+            self.state.records.append(record)

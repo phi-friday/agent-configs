@@ -96,10 +96,7 @@ const config: OxlintConfig = defineConfig({
     "eslint/no-unmodified-loop-condition": ["error", { checkConditionalExpressions: true }],
     "eslint/sort-imports": ["error", { ignoreCase: true, ignoreDeclarationSort: true }],
     // typescript
-    // oxlint-disable-next-line unicorn/no-useless-spread
-    ...{
-      ...Object.fromEntries(TYPESCRIPT_RECOMMENDED.map(rule => [rule, "error"])),
-    },
+    ...Object.fromEntries(TYPESCRIPT_RECOMMENDED.map(rule => [rule, "error"])),
     "typescript/strict-boolean-expressions": "off",
     "typescript/only-throw-error": "off",
     "typescript/switch-exhaustiveness-check": [

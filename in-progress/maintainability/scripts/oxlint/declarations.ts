@@ -1,12 +1,13 @@
 /**
- * MNT301 and MNT104/MNT105 facts: the names each module declares at module level, and the
- * names it exports.
+ * MNT301, MNT104/MNT105 and MNT702 facts: the names each module declares at module level, and
+ * the names it exports.
  */
 import type { FileState, Rule } from "./plugin.ts";
 import {
   declarationOf,
   extentOf,
   isFunctionValue,
+  listedName,
   type Node,
   type NodeOf,
   statementSpan,
@@ -103,25 +104,20 @@ export const declarations: Rule = (state: FileState): Visitor => {
 };
 
 /**
- * The names a module-level statement exports.
+ * The names a module-level statement exports, each with the node that names it.
  * @param statement A program statement.
- * @returns The exported names; undefined for `export *`, whose names this file cannot see.
+ * @returns The names, `default` for a default export; none for `export *`.
  */
-function exported(statement: Node): string[] | undefined {
+function exportEntries(statement: Node): { name: string; at: Node }[] {
   switch (statement.type) {
-    case "ExportAllDeclaration": {
-      return undefined;
-    }
     case "ExportDefaultDeclaration":
     case "TSExportAssignment": {
-      return ["default"];
+      return [{ name: "default", at: statement }];
     }
     case "ExportNamedDeclaration": {
       return [
-        ...declared(statement).map(({ identifier }) => identifier.name),
-        ...statement.specifiers.map(({ exported: name }) =>
-          name.type === "Identifier" ? name.name : name.value
-        ),
+        ...declared(statement).map(({ identifier }) => ({ name: identifier.name, at: identifier })),
+        ...statement.specifiers.map(({ exported: name }) => ({ name: listedName(name), at: name })),
       ];
     }
     default: {
@@ -129,6 +125,49 @@ function exported(statement: Node): string[] | undefined {
     }
   }
 }
+
+/**
+ * The names a module-level statement exports.
+ * @param statement A program statement.
+ * @returns The exported names; undefined for `export *`, whose names this file cannot see.
+ */
+function exported(statement: Node): string[] | undefined {
+  return statement.type === "ExportAllDeclaration"
+    ? undefined
+    : exportEntries(statement).map(({ name }) => name);
+}
+
+/**
+ * MNT702 facts: each name a module exports, where its `export` is: the declaration's name, the
+ * specifier in an export list (a re-export too), or the `export default` statement. Entry
+ * scripts are left out, since tests import them to run them.
+ * @param state The file being walked.
+ * @returns The rule's handlers.
+ */
+export const exportedNames: Rule = (state: FileState): Visitor => {
+  if (!state.enabled.has("MNT702")) {
+    return {};
+  }
+  return {
+    Program(node: NodeOf<"Program">): void {
+      if (isEntryScript(state, node)) {
+        return;
+      }
+      for (const statement of node.body) {
+        const span = statementSpan(statement);
+        for (const { name, at } of exportEntries(statement)) {
+          state.records.push({
+            kind: "export",
+            file: state.path,
+            line: at.loc.start.line,
+            span,
+            name,
+          });
+        }
+      }
+    },
+  };
+};
 
 /**
  * MNT104 and MNT105 facts: the distinct names a module exports. The record points at the

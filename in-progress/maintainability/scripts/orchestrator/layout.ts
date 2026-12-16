@@ -1,5 +1,6 @@
 import node_path from "node:path";
 
+import { pathValues, ripgrep } from "./commands.ts";
 import type { Finding } from "./report.ts";
 import type { SharedPrefix } from "./settings.ts";
 
@@ -28,7 +29,14 @@ const JS_SOURCE = new RegExp(String.raw`\.(?:${JS_EXTENSIONS.join("|")})$`, "u")
 const JS_DECLARATION = new RegExp(String.raw`\.d\.(?:${DECLARATION_EXTENSIONS.join("|")})$`, "u");
 /** `rg -g` globs: JS/TS sources, and the declaration files to leave out of them. */
 export const JS_GLOB: string = `*.{${JS_EXTENSIONS.join(",")}}`;
-export const JS_DECLARATION_GLOB: string = `!*.d.{${DECLARATION_EXTENSIONS.join(",")}}`;
+const JS_DECLARATION_GLOB: string = `!*.d.{${DECLARATION_EXTENSIONS.join(",")}}`;
+/** Source files MNT103 counts; declaration files are generated, not modules. */
+const SOURCE_GLOBS = ["*.py", JS_GLOB, JS_DECLARATION_GLOB];
+/** A test's mark in a module name: `test_foo` and `foo_test` in Python, `foo.test` and `foo.spec` in JS. */
+const TEST_MARK: Readonly<Record<Language, RegExp>> = {
+  python: /^test_|_test$/u,
+  javascript: /\.(?:test|spec)$/u,
+};
 /** First words that name an entry point or tooling file, not a responsibility. */
 const PYTHON_ENTRY_HEADS = new Set(["init", "main", "conftest", "test"]);
 
@@ -57,23 +65,41 @@ export function isPackageMarker(file: string): boolean {
   );
 }
 
+/**
+ * A module's name without its extension.
+ * @param base A file name.
+ * @param language Its language.
+ * @returns The name.
+ */
+function stemOf(base: string, language: Language): string {
+  return language === "python" ? base.slice(0, -".py".length) : base.replace(JS_SOURCE, "");
+}
+
+/**
+ * Whether a file is named as a test module: `test_*.py`, `*_test.py`, `conftest.py`,
+ * `*.test.ts`, `*.spec.ts`.
+ * @param file A repository file.
+ * @returns True for test modules; false for helpers beside them.
+ */
+export function isTestModule(file: string): boolean {
+  const base = node_path.posix.basename(file);
+  const language = languageOf(base);
+  return (
+    base === "conftest.py" ||
+    (language !== undefined && TEST_MARK[language].test(stemOf(base, language)))
+  );
+}
+
 function moduleOf(file: string): Module | undefined {
   const directory = node_path.posix.dirname(file);
   const base = node_path.posix.basename(file);
   const language = languageOf(base);
-  if (language === "python") {
-    // `_cache` and `test_cache` are the `cache` unit.
-    const unit = base
-      .slice(0, -".py".length)
-      .replace(/^_+/u, "")
-      .replace(/^test_/u, "");
-    return { file, directory, language, separator: "_", unit };
+  if (language === undefined) {
+    return undefined;
   }
-  if (language === "javascript") {
-    const unit = base.replace(JS_SOURCE, "").replace(/\.test$/u, "");
-    return { file, directory, language, separator: "-", unit };
-  }
-  return undefined;
+  // `_cache`, `test_cache` and `cache_test` are the `cache` unit.
+  const unit = stemOf(base, language).replace(/^_+/u, "").replace(TEST_MARK[language], "");
+  return { file, directory, language, separator: language === "python" ? "_" : "-", unit };
 }
 
 /**
@@ -201,5 +227,46 @@ export function stutter(files: readonly string[]): Finding[] {
           "name it by its role or responsibility inside the package.",
       },
     ];
+  });
+}
+
+/**
+ * Counts the lines of every source file with `rg --count`, under the same ignore rules as
+ * `rg --files`. Empty files are left out.
+ * @param root Repository root.
+ * @returns Lines per file, relative to the root.
+ */
+export async function countLines(root: string): Promise<Map<string, number>> {
+  const stdout = await ripgrep(root, [
+    "--count",
+    "",
+    ...SOURCE_GLOBS.flatMap(glob => ["-g", glob]),
+  ]);
+  return new Map(pathValues(stdout).map(([file, count]) => [file, Number(count)]));
+}
+
+/**
+ * MNT103 (ESLint max-lines): a source file longer than the limit.
+ * @param counts Lines per file, from `countLines`.
+ * @param files Checked repository files.
+ * @param max `[max-lines] max`.
+ * @returns One finding per file over the limit.
+ */
+export function maxLines(
+  counts: ReadonlyMap<string, number>,
+  files: readonly string[],
+  max: number
+): Finding[] {
+  return files.flatMap(file => {
+    const lines = counts.get(file) ?? 0;
+    return lines > max
+      ? [
+          {
+            code: "MNT103",
+            path: file,
+            message: `file has ${lines} lines, more than the max of ${max}; split it by responsibility`,
+          },
+        ]
+      : [];
   });
 }

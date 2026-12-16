@@ -215,9 +215,6 @@ export async function publish(paths: PublishPaths): Promise<void> {
   if (!(await isDirectory(skillsDir))) {
     throw new ScriptError(`missing skills directory: ${skillsDir}`);
   }
-  if (!(await isFile(lockFile))) {
-    throw new ScriptError(`missing skill lock file: ${lockFile}`);
-  }
   const lockedRoots = await lockedSkillRoots(lockFile);
   const candidates = await childDirectories(inProgressDir);
   const hasSkill = await Promise.all(

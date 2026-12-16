@@ -38,6 +38,18 @@ class ImportRecord(TypedDict):
     span: Span
     module: str
     target: str
+    names: list[str] | None
+    """The names it takes from the target; None when it may use any (`import a.b`)."""
+
+
+class ExportRecord(TypedDict):
+    """A name a module offers (MNT702): in its `__all__`, else any public name."""
+
+    kind: Literal["export"]
+    file: str
+    line: int
+    span: Span
+    name: str
 
 
 class DeclarationRecord(TypedDict):
@@ -174,6 +186,17 @@ class RequestRecord(TypedDict):
     """The first argument, a string that starts with `/`."""
 
 
+class NotFoundRecord(TypedDict):
+    """A path a test writes beside an assertion of a 404 response (MNT701)."""
+
+    kind: Literal["not-found"]
+    file: str
+    line: int
+    span: Span
+    path: str
+    """The string, or an f-string with `{}` per substitution; it starts with `/`."""
+
+
 class ModuleRecord(TypedDict):
     """A module's public names (MNT104 and MNT105, for new modules only)."""
 
@@ -233,6 +256,7 @@ type Record = (
     EngineFinding
     | NoqaRecord
     | ImportRecord
+    | ExportRecord
     | DeclarationRecord
     | ValueRecord
     | ClassRecord
@@ -240,6 +264,7 @@ type Record = (
     | ApiRecord
     | CallRecord
     | RequestRecord
+    | NotFoundRecord
     | ModuleRecord
     | TableRecord
     | RevisionRecord

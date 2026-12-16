@@ -1,9 +1,16 @@
-import { realpath } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import node_path from "node:path";
 
-import { type FileChange, readChanges, resolveBase, UsageError } from "./changes.ts";
+import {
+  changedBasePaths,
+  extractCommit,
+  type FileChange,
+  readChanges,
+  resolveBase,
+  UsageError,
+} from "./changes.ts";
 import { CHANGE_RULES } from "./codes.ts";
-import { readJsProperties, unusedColumns } from "./columns.ts";
 import { loadConfig, unmatchedGlobs } from "./config.ts";
 import {
   duplicateDeclarations,
@@ -18,38 +25,36 @@ import {
   groupRecords,
   IMPORT_CODES,
   type ImportRecord,
-  MIN_SHAPE_SIZE,
   type SpecifierRecord,
   type ValueRecord,
 } from "./engines.ts";
 import { compare, findRoot, listFiles, repoPath, resolveSpecifiers } from "./files.ts";
 import { layerBoundary, type LayerMap, mapLayers } from "./layers.ts";
-import { languageOf, sharedPrefix, stutter } from "./layout.ts";
+import { countLines, languageOf, maxLines, sharedPrefix, stutter } from "./layout.ts";
 import {
   type Affix,
   affix,
   bannedApi,
   classLocation,
   functionLocation,
+  isShapeIgnored,
   moduleLevelOnly,
 } from "./names.ts";
 import { applyNoqa, FileIgnores } from "./noqa.ts";
 import { runOxlint, type TypeScriptRequest } from "./oxlint.ts";
-import { type PythonRequest, runPython } from "./python.ts";
-import { removedTextAssertions } from "./removal.ts";
+import { findLibraries, type PythonRequest, runPython } from "./python.ts";
+import { orphanedExports, removedRouteAssertions, removedTextAssertions } from "./removal.ts";
 import { type Finding, frameworkDocs } from "./report.ts";
 import { readRuffConfig, type RuffConfig, sourceRoots, targetVersionFindings } from "./ruff.ts";
-import { multipleRevisions, newTables, readBaseTables } from "./schema.ts";
 import {
-  isChecked,
-  isShapeIgnored,
-  isTestExempt,
-  isTestFile,
-  readSettings,
-  type Settings,
-} from "./settings.ts";
+  multipleRevisions,
+  newTables,
+  readBaseTables,
+  readJsProperties,
+  unusedColumns,
+} from "./schema.ts";
+import { isChecked, isTestExempt, isTestFile, readSettings, type Settings } from "./settings.ts";
 import { duplicateShapes } from "./shapes.ts";
-import { countLines, maxLines } from "./size.ts";
 import { checkStyles } from "./styles.ts";
 
 export interface CheckOptions {
@@ -141,14 +146,19 @@ function prefilters(repository: Repository): { apis: Affix[]; calls: Affix[] } {
   };
 }
 
-function pythonRequest(repository: Repository, checked: readonly string[]): PythonRequest {
-  const { files, ruff } = repository;
+async function pythonRequest(
+  repository: Repository,
+  checked: readonly string[]
+): Promise<PythonRequest> {
+  const { root, files, ruff, settings } = repository;
+  const python = checked.filter(file => languageOf(file) === "python");
   return {
-    files: checked.filter(file => languageOf(file) === "python"),
+    files: python,
     codes: engineCodes(repository),
     modules: files.filter(file => languageOf(file) === "python"),
     src: sourceRoots(ruff, files),
-    minShapeSize: MIN_SHAPE_SIZE,
+    libraries:
+      settings.codes.has("MNT203") && python.length > 0 ? await findLibraries(root, files) : [],
     ...prefilters(repository),
   };
 }
@@ -177,11 +187,95 @@ async function valueTargets(
     languageOf(file) === "javascript"
       ? refs
           .filter(([module]) => module !== "")
-          .map(([module]) => ({ kind: "specifier", file, line, span, module }))
+          .map(([module]) => ({ kind: "specifier", file, line, span, module, names: null }))
       : []
   );
   const resolved = await resolveSpecifiers(root, files, specifiers);
   return new Map(resolved.map(({ file, module, target }) => [`${file}\0${module}`, target]));
+}
+
+/**
+ * MNT701 and MNT702, which compare the change with its base.
+ * @param repository The checked repository.
+ * @param facts Both engines' records.
+ * @param imports Resolved imports of both languages, now.
+ * @returns Their findings; none without `--base`.
+ */
+async function removalFindings(
+  repository: Repository,
+  facts: Facts,
+  imports: Promise<ImportRecord[]>
+): Promise<EngineFinding[]> {
+  const { root, settings, compared } = repository;
+  if (compared === undefined) {
+    return [];
+  }
+  const removed = settings.codes.has("MNT701");
+  const orphaned = settings.codes.has("MNT702");
+  if (!removed && !orphaned) {
+    return [];
+  }
+  const isTest = (file: string): boolean => isTestFile(settings, file);
+  const isProduction = (file: string): boolean =>
+    languageOf(file) !== undefined && isChecked(settings, file) && !isTest(file);
+  const changed = (await changedBasePaths(root, compared.base)).filter(file => isProduction(file));
+  const found = await Promise.all([
+    removed ? removedTextAssertions(root, compared.base, facts.absences, isTest) : [],
+    removed
+      ? removedRouteAssertions(root, compared.base, facts.notFound, changed, isTest, isProduction)
+      : [],
+    orphaned
+      ? Promise.all([imports, importsAtBase(repository, compared.base, changed)]).then(
+          ([now, before]) => orphanedExports(compared, facts.exports, now, before, isTest)
+        )
+      : [],
+  ]);
+  return found.flat();
+}
+
+/**
+ * What the production files a change modified or deleted imported at the base (MNT702),
+ * resolved against the working tree.
+ * @param repository The run's repository.
+ * @param base A commit from `resolveBase`.
+ * @param paths Those files, as the base names them.
+ * @returns Their imports at the base.
+ */
+async function importsAtBase(
+  repository: Repository,
+  base: string,
+  paths: readonly string[]
+): Promise<ImportRecord[]> {
+  const { root, files, ruff } = repository;
+  if (paths.length === 0) {
+    return [];
+  }
+  const directory = await mkdtemp(node_path.join(tmpdir(), "maintainability-base-"));
+  try {
+    await extractCommit(root, base, paths, directory);
+    const python = paths.filter(path => languageOf(path) === "python");
+    const engines = await Promise.all([
+      runPython(directory, {
+        files: python,
+        codes: ["MNT702"],
+        modules: [...new Set([...files.filter(file => languageOf(file) === "python"), ...python])],
+        src: sourceRoots(ruff, files),
+        libraries: [],
+        apis: [],
+        calls: [],
+      }),
+      runOxlint(directory, {
+        files: paths.filter(path => languageOf(path) === "javascript"),
+        codes: ["MNT702"],
+        apis: [],
+        calls: [],
+      }),
+    ]);
+    const facts = groupRecords(engines.flat());
+    return [...facts.imports, ...(await resolveSpecifiers(root, files, facts.specifiers))];
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 }
 
 function located({ code, file, line, message }: EngineFinding): Finding {
@@ -208,7 +302,7 @@ async function readChangeInputs(repository: Repository): Promise<ChangeInputs> {
   }
   const [baseTables, oneComponent] = await Promise.all([
     settings.codes.has("MNT601")
-      ? readBaseTables(root, compared.base, file => isChecked(settings, file))
+      ? readBaseTables(root, compared.base, settings)
       : new Set<string>(),
     settings.codes.has("MNT104") || settings.codes.has("MNT105")
       ? oneComponentPerFile(root)
@@ -262,7 +356,7 @@ async function runRules(repository: Repository): Promise<Finding[]> {
   const { root, files, settings, layers, configPath, compared } = repository;
   const checked = files.filter(file => isChecked(settings, file));
   const [python, typescript, counts, jsReads, changeInputs, styles] = await Promise.all([
-    runPython(root, pythonRequest(repository, checked)),
+    pythonRequest(repository, checked).then(request => runPython(root, request)),
     runOxlint(root, typeScriptRequest(repository, checked)),
     settings.codes.has("MNT103") && checked.some(file => languageOf(file) !== undefined)
       ? countLines(root)
@@ -279,16 +373,13 @@ async function runRules(repository: Repository): Promise<Finding[]> {
   ]);
   const facts = groupRecords([...python, ...typescript]);
   const codes = engineCodes(repository);
-  const [imports, targets, absences] = await Promise.all([
-    IMPORT_CODES.some(code => codes.includes(code))
-      ? resolveSpecifiers(root, files, facts.specifiers).then(found => [...facts.imports, ...found])
-      : [],
+  const resolved = IMPORT_CODES.some(code => codes.includes(code))
+    ? resolveSpecifiers(root, files, facts.specifiers).then(found => [...facts.imports, ...found])
+    : Promise.resolve([]);
+  const [imports, targets, removals] = await Promise.all([
+    resolved,
     valueTargets(root, files, facts.values),
-    settings.codes.has("MNT701") && compared !== undefined
-      ? removedTextAssertions(root, compared.base, facts.absences, file =>
-          isTestFile(settings, file)
-        )
-      : [],
+    removalFindings(repository, facts, resolved),
   ]);
   const ignores = new FileIgnores(settings);
   const fileLevel = [
@@ -312,7 +403,7 @@ async function runRules(repository: Repository): Promise<Finding[]> {
     ...unusedColumns(settings, facts.columns, facts.reads, jsReads),
     ...styles.findings.filter(({ code }) => settings.codes.has(code)),
     ...duplicateApiCalls(facts.requests, file => isTestExempt(settings, "MNT307", file)),
-    ...absences,
+    ...removals,
     ...(settings.codes.has("MNT201") ? layerBoundary(settings, layers, imports) : []),
     ...changeFindings(repository, facts, imports, changeInputs),
   ].filter(

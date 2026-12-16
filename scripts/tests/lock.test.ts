@@ -86,7 +86,14 @@ describe("lockedSkills", () => {
   });
 
   test("finds nothing in a lock whose skills are not an object", async () => {
-    expect(await lockedSkills(await writeLock(null))).toEqual([]);
     expect(await lockedSkills(await writeLock({ skills: ["one"] }))).toEqual([]);
+  });
+
+  test("refuses a lock file that is not a JSON object", async () => {
+    const lockFile = await writeLock(null);
+
+    expect(lockedSkills(lockFile)).rejects.toThrow(
+      new ScriptError(`invalid skill lock file: ${lockFile}`)
+    );
   });
 });

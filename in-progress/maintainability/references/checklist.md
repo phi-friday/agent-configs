@@ -34,7 +34,8 @@ source changes from 10 minutes to another value, the copy does not follow.
 Loose coupling means both: no needless splitting, and no needless
 entanglement.
 
-**Script.** MNT201 (`[layers.*]`), MNT202.
+**Script.** MNT201 (`[layers.*]`), MNT202, MNT203 (a string that a library the
+Python file imports holds as a constant; read from the project's `.venv`).
 
 **Check.**
 
@@ -192,7 +193,8 @@ branch. When the library has no option for what you are about to hand-roll,
 suspect the requirement first: a missing option usually means the approach is
 wrong.
 
-**Script.** MNT401.
+**Script.** MNT401, MNT702 (only with `--base`: an export the change left
+with no production import; the command below finds the older ones).
 
 **Check.**
 
@@ -333,7 +335,9 @@ change copies them as precedent. After a rebase, audit the newly arrived code
 for the violation you just fixed.
 
 **Script.** MNT701 (only with `--base`: a test asserting that text the change
-removed is absent).
+removed is absent, or that a Python route the change removed answers 404),
+MNT702 (only with `--base`: an export whose last production import the change
+removed).
 
 **Check.**
 

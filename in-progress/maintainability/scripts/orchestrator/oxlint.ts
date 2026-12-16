@@ -8,6 +8,7 @@ import { capture } from "./commands.ts";
 import { type EngineFinding, type EngineRecord, parseRecords } from "./engines.ts";
 import { repoPath } from "./files.ts";
 import type { Affix } from "./names.ts";
+import { isTable } from "./parsed.ts";
 import { OXLINT } from "./versions.ts";
 
 const PLUGIN = node_path.join(import.meta.dir, "..", "oxlint", "plugin.ts");
@@ -30,28 +31,16 @@ interface Diagnostic {
   line: number | undefined;
 }
 
-function isDiagnostic(value: unknown): value is { message: string; filename: string } {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "message" in value &&
-    typeof value.message === "string" &&
-    "filename" in value &&
-    typeof value.filename === "string"
-  );
+function isDiagnostic(
+  value: unknown
+): value is { message: string; filename: string; labels?: unknown } {
+  return isTable(value) && typeof value.message === "string" && typeof value.filename === "string";
 }
 
-function diagnosticLine(value: object): number | undefined {
-  const labels: unknown = "labels" in value ? value.labels : undefined;
-  const [label]: unknown[] = Array.isArray(labels) ? labels : [];
-  const span: unknown =
-    typeof label === "object" && label !== null && "span" in label ? label.span : undefined;
-  return typeof span === "object" &&
-    span !== null &&
-    "line" in span &&
-    typeof span.line === "number"
-    ? span.line
-    : undefined;
+function diagnosticLine(value: { labels?: unknown }): number | undefined {
+  const [label]: unknown[] = Array.isArray(value.labels) ? value.labels : [];
+  const span = isTable(label) ? label.span : undefined;
+  return isTable(span) && typeof span.line === "number" ? span.line : undefined;
 }
 
 /**
@@ -63,10 +52,7 @@ function diagnosticLine(value: object): number | undefined {
  */
 function readDiagnostics(stdout: string): Diagnostic[] {
   const report: unknown = JSON.parse(stdout);
-  const diagnostics: unknown =
-    typeof report === "object" && report !== null && "diagnostics" in report
-      ? report.diagnostics
-      : undefined;
+  const diagnostics = isTable(report) ? report.diagnostics : undefined;
   if (!Array.isArray(diagnostics)) {
     throw new TypeError(`oxlint printed no report: ${stdout}`);
   }

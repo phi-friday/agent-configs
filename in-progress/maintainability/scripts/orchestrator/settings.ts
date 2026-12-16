@@ -1,5 +1,3 @@
-import node_path from "node:path";
-
 import {
   type Code,
   DEFAULT_CODES,
@@ -8,6 +6,7 @@ import {
   TEST_EXEMPT,
   TEST_MODULES_EXEMPT,
 } from "./codes.ts";
+import { isTestModule } from "./layout.ts";
 import { isTable } from "./parsed.ts";
 
 /** Default `[max-lines] max`. */
@@ -228,30 +227,6 @@ export function isTestExempt(settings: Settings, code: Code, file: string): bool
     isTestFile(settings, file) &&
     (!TEST_MODULES_EXEMPT.has(code) || isTestModule(file))
   );
-}
-
-/**
- * Whether `[duplicate-shape] ignore-names` matches a declaration's name.
- * @param settings The run's settings.
- * @param name A module-level name.
- * @returns True when MNT304 leaves the declaration out as a whole.
- */
-export function isShapeIgnored(settings: Settings, name: string): boolean {
-  const bare = name.replace(/^_+/u, "");
-  return settings.shapeIgnoreNames.some(glob => glob.match(bare));
-}
-
-/** File names of test modules and pytest's fixture module; other files in test folders are helpers. */
-const TEST_MODULE = /(?:^test_.*\.py|_test\.py|^conftest\.py|\.(?:test|spec)\.[cm]?[jt]sx?)$/u;
-
-/**
- * Whether a file is named as a test module: `test_*.py`, `*_test.py`, `conftest.py`,
- * `*.test.ts`, `*.spec.ts`.
- * @param file A repository file.
- * @returns True for test modules; false for helpers beside them.
- */
-export function isTestModule(file: string): boolean {
-  return TEST_MODULE.test(node_path.posix.basename(file));
 }
 
 /**

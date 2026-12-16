@@ -56,7 +56,7 @@ function isStatement(node: Node): boolean {
 /**
  * Whether a node is a function, declared or as a value.
  * @param node Any node, or nothing.
- * @returns True for function declarations and expressions, arrows and overload signatures.
+ * @returns True for function declarations and expressions, and arrows.
  */
 export function isFunction(node: Node | null | undefined): node is FunctionNode {
   return (
@@ -64,6 +64,36 @@ export function isFunction(node: Node | null | undefined): node is FunctionNode 
     node?.type === "FunctionExpression" ||
     node?.type === "ArrowFunctionExpression"
   );
+}
+
+/**
+ * Whether a node is what a call calls: `parse` in `parse(x)`, `Kind.parse` in `Kind.parse(x)`.
+ * @param node An expression.
+ * @returns True for a callee or a template tag.
+ */
+export function isCallee(node: Node): boolean {
+  const { parent } = node;
+  return (
+    ((parent?.type === "CallExpression" || parent?.type === "NewExpression") &&
+      parent.callee === node) ||
+    (parent?.type === "TaggedTemplateExpression" && parent.tag === node)
+  );
+}
+
+/**
+ * The references to a name a declaration binds, its initializer left out.
+ * @param sourceCode The file's source.
+ * @param node The declaring node: a function declaration or a variable declarator.
+ * @param name The bound name.
+ * @returns Its reads and later writes; none when the node does not bind the name.
+ */
+export function usesOf(
+  sourceCode: SourceCode,
+  node: Node,
+  name: string
+): Variable["references"][number][] {
+  const variable = sourceCode.getDeclaredVariables(node).find(declared => declared.name === name);
+  return (variable?.references ?? []).filter(reference => !reference.init);
 }
 
 /** Operators that test two values for equality. */
@@ -361,6 +391,30 @@ export function staticString(node: Node | null | undefined): string | undefined 
 }
 
 /**
+ * A name in an import or export list: `a` in `{ a as b }`, `a-b` in `{ "a-b" as b }`.
+ * @param node The specifier's imported, local or exported node.
+ * @returns The name.
+ */
+export function listedName(node: NodeOf<"ExportSpecifier">["exported"]): string {
+  return node.type === "Identifier" ? node.name : node.value;
+}
+
+/**
+ * The name an import specifier takes from its module.
+ * @param specifier One specifier of an import declaration.
+ * @returns The imported name, `default` for a default import, `*` for a namespace import.
+ */
+export function specifierName(
+  specifier: NodeOf<"ImportDeclaration">["specifiers"][number]
+): string {
+  return specifier.type === "ImportSpecifier"
+    ? listedName(specifier.imported)
+    : specifier.type === "ImportDefaultSpecifier"
+      ? "default"
+      : "*";
+}
+
+/**
  * The specifier and name an import binding brings in.
  * @param variable A variable a reference resolved to.
  * @returns `[specifier, name]`: `name` is the imported name, `default` for a default import,
@@ -372,16 +426,8 @@ export function importBinding(variable: Variable): [string, string] | undefined 
   if (definition?.type !== "ImportBinding" || declaration?.type !== "ImportDeclaration") {
     return undefined;
   }
-  const { node } = definition;
-  const name =
-    node.type === "ImportSpecifier"
-      ? node.imported.type === "Identifier"
-        ? node.imported.name
-        : node.imported.value
-      : node.type === "ImportDefaultSpecifier"
-        ? "default"
-        : "*";
-  return [declaration.source.value, name];
+  const specifier = declaration.specifiers.find(each => each === definition.node);
+  return specifier === undefined ? undefined : [declaration.source.value, specifierName(specifier)];
 }
 
 /**
@@ -390,7 +436,7 @@ export function importBinding(variable: Variable): [string, string] | undefined 
  * @param variable A variable a reference resolved to.
  * @returns The imported name, or undefined when the variable is not an import.
  */
-function importedName(variable: Variable): string | undefined {
+function importTarget(variable: Variable): string | undefined {
   const binding = importBinding(variable);
   if (binding === undefined) {
     return undefined;
@@ -400,30 +446,41 @@ function importedName(variable: Variable): string | undefined {
 }
 
 /**
- * Resolves names through the file's imports, reading the scope analysis once.
- * Names that are not imported stay as written.
+ * Each reference in a file, by its identifier's start: the variable it reads, or null for a
+ * global. The scope analysis is read on the first call, once per file.
  * @param context oxlint's rule context for the file.
- * @returns A function from an identifier or property chain to its dotted name.
+ * @returns A function that returns the lookup.
  */
-export function resolver(context: Context): (node: Node) => string | undefined {
-  let imports: Map<number, string> | undefined;
-  const importOf = (node: Node): string | undefined => {
-    if (imports === undefined) {
-      imports = new Map();
+export function referenceIndex(context: Context): () => ReadonlyMap<number, Variable | null> {
+  let index: Map<number, Variable | null> | undefined;
+  return () => {
+    if (index === undefined) {
+      index = new Map();
       for (const scope of context.sourceCode.scopeManager.scopes) {
         for (const { identifier, resolved } of scope.references) {
-          const name = resolved === null ? undefined : importedName(resolved);
-          if (name !== undefined) {
-            imports.set(identifier.range[0], name);
-          }
+          index.set(identifier.range[0], resolved);
         }
       }
     }
-    return imports.get(node.range[0]);
+    return index;
   };
+}
+
+/**
+ * Resolves names through the file's imports. Names that are not imported stay as written.
+ * @param references The file's `referenceIndex`.
+ * @returns A function from an identifier or property chain to its dotted name.
+ */
+export function resolver(
+  references: () => ReadonlyMap<number, Variable | null>
+): (node: Node) => string | undefined {
   const resolve = (node: Node): string | undefined => {
     if (node.type === "Identifier") {
-      return importOf(node) ?? node.name;
+      const variable = references().get(node.range[0]);
+      return (
+        (variable === undefined || variable === null ? undefined : importTarget(variable)) ??
+        node.name
+      );
     }
     if (node.type === "MemberExpression" && !node.computed) {
       const base = resolve(node.object);

@@ -16,7 +16,14 @@ every change.
 **Judge.**
 - Reuse an existing control instead of a near copy. Do not add props only to
   serve one new panel.
-- A module with one consumer merges into that consumer.
+- A module with one consumer merges into that consumer. Under
+  `react/no-multi-comp` a component cannot join its consumer's file, so it
+  keeps its own file (MNT105 does not report it when the consumer is a
+  component). Write its JSX in the consumer instead when it only fixes the
+  props of one element or library component
+  (`<Button asChild variant="link"><a href={href}>…</a></Button>`) and has no
+  state, effect or handler of its own. A barrel `index.ts` that re-exports it
+  is not a second consumer.
 - A destructive or irreversible warning uses the same confirmation the
   repository already uses for deletion, not a toast.
 
@@ -25,6 +32,8 @@ every change.
 ```bash
 # components with the same name in several folders
 rg --files --type ts | rg '\.tsx$' | sed -E 's#.*/##' | sort | uniq -d
+# who uses a component, its own file, barrels and tests left out (set name)
+name=FooButton; rg -l "\b${name}\b" --type ts | rg -v "(^|/)index\.tsx?$|\.test\.|/${name}\.tsx$"
 ```
 
 **Script support.** MNT301 (duplicate-declaration) reports the same function

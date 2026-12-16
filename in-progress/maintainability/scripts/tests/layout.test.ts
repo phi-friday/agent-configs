@@ -75,6 +75,8 @@ describe("MNT101 shared-prefix (typescript)", () => {
       await checkTs("MNT101", [
         "src/view/client.ts",
         "src/view/client.test.ts",
+        "src/view/foo-bar.ts",
+        "src/view/foo-bar.spec.ts",
         "src/view/model.ts",
       ])
     ).toEqual([]);
@@ -209,6 +211,7 @@ describe("MNT101 and MNT102 (python)", () => {
       "app/users_model.py": "",
       "app/users_router.py": "",
       "app/test_users_model.py": "",
+      "app/users_router_test.py": "",
       "app/_cache.py": "",
       "app/cache_store.py": "",
       "app/__init__.py": "",
@@ -228,6 +231,7 @@ describe("MNT101 and MNT102 (python)", () => {
       ["MNT101", "app/test_users_model.py"],
       ["MNT101", "app/users_model.py"],
       ["MNT101", "app/users_router.py"],
+      ["MNT101", "app/users_router_test.py"],
     ]);
     expect(result.findings.at(-1)?.message).toBe(
       'Sibling modules users_model, users_router share the prefix "users_"; ' +

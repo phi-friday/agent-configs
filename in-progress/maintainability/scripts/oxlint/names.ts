@@ -5,6 +5,7 @@ import {
   declarationOf,
   extentOf,
   type FunctionNode,
+  isCallee,
   isFunction,
   isFunctionValue,
   type Node,
@@ -12,6 +13,7 @@ import {
   spanOf,
   statementSpan,
   staticString,
+  usesOf,
   type Visitor,
 } from "./tree.ts";
 
@@ -192,18 +194,14 @@ function importOnly(state: FileState): (fn: FunctionNode) => boolean {
     }
     // While its callers are judged, a recursive call counts as import-time.
     known.set(fn, true);
-    const variable = state.context.sourceCode
-      .getDeclaredVariables(binding.node)
-      .find(declared => declared.name === binding.name);
-    const uses = (variable?.references ?? []).filter(reference => !reference.init);
+    const uses = usesOf(state.context.sourceCode, binding.node, binding.name);
     const result =
       uses.length > 0 &&
       uses.every(({ identifier }) => {
-        const { parent } = identifier;
-        if (parent.type !== "CallExpression" || parent.callee !== identifier) {
+        if (!isCallee(identifier)) {
           return false;
         }
-        const caller = enclosingFunction(parent);
+        const caller = enclosingFunction(identifier.parent);
         return caller === undefined || test(caller);
       });
     known.set(fn, result);

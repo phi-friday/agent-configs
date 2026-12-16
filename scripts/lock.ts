@@ -83,19 +83,29 @@ function lockedSkillFromMetadata(name: string, metadata: JsonObject): LockedSkil
 }
 
 /**
+ * Reads the lock file's skill entries.
+ * @param lockFile The lock file's path.
+ * @returns Skill name → lock entry; empty when the lock has no `skills` object.
+ * @throws {ScriptError} When the file is missing or is not a JSON object.
+ */
+async function readLockEntries(lockFile: string): Promise<JsonObject> {
+  if (!(await isFile(lockFile))) {
+    throw new ScriptError(`missing skill lock file: ${lockFile}`);
+  }
+  const lock: unknown = JSON.parse(await readFile(lockFile, "utf8"));
+  if (!isJsonObject(lock)) {
+    throw new ScriptError(`invalid skill lock file: ${lockFile}`);
+  }
+  return isJsonObject(lock.skills) ? lock.skills : {};
+}
+
+/**
  * Reads the skills the lock file can install.
  * @param lockFile The lock file's path.
  * @returns The skills, sorted by name.
  */
 export async function lockedSkills(lockFile: string): Promise<LockedSkill[]> {
-  if (!(await isFile(lockFile))) {
-    throw new ScriptError(`missing skill lock file: ${lockFile}`);
-  }
-  const lock: unknown = JSON.parse(await readFile(lockFile, "utf8"));
-  const skills = isJsonObject(lock) ? lock.skills : undefined;
-  if (!isJsonObject(skills)) {
-    return [];
-  }
+  const skills = await readLockEntries(lockFile);
   const locked: LockedSkill[] = [];
   for (const name of Object.keys(skills).sort()) {
     const metadata = skills[name];
@@ -115,15 +125,8 @@ export async function lockedSkills(lockFile: string): Promise<LockedSkill[]> {
  * @returns The root names.
  */
 export async function lockedSkillRoots(lockFile: string): Promise<Set<string>> {
-  const lock: unknown = JSON.parse(await readFile(lockFile, "utf8"));
-  if (!isJsonObject(lock)) {
-    throw new ScriptError(`invalid skill lock file: ${lockFile}`);
-  }
   const roots = new Set<string>();
-  if (!isJsonObject(lock.skills)) {
-    return roots;
-  }
-  for (const [name, metadata] of Object.entries(lock.skills)) {
+  for (const [name, metadata] of Object.entries(await readLockEntries(lockFile))) {
     if (name !== "") {
       roots.add(name.split("/")[0] ?? name);
     }

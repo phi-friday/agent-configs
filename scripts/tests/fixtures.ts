@@ -25,6 +25,7 @@ export interface NpxCall {
  * @returns Its absolute path.
  */
 export async function newTempDirectory(): Promise<string> {
+  // noqa: MNT304 -- in-progress skills are self-contained, so they cannot share this
   const directory = await mkdtemp(node_path.join(tmpdir(), "agent-configs-test-"));
   created.push(directory);
   return directory;

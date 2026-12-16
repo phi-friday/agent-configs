@@ -280,6 +280,34 @@ describe("MNT304 duplicate-shape in TypeScript", () => {
     ]);
   });
 
+  test("a long regex under two names or inside a function fails; a short one and a long string pass", async () => {
+    const long = String.raw`/^foo-bar baz-qux \[quux=[0-9a-f]{16}\] [a-z]+$/u`;
+    const repo = await makeRepo({
+      ".maintainability.toml": '[files]\ntests = ["**/*.test.ts"]\n',
+      "src/foo.test.ts": [
+        `const FOO_RESPONSE = ${long};`,
+        "const FOO_ID = /^[0-9a-f]{32}$/u;",
+        'const FOO_URL = "https://foo.example/api/v1/bar/baz/qux";',
+        "",
+      ].join("\n"),
+      "src/bar.test.ts": [
+        `const BAR_RESPONSE = ${long};`,
+        "const BAR_ID = /^[0-9a-f]{32}$/u;",
+        'const BAR_URL = "https://foo.example/api/v1/bar/baz/qux";',
+        `export const isBar = (text: string): boolean => ${long}.test(text);`,
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, path, line }) => [code, path, line])).toEqual([
+      ["MNT304", "src/bar.test.ts", 1],
+      ["MNT304", "src/bar.test.ts", 4],
+      ["MNT304", "src/foo.test.ts", 1],
+    ]);
+  });
+
   test("one name with one shape in two modules is MNT301's alone (TS)", async () => {
     const value = `export const ORDERS = ${ORDERS};\n`;
     const repo = await makeRepo({ "src/first.ts": value, "src/second.ts": value });

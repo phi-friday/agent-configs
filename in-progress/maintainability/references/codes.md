@@ -14,7 +14,7 @@ MNT004 for their noqa comments.
 
 | Code | Name | Lang | Reports |
 | --- | --- | --- | --- |
-| MNT001 | unused-noqa | Py, TS, Style | A noqa MNT code that suppressed nothing in this run, an unknown MNT code (`MNT999`), or a `[per-file-ignores]` entry that matches no file or suppresses nothing. Codes of rules that did not run because `--base` was not given (MNT104, MNT105, MNT601, MNT603, MNT701) are not judged. |
+| MNT001 | unused-noqa | Py, TS, Style | A noqa MNT code that suppressed nothing in this run, an unknown MNT code (`MNT999`), or a `[per-file-ignores]` entry that matches no file or suppresses nothing. Codes of rules that did not run because `--base` was not given (MNT104, MNT105, MNT601, MNT603, MNT701, MNT702) are not judged. |
 | MNT002 | invalid-config | all | The config cannot be trusted; nothing else runs. See `configuration.md`. |
 | MNT003 | syntax-error | Py, TS | A file the parser rejects. It is not checked further. |
 | MNT004 | misplaced-noqa | Py, TS, Style | A noqa in a place `noqa.md` does not accept; it suppresses nothing. |
@@ -103,6 +103,7 @@ or when the module owns a concept the importer only uses.
 | --- | --- | --- | --- |
 | MNT201 | layer-boundary | Py, TS | An import whose target is in a layer the importer's layer may not import (`[layers.*]`). |
 | MNT202 | import-private-name | Py | `import a.pkg._mod` (or `from a.pkg._mod import x`) from outside a `pkg` directory. |
+| MNT203 | copied-library-value | Py | A string, or the text of an f-string, equal to a string constant of a library the file imports. |
 
 **MNT201.** Move the shared type or value down into a layer both may import,
 or invert the dependency through a parameter. Test files and
@@ -114,6 +115,22 @@ facade). The package is the segments between the top-level package and the
 first `_private` segment; a private module right under the top-level package
 is not checked. Third-party private modules count too: import their public
 API, or pin the reason in a noqa when the library offers no public path.
+
+**MNT203.** A value a library owns (a URI scheme, a metadata key, a tool
+name) changes with the library; a copy does not, and nothing fails until the
+two disagree at run time. Read: the module-level string constants of each
+module the file imports, and of every module directly inside an imported
+package, since a package often keeps its values in private modules beside
+`__init__.py`. A constant shorter than 6 characters or made of letters only
+(`response`) is too common to count. Libraries are read from the `.venv`
+beside the repository root or beside a folder's `pyproject.toml` (uv's default
+place); a file reads the nearest one. Without a `.venv` the rule reports
+nothing. Test files and TypeScript are not checked. Fix: import the constant.
+When it is private (`_NAME`), get the value through the library's public API
+(the function that builds or parses it), or say in a noqa why the copy is
+safe. A module that must keep the value as it was, such as a data migration
+that reads rows written under it, goes in `[per-file-ignores]` with that
+reason.
 
 ## Declarations and placement (MNT3xx)
 
@@ -216,9 +233,11 @@ out here too, and two functions that each make one call are not compared this
 way.
 
 Not compared: classes, shapes under 12 syntax nodes as written (literals
-count twice; a bare alias or `z.string().min(1)` is too small), tests against
-production, and same-name pairs (MNT301). Module-specific values such as
-`__file__` and `import.meta` differ per file.
+count twice, and a regex one more per four characters of its pattern, so a
+40-character pattern is compared on its own; a bare alias or
+`z.string().min(1)` is too small), tests against production, and same-name
+pairs (MNT301). Module-specific values such as `__file__` and `import.meta`
+differ per file.
 
 When the copies must change together, import the owning declaration. Move
 a shared test value to the package's fixtures module. When policies only
@@ -381,7 +400,8 @@ header or `__tablename__` line changed.
 
 | Code | Name | Lang | Reports |
 | --- | --- | --- | --- |
-| MNT701 | removed-text-assertion | TS | With `--base`: a test asserting that a text is absent, when a non-test file held the text at the base and no file holds it now outside such assertions. |
+| MNT701 | removed-text-assertion | Py, TS | With `--base`: a test asserting that a text is absent, when a non-test file held the text at the base and no file holds it now outside such assertions; or a Python test asserting a 404 for a path whose route the change removed. |
+| MNT702 | orphaned-export | Py, TS | With `--base`: an export of a module that existed at the base, when the change removed its last production import. |
 
 **MNT701.** Checklist I: removing a feature leaves no test that only asserts
 it is gone. Code without the text cannot show it, so the assertion cannot
@@ -396,10 +416,31 @@ template literals with substitutions. Every repository file counts, locale
 files included, outside the `.gitignore`. Only files `[files] tests` matches
 are reported (without that key MNT701 reports nothing), and
 an assertion that did not change is reported too, because the change that
-removed its text is what made it unable to fail. Not read: Python, and
-generic containment checks (`expect(html).not.toContain("x")`,
+removed its text is what made it unable to fail. Not read: Python text
+assertions, and generic containment checks (`expect(html).not.toContain("x")`,
 `assert "x" not in body`), which also guard against leaks (a traceback in a
 response) that never had the text in the code; the search in checklist I finds
 those. A text built at run time from parts (a markdown link's label, a
 template) was never in a file as written, so it is not judged. Fix: delete the
 assertion; when the test checks nothing else, delete the test.
+
+In Python, a test function that asserts `== 404` (or `status.HTTP_404_NOT_FOUND`,
+`HTTPStatus.NOT_FOUND`) is read for the paths it writes: strings and f-strings
+starting with `/` in its body and decorators. It is reported when one literal
+segment of such a path (`/foo` in `/api/foo/{id}`) was in a changed production
+file at the base and is in no production code file now. Not reported: a path
+whose literal segments are all still in production code, even in another
+route, and a removed part that a parametrize value fills in
+(`f"/api/{resource}"`). Fix: as above.
+
+**MNT702.** Checklist I and E: a change that removes the last production use
+of a name leaves the export behind, with tests that only keep it alive. Read
+with `--base`: every import of each changed or deleted file at the base, and
+every import now. An export is reported when a production module imported
+that name at the base, none does now, and the exporting module existed at the
+base. Exports: Python `__all__`, or the module's public names without one; TS
+`export` declarations and lists. A Python `import foo`, a TS `import * as foo`,
+`export *` and a dynamic `import()` count as using every name. Fix: delete the export, and its
+tests when only tests import it. When the module still uses the name, stop
+exporting it (drop it from `__all__` or `export`; in Python without `__all__`,
+add the leading underscore).

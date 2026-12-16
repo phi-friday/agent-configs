@@ -15,7 +15,7 @@ _NOQA = re.compile(
     r"(?i:noqa)\s*:\s*(?P<codes>[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+|\s+[A-Z]+[0-9]+)*)"
 )
 _CODE = re.compile(r"[A-Z]+[0-9]+")
-# Another tool's directive after ours would stop that tool from reading it (r2, s5).
+# Another tool's directive after ours would stop that tool from reading it (`noqa.md`).
 _DIRECTIVE = re.compile(
     r"#\s*(?:noqa\b|type\s*:|fmt\s*:|pyrefly\s*:|pyright\s*:|mypy\s*:|pylint\s*:"
     r"|ruff\s*:|isort\s*:|nosec\b|pragma\b)",

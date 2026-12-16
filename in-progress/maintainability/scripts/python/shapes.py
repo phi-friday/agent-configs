@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING, override
 
 from .walker import (
     TEXT_MATCHES,
-    TYPE_GUARDS,
     Rule,
     Value,
     defined_names,
+    parameter_names,
     statement_extent,
     statement_span,
     without_docstring,
@@ -139,15 +139,9 @@ def _returns_data(function: _AnyFunction) -> bool:
     return (
         returns
         and value is not None
-        and not _parameters(function.args)
+        and not parameter_names(function.args)
         and _is_plain(value)
     )
-
-
-def _parameters(args: ast.arguments) -> set[str]:
-    """The names of a function's parameters."""
-    every = (*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg)
-    return {each.arg for each in every if each is not None}
 
 
 def _bound_names(node: ast.AST) -> dict[str, int]:
@@ -210,17 +204,17 @@ class _Shape:
     def __init__(
         self,
         state: FileState,
-        local: frozenset[str],
+        module_names: frozenset[str],
         statement: ast.stmt,
         function: _AnyFunction | None,
     ) -> None:
-        """Writes for `statement` of the file `state` walks; `local` is its names.
+        """Writes for `statement`; `module_names` are what its module body defines.
 
         `function` is the compared function, whose parameters and fixed values are
         marked.
         """
         self.state = state
-        self.local = local
+        self._module_names = module_names
         self.size = 0
         self.parts = [""]
         self._offset = 0
@@ -289,14 +283,14 @@ class _Shape:
             if (
                 function is not None
                 and self._scope_of(node.id) is function
-                and node.id in _parameters(function.args)
+                and node.id in parameter_names(function.args)
             ):
                 self.parameters[local.rpartition(":")[2]] = node.id
                 local = f"{_PARAMETER_START}{local}{_PARAMETER_END}"
             self._text(local)
             return
         # `__file__` and its kind are this file's own names: their values never match.
-        if node.id in self.local or node.id in _MODULE_IDENTITY:
+        if node.id in self._module_names or node.id in _MODULE_IDENTITY:
             self._refer(node, "", node.id)
             return
         dotted = self.state.aliases.get(node.id)
@@ -344,7 +338,9 @@ class _Shape:
         if not isinstance(node, ast.Name):
             return False
         scope = self._scope_of(node.id)
-        return isinstance(scope, _AnyFunction) and node.id in _parameters(scope.args)
+        return isinstance(scope, _AnyFunction) and node.id in parameter_names(
+            scope.args
+        )
 
     def _is_fixed(self, node: ast.expr | None) -> bool:
         """A constant or module-level name, or an attribute or f-string of them."""
@@ -598,22 +594,11 @@ class Values(Rule):  # noqa: MNT104, MNT105 -- one rule's visitor; run.py lists 
     results. Shapes are written after the walk, once every import is known.
     """
 
-    def __init__(self, state: FileState) -> None:
-        """Waits for the module node."""
-        super().__init__(state)
-        self._module: ast.Module | None = None
-
-    def visit_Module(self, node: ast.Module) -> None:
-        """Remembers the module body."""
-        self._module = node
-
     @override
     def finish(self) -> None:
         """Writes one record per compared declaration."""
-        if self._module is None:
-            return
-        body = self._module.body
-        local = frozenset(
+        body = self.state.tree.body
+        module_names = frozenset(
             name for statement in body for name in defined_names(statement)
         )
         for statement in body:
@@ -622,7 +607,7 @@ class Values(Rule):  # noqa: MNT104, MNT105 -- one rule's visitor; run.py lists 
                 continue
             name, root, form = compared
             function = root if isinstance(root, _AnyFunction) else None
-            shape = _Shape(self.state, local, statement, function)
+            shape = _Shape(self.state, module_names, statement, function)
             shape.write(root)
             returns = (
                 None if isinstance(function, ast.Lambda | None) else function.returns
@@ -639,8 +624,7 @@ class Values(Rule):  # noqa: MNT104, MNT105 -- one rule's visitor; run.py lists 
                 "parts": shape.parts,
                 "refs": shape.refs,
                 "subtrees": shape.subtrees,
-                "guard": isinstance(returns, ast.Subscript)
-                and self.state.resolve(returns.value) in TYPE_GUARDS,
+                "guard": self.state.is_type_guard(returns),
                 "table": function is not None and _returns_data(function),
                 "forwards": function is not None and _forwards(function),
                 "body": shape.body,

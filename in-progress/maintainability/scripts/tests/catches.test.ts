@@ -29,6 +29,7 @@ describe("MNT502 error-message-comparison", () => {
         '    if (error.message.toLowerCase().includes("timeout")) return "timeout";',
         '    if (/quota/u.test(error.message)) return "quota";',
         '    if ((error as Error)?.message !== "x") return "x";',
+        '    if ((<Error>error).message === "y") return "y";',
         "    switch (error.message) {",
         '      case "gone":',
         '        return "gone";',
@@ -52,7 +53,8 @@ describe("MNT502 error-message-comparison", () => {
       ["src/run.ts", 10, wording("error.message")],
       ["src/run.ts", 11, wording("error.message")],
       ["src/run.ts", 12, wording("(error as Error)?.message")],
-      ["src/run.ts", 13, wording("error.message")],
+      ["src/run.ts", 13, wording("(<Error>error).message")],
+      ["src/run.ts", 14, wording("error.message")],
     ]);
   });
 

@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     import ast
 
 # The rules that read imports, as the orchestrator's `IMPORT_CODES`.
-_IMPORT_CODES = frozenset({"MNT105", "MNT201", "MNT301"})
+_IMPORT_CODES = frozenset({"MNT105", "MNT201", "MNT301", "MNT702"})
 
 
 class Imports(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
@@ -54,12 +54,14 @@ class Imports(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
                 )
             )
 
-    def _record(self, node: ast.stmt, targets: dict[str, str]) -> None:
+    def _record(
+        self, node: ast.stmt, targets: dict[str, tuple[str, list[str] | None]]
+    ) -> None:
         """Import facts (`_IMPORT_CODES`): each repository file it names."""
         if not _IMPORT_CODES & self.state.enabled:
             return
         span = self.state.span()
-        for target, module in targets.items():
+        for target, (module, names) in targets.items():
             if target != self.state.path:
                 record: ImportRecord = {
                     "kind": "import",
@@ -68,6 +70,7 @@ class Imports(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
                     "span": span,
                     "module": module,
                     "target": target,
+                    "names": names,
                 }
                 self.state.records.append(record)
 
@@ -83,7 +86,7 @@ class Imports(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
 
     def visit_Import(self, node: ast.Import) -> None:
         """`import a.b` binds `a`; `import a.b as c` binds `c` to `a.b`."""
-        targets: dict[str, str] = {}
+        targets: dict[str, tuple[str, list[str] | None]] = {}
         for alias in node.names:
             if alias.asname is not None:
                 self.state.aliases[alias.asname] = alias.name
@@ -93,15 +96,18 @@ class Imports(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
             self._check_private(node, alias.name)
             target = self.state.modules.find(alias.name, self.state.place)
             if target is not None:
-                targets.setdefault(target, alias.name)
+                targets.setdefault(target, (alias.name, None))
         self._record(node, targets)
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
-        """`from a import b as c` binds `c` to `a.b`; `b` may itself be a module."""
+        """`from a import b as c` binds `c` to `a.b`; `b` may itself be a module.
+
+        A module imported this way, or `*`, may use any name of its target.
+        """
         module = self._absolute(node)
         if module is None:
             return
-        targets: dict[str, str] = {}
+        targets: dict[str, tuple[str, list[str] | None]] = {}
         for alias in node.names:
             dotted = f"{module}.{alias.name}" if module else alias.name
             if alias.name != "*":
@@ -109,11 +115,19 @@ class Imports(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
             found = (
                 self.state.modules.find(dotted, self.state.place) if module else None
             )
-            target = found or (
+            if found is not None:
+                targets.setdefault(found, (dotted, None))
+                continue
+            target = (
                 self.state.modules.find(module, self.state.place) if module else None
             )
-            if target is not None:
-                targets.setdefault(target, dotted if found else module)
+            if target is None:
+                continue
+            _, names = targets.setdefault(target, (module, []))
+            if alias.name == "*":
+                targets[target] = (module, None)
+            elif names is not None:
+                names.append(alias.name)
         if not node.level and module:
             self._check_private(node, module)
         self._record(node, targets)

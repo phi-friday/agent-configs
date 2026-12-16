@@ -5,7 +5,7 @@ import type { Comment, Visitor } from "./tree.ts";
 
 /** A comment that is another tool's directive; our noqa may follow its ` -- ` description. */
 const DIRECTIVE_START = /^\s*(?:oxlint-|eslint-)/u;
-/** Another tool's directive after ours would stop that tool from reading it (h7, t5). */
+/** Another tool's directive after ours would stop that tool from reading it (`noqa.md`). */
 const DIRECTIVE = /oxlint-|eslint-|@ts-|prettier-ignore|biome-ignore|(?:istanbul|c8|v8)\s+ignore/iu;
 /** Tokens oxfmt moves a trailing comment below: an opening bracket, and `=>` before an expression. */
 const BREAKS_AFTER: ReadonlySet<string> = new Set(["(", "[", "{", "=>"]);

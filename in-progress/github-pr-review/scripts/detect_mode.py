@@ -19,27 +19,15 @@ _MODE_KEYWORDS: Final[tuple[Mode, ...]] = ("draft", "submit", "yolo")
 
 
 class _Classification(NamedTuple):
-    mode: Mode | None
-    keyword: str | None
-    separator: Separator | None
-    first_word: str | None
     reason: str
+    first_word: str | None = None
+    mode: Mode | None = None
+    separator: Separator | None = None
 
 
 def _first_word(text: str) -> str | None:
-    start = 0
-    text_length = len(text)
-    while start < text_length and text[start].isspace():
-        start += 1
-
-    if start == text_length:
-        return None
-
-    end = start + 1
-    while end < text_length and not text[end].isspace():
-        end += 1
-
-    return text[start:end]
+    words = text.split(maxsplit=1)
+    return words[0] if words else None
 
 
 def _separator(first_word: str, keyword: Mode) -> Separator | None:
@@ -56,60 +44,34 @@ def _classify(text: str) -> _Classification:
     first_word = _first_word(text)
 
     if first_word is None:
-        return _Classification(
-            mode=None,
-            keyword=None,
-            separator=None,
-            first_word=None,
-            reason="input is empty",
-        )
+        return _Classification(reason="input is empty")
 
     for keyword in _MODE_KEYWORDS:
         separator = _separator(first_word, keyword)
         if separator is not None:
             return _Classification(
-                mode=keyword,
-                keyword=keyword,
-                separator=separator,
-                first_word=first_word,
                 reason=f"first word is explicit {keyword}",
+                first_word=first_word,
+                mode=keyword,
+                separator=separator,
             )
 
     lowered_first_word = first_word.lower()
     for keyword in _MODE_KEYWORDS:
-        if lowered_first_word == keyword:
+        if lowered_first_word in {keyword, f"{keyword},"}:
             return _Classification(
-                mode=None,
-                keyword=None,
-                separator=None,
-                first_word=first_word,
                 reason=f"first word is not exact lowercase {keyword}",
-            )
-
-        if lowered_first_word == f"{keyword},":
-            return _Classification(
-                mode=None,
-                keyword=None,
-                separator=None,
                 first_word=first_word,
-                reason=f"first word is not exact lowercase {keyword}",
             )
 
         if first_word.startswith(keyword):
             return _Classification(
-                mode=None,
-                keyword=None,
-                separator=None,
-                first_word=first_word,
                 reason=f"first word has unsupported suffix after {keyword}",
+                first_word=first_word,
             )
 
     return _Classification(
-        mode=None,
-        keyword=None,
-        separator=None,
-        first_word=first_word,
-        reason="no explicit mode keyword at start",
+        reason="no explicit mode keyword at start", first_word=first_word
     )
 
 
@@ -119,7 +81,8 @@ def _emit_result(classification: _Classification) -> None:
             {
                 "explicit": classification.mode is not None,
                 "first_word": classification.first_word,
-                "keyword": classification.keyword,
+                # Equals mode; mode-selection.md treats a mismatch as a failure.
+                "keyword": classification.mode,
                 "mode": classification.mode,
                 "reason": classification.reason,
                 "separator": classification.separator,

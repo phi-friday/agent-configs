@@ -5,6 +5,7 @@ import {
   KEY_REF,
   LITERAL_END,
   LITERAL_START,
+  literalSize,
   MIN_SHAPE_SIZE,
   PARAMETER_END,
   PARAMETER_START,
@@ -12,8 +13,7 @@ import {
   type ValueRecord,
 } from "./engines.ts";
 import { byPlace } from "./files.ts";
-import { languageOf } from "./layout.ts";
-import { isTestModule } from "./settings.ts";
+import { isTestModule, languageOf } from "./layout.ts";
 
 /**
  * Where a shape's ref points, as a `file\0name` key; undefined for a package's name.
@@ -171,18 +171,17 @@ function wholeCopies(groups: ReadonlyMap<string, ValueRecord[]>): {
 }
 
 /**
- * The size of a shape without its literal values, each of which counts two in `size`. A
- * function compared without its literal values must reach `MIN_SHAPE_SIZE` on what is left:
- * `["foo", "bar"].includes(value)` and a chain of string mappings are mostly their values.
+ * The size of a shape without its literal values (`literalSize`). A function compared without
+ * its literal values must reach `MIN_SHAPE_SIZE` on what is left: `["foo", "bar"].includes(value)`
+ * and a chain of string mappings are mostly their values.
  * @param record A record.
  * @returns The size of its structure.
  */
 function structureSize(record: ValueRecord): number {
-  const literals = record.parts.reduce(
-    (count, part) => count + (part.match(LITERAL)?.length ?? 0),
-    0
-  );
-  return record.size - 2 * literals;
+  const literals = record.parts
+    .flatMap(part => part.match(LITERAL) ?? [])
+    .reduce((sum, literal) => sum + literalSize(literal.slice(1, -1)), 0);
+  return record.size - literals;
 }
 
 /**
