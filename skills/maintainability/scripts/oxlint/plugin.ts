@@ -17,12 +17,19 @@ import { absenceAssertions } from "./absences.ts";
 import { typeBypass } from "./bypass.ts";
 import { errorMessageComparison } from "./catches.ts";
 import { noqaComments } from "./comments.ts";
-import { declarations, publicNames } from "./declarations.ts";
+import { declarations, exportedNames, publicNames } from "./declarations.ts";
 import { apiRequests } from "./endpoints.ts";
 import { importSpecifiers } from "./imports.ts";
 import { apiUse, classBases, functionNames, moduleLevelCalls } from "./names.ts";
 import { values } from "./shapes.ts";
-import { type Context, type Node, resolver, type Visitor } from "./tree.ts";
+import {
+  type Context,
+  type Node,
+  referenceIndex,
+  resolver,
+  type Variable,
+  type Visitor,
+} from "./tree.ts";
 import { thinWrapper } from "./wrappers.ts";
 
 /** What the orchestrator puts in the rule's options. */
@@ -47,6 +54,8 @@ export interface FileState {
   readonly apis: readonly Affix[];
   readonly calls: readonly Affix[];
   readonly records: EngineRecord[];
+  /** Each reference by its identifier's start: the variable it reads, or null for a global. */
+  readonly references: () => ReadonlyMap<number, Variable | null>;
   /** The dotted name an identifier or property chain refers to, through the file's imports. */
   readonly resolve: (node: Node) => string | undefined;
 }
@@ -62,6 +71,7 @@ const RULES: readonly Rule[] = [
   declarations,
   values,
   publicNames,
+  exportedNames,
   classBases,
   functionNames,
   apiUse,
@@ -128,6 +138,7 @@ function create(context: Context): Visitor {
   if (!isOptions(options)) {
     throw new Error(`mnt/check got unexpected options: ${JSON.stringify(options)}`);
   }
+  const references = referenceIndex(context);
   const state: FileState = {
     path: repoPath(options.root, context.filename),
     context,
@@ -135,7 +146,8 @@ function create(context: Context): Visitor {
     apis: options.apis,
     calls: options.calls,
     records: [],
-    resolve: resolver(context),
+    references,
+    resolve: resolver(references),
   };
   const exit = (): void => {
     if (state.records.length > 0) {

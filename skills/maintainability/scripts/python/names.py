@@ -7,7 +7,7 @@ imports; the orchestrator matches the config's globs against them.
 import ast
 from typing import TYPE_CHECKING, override
 
-from .walker import Rule, first_string, statement_extent
+from .walker import FUNCTIONS, Rule, first_string, statement_extent
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -121,7 +121,7 @@ _HYBRID_EXPRESSIONS = frozenset({"expression", "update_expression"})
 
 def _is_hybrid_expression(scope: ast.AST) -> bool:
     """A function decorated as a SQLAlchemy hybrid's expression."""
-    return isinstance(scope, ast.FunctionDef | ast.AsyncFunctionDef) and any(
+    return isinstance(scope, FUNCTIONS) and any(
         isinstance(decorator, ast.Attribute) and decorator.attr in _HYBRID_EXPRESSIONS
         for decorator in scope.decorator_list
     )
@@ -192,7 +192,7 @@ def _import_only(module: ast.Module) -> frozenset[str]:
     found = {
         statement.name
         for statement in module.body
-        if isinstance(statement, ast.FunctionDef | ast.AsyncFunctionDef)
+        if isinstance(statement, FUNCTIONS)
         and statement.name.startswith("_")
         and not statement.name.startswith("__")
         and statement.name in callers.called
@@ -224,12 +224,7 @@ class ModuleLevelCalls(Rule):
         """Counts lambdas on top of the functions `Scope` counts."""
         super().__init__(state)
         self._lambdas = 0
-        self._module: ast.Module | None = None
         self._found: list[tuple[CallRecord, str | None]] = []
-
-    def visit_Module(self, node: ast.Module) -> None:
-        """Remembers the module, to find what runs only at import."""
-        self._module = node
 
     def visit_Lambda(self, node: ast.Lambda) -> None:  # noqa: ARG002
         """Enters a lambda body."""
@@ -261,17 +256,15 @@ class ModuleLevelCalls(Rule):
         owner = scopes[0] if len(scopes) == 1 and not self._lambdas else None
         self._found.append((
             record,
-            owner.name
-            if isinstance(owner, ast.FunctionDef | ast.AsyncFunctionDef)
-            else None,
+            owner.name if isinstance(owner, FUNCTIONS) else None,
         ))
 
     @override
     def finish(self) -> None:
         """Records the calls that may run after import."""
         import_only = (
-            _import_only(self._module)
-            if self._module is not None and any(owner for _, owner in self._found)
+            _import_only(self.state.tree)
+            if any(owner for _, owner in self._found)
             else frozenset[str]()
         )
         self.state.records.extend(

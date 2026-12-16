@@ -1,7 +1,8 @@
+import { readdir, stat } from "node:fs/promises";
 import node_path from "node:path";
 
 import { capture } from "./commands.ts";
-import { type EngineRecord, parseRecords } from "./engines.ts";
+import { type EngineRecord, MIN_SHAPE_SIZE, parseRecords } from "./engines.ts";
 import type { Affix } from "./names.ts";
 import { PYTHON } from "./versions.ts";
 
@@ -22,8 +23,50 @@ export interface PythonRequest {
   apis: readonly Affix[];
   /** Module-level-only prefilters, in the same form. */
   calls: readonly Affix[];
-  /** Shapes from this size up are compared (MNT304). */
-  minShapeSize: number;
+  /** Each Python project folder ("" for the root) and its site-packages (MNT203). */
+  libraries: readonly (readonly [string, string])[];
+}
+
+/**
+ * The site-packages of the root's `.venv` and of each folder's beside a `pyproject.toml`
+ * (uv's default place). Libraries installed elsewhere are not read.
+ * @param root Repository root.
+ * @param files Every repository file.
+ * @returns Each project folder ("" for the root) and its site-packages, absolute.
+ */
+export async function findLibraries(
+  root: string,
+  files: readonly string[]
+): Promise<[string, string][]> {
+  const projects = new Set([
+    "",
+    ...files
+      .filter(file => node_path.posix.basename(file) === "pyproject.toml")
+      .map(file => node_path.posix.dirname(file))
+      .map(folder => (folder === "." ? "" : folder)),
+  ]);
+  const found = await Promise.all(
+    [...projects].toSorted().map(async project => {
+      const venv = node_path.join(root, project, ".venv");
+      // POSIX: `lib/python3.x/site-packages`; Windows: `Lib/site-packages`.
+      const versions = await readdir(node_path.join(venv, "lib")).catch(() => []);
+      const sites = [
+        ...versions
+          .filter(name => name.startsWith("python"))
+          .toSorted()
+          .map(name => node_path.join(venv, "lib", name, "site-packages")),
+        node_path.join(venv, "Lib", "site-packages"),
+      ];
+      const present = await Promise.all(
+        // noqa: MNT304 -- the skill imports nothing outside its own folder
+        sites.map(async site => (await stat(site).catch(() => null))?.isDirectory() === true)
+      );
+      return sites.flatMap((site, index): [string, string][] =>
+        present[index] === true ? [[project, site]] : []
+      );
+    })
+  );
+  return found.flat();
 }
 
 /**
@@ -57,7 +100,7 @@ export async function runPython(root: string, request: PythonRequest): Promise<E
     ],
     // `-m python.run` finds the engine package from here, not from the checked repository.
     SCRIPTS,
-    JSON.stringify({ root, ...request })
+    JSON.stringify({ root, minShapeSize: MIN_SHAPE_SIZE, ...request })
   );
   if (exitCode !== 0) {
     throw new Error(`Python engine failed (exit ${exitCode}): ${stderr.trim()}`);

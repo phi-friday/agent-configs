@@ -25,8 +25,8 @@ interface CodeSpec {
   readonly changeOnly?: true;
 }
 
-/** Every rule code the skill reports. */
-const CODE_SPECS = {
+/** Every rule code the skill reports; `references/codes.md` lists the same names. */
+export const CODE_SPECS = {
   MNT001: { name: "unused-noqa", on: "default" },
   // MNT002 and MNT003 say part of the repository was not checked.
   MNT002: { name: "invalid-config", on: "always" },
@@ -44,6 +44,7 @@ const CODE_SPECS = {
   },
   MNT201: { name: "layer-boundary", on: "layers", testExempt: true },
   MNT202: { name: "import-private-name", on: "default" },
+  MNT203: { name: "copied-library-value", on: "default", testExempt: true },
   MNT301: { name: "duplicate-declaration", on: "default" },
   MNT302: { name: "class-location", on: "class-location", testExempt: true },
   MNT303: { name: "banned-api", on: "banned-api" },
@@ -60,6 +61,7 @@ const CODE_SPECS = {
   MNT602: { name: "unused-column" },
   MNT603: { name: "multiple-revisions", changeOnly: true },
   MNT701: { name: "removed-text-assertion", on: "default", changeOnly: true },
+  MNT702: { name: "orphaned-export", on: "default", changeOnly: true },
 } as const;
 
 export type Code = keyof typeof CODE_SPECS;

@@ -10,12 +10,14 @@ import {
   KEY_REF,
   LITERAL_END,
   LITERAL_START,
+  literalSize,
   MIN_SHAPE_SIZE,
   PARAMETER_END,
   PARAMETER_START,
   type ShapeForm,
   type ValueRecord,
 } from "../orchestrator/engines.ts";
+import { compare } from "../orchestrator/files.ts";
 /* oxlint-enable import/no-relative-parent-imports */
 import type { FileState, Rule } from "./plugin.ts";
 import {
@@ -25,6 +27,7 @@ import {
   extentOf,
   type FunctionNode,
   importBinding,
+  isCallee,
   isFunction,
   isFunctionValue,
   isPlain,
@@ -40,23 +43,6 @@ import {
   withoutTypes,
 } from "./tree.ts";
 
-/** Keys that say nothing about a value at run time. */
-const NOT_SHAPE: ReadonlySet<string> = new Set([
-  "decorators",
-  "end",
-  "loc",
-  "parent",
-  "range",
-  "raw",
-  "returnType",
-  // `{ name }` is `{ name: name }`.
-  "shorthand",
-  "start",
-  "type",
-  "typeAnnotation",
-  "typeArguments",
-  "typeParameters",
-]);
 /** Keys a type's shape leaves out: positions only, since its annotations are what it states. */
 const NOT_TYPE_SHAPE: ReadonlySet<string> = new Set([
   "end",
@@ -66,6 +52,17 @@ const NOT_TYPE_SHAPE: ReadonlySet<string> = new Set([
   "raw",
   "start",
   "type",
+]);
+/** Keys that say nothing about a value at run time: positions and annotations. */
+const NOT_SHAPE: ReadonlySet<string> = new Set([
+  ...NOT_TYPE_SHAPE,
+  "decorators",
+  "returnType",
+  // `{ name }` is `{ name: name }`.
+  "shorthand",
+  "typeAnnotation",
+  "typeArguments",
+  "typeParameters",
 ]);
 /** Type operators whose members may come in any order. */
 const UNORDERED_TYPES: ReadonlySet<string> = new Set(["TSIntersectionType", "TSUnionType"]);
@@ -92,8 +89,8 @@ interface Writing {
   fn: FunctionNode | undefined;
   /** The name of each of `fn`'s parameters the shape marks, by its index (`ValueRecord`). */
   parameters: Record<string, string>;
-  /** A node's source text. */
-  source: (node: Node) => string;
+  /** The file's source, for the text of fixed values. */
+  sourceCode: FileState["context"]["sourceCode"];
 }
 
 /** One shape, written in source order (`ValueRecord`). */
@@ -161,7 +158,7 @@ function sortedProperties(properties: readonly Node[]): readonly Node[] {
   }
   return properties
     .map((property, index) => ({ property, key: keys[index] ?? "" }))
-    .toSorted((first, second) => (first.key < second.key ? -1 : first.key > second.key ? 1 : 0))
+    .toSorted((first, second) => compare(first.key, second.key))
     .map(({ property }) => property);
 }
 
@@ -423,20 +420,6 @@ function localName(variable: Variable, item: Node, writing: Writing): string {
   const index = writing.locals.get(variable) ?? writing.locals.size;
   writing.locals.set(variable, index);
   return `$${index}`;
-}
-
-/**
- * Whether a node is what a call calls: `parse` in `parse(x)`, `Kind.parse` in `Kind.parse(x)`.
- * @param node An expression.
- * @returns True for a callee or a template tag.
- */
-function isCallee(node: Node): boolean {
-  const { parent } = node;
-  return (
-    ((parent?.type === "CallExpression" || parent?.type === "NewExpression") &&
-      parent.callee === node) ||
-    (parent?.type === "TaggedTemplateExpression" && parent.tag === node)
-  );
 }
 
 /**
@@ -721,7 +704,7 @@ class ShapeWriter {
   }
 
   private writeNode(item: Node): void {
-    this.shape.size += item.type === "Literal" ? 2 : 1;
+    this.shape.size += item.type === "Literal" ? literalSize(literalText(item)) : 1;
     const leaf = leafOf(item, this.writing);
     if (leaf !== undefined) {
       this.writeLeaf(item, leaf);
@@ -747,12 +730,10 @@ class ShapeWriter {
       this.write(sortedProperties(item.body.body));
       this.text(")");
     } else if (UNORDERED_TYPES.has(item.type) && "types" in item) {
+      const key = (shape: Shape): string => JSON.stringify([shape.parts, shape.refs]);
       const members = item.types
         .map(type => new ShapeWriter(this.writing).build(type, false))
-        .toSorted((first, second) => {
-          const [one, other] = [first, second].map(each => JSON.stringify([each.parts, each.refs]));
-          return (one ?? "") < (other ?? "") ? -1 : (one ?? "") > (other ?? "") ? 1 : 0;
-        });
+        .toSorted((first, second) => compare(key(first), key(second)));
       this.text(`(${item.type} types=[`);
       for (const member of members) {
         append(this.shape, member);
@@ -780,7 +761,7 @@ class ShapeWriter {
     const fixed = this.writing.fn !== undefined && marksFixed(item, this.writing);
     if (fixed) {
       this.text(FIXED_START);
-      this.shape.fixed.push(this.writing.source(item));
+      this.shape.fixed.push(this.writing.sourceCode.getText(item));
     }
     this.writeNode(item);
     if (fixed) {
@@ -912,12 +893,8 @@ export const values: Rule = (state: FileState): Visitor => {
   }
   return {
     Program(node: NodeOf<"Program">): void {
-      const references = new Map<number, Variable | null>();
       const locals = new Map<number, Variable>();
       for (const scope of state.context.sourceCode.scopeManager.scopes) {
-        for (const { identifier, resolved } of scope.references) {
-          references.set(identifier.range[0], resolved);
-        }
         if (scope.type !== "module" && scope.type !== "global") {
           for (const variable of scope.variables) {
             for (const identifier of variable.identifiers) {
@@ -926,7 +903,7 @@ export const values: Rule = (state: FileState): Visitor => {
           }
         }
       }
-      const bindings: Bindings = { references, locals };
+      const bindings: Bindings = { references: state.references(), locals };
       for (const statement of node.body) {
         for (const { name, line, root, form } of compared(statement)) {
           const value = withoutTypes(root);
@@ -937,7 +914,7 @@ export const values: Rule = (state: FileState): Visitor => {
             locals: new Map(),
             fn,
             parameters: {},
-            source: item => state.context.sourceCode.getText(item),
+            sourceCode: state.context.sourceCode,
           };
           state.records.push({
             kind: "value",

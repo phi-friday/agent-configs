@@ -117,6 +117,7 @@ export async function resolveSpecifiers(
             span: fact.span,
             module: fact.module,
             target,
+            names: fact.names,
           },
         ];
   });

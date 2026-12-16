@@ -3,7 +3,7 @@
 import ast
 from typing import TYPE_CHECKING, override
 
-from .walker import Rule, assigned_names, statement_span
+from .walker import Rule, assigned_names, first_statements, statement_span
 
 if TYPE_CHECKING:
     from .records import ColumnRecord, ReadsRecord, RevisionRecord, TableRecord
@@ -55,10 +55,7 @@ class Revisions(Rule):
 
     def visit_Module(self, node: ast.Module) -> None:
         """Reads the module body's assignments."""
-        assigned: dict[str, ast.stmt] = {}
-        for statement in node.body:
-            for name in assigned_names(statement):
-                assigned.setdefault(name, statement)
+        assigned = first_statements(node.body, assigned_names)
         revision = assigned.get("revision")
         if revision is None or "down_revision" not in assigned:
             return

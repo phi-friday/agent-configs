@@ -5,10 +5,10 @@ from typing import override
 
 from .records import finding
 from .walker import (
-    TYPE_GUARDS,
     FileState,
     Function,
     Rule,
+    parameter_names,
     statement_extent,
     statement_span,
     without_docstring,
@@ -125,16 +125,11 @@ class ThinWrapper(Rule):
         super().__init__(state)
         self._found: list[tuple[Function, str, bool, ast.AST | None]] = []
         self._providers: set[str] = set()
-        self._module: ast.AST | None = None
 
     def _is_candidate(self, node: Function) -> bool:
         if node.name.startswith(("__", "from_")):
             return False
-        returns = node.returns
-        if (
-            isinstance(returns, ast.Subscript)
-            and self.state.resolve(returns.value) in TYPE_GUARDS
-        ):
+        if self.state.is_type_guard(node.returns):
             return False
         if any(
             _last_name(item) not in _PASSTHROUGH_DECORATORS
@@ -153,15 +148,7 @@ class ThinWrapper(Rule):
         value = _single_return_value(node) if self._is_candidate(node) else None
         if value is None:
             return
-        parameters = {
-            argument.arg
-            for argument in (
-                *node.args.posonlyargs,
-                *node.args.args,
-                *node.args.kwonlyargs,
-                *filter(None, (node.args.vararg, node.args.kwarg)),
-            )
-        }
+        parameters = parameter_names(node.args)
         if isinstance(value, ast.Name) and value.id in parameters:
             what = f"{node.name}() returns its argument unchanged"
             self._found.append((node, what, True, self._local_scope(node)))
@@ -179,11 +166,7 @@ class ThinWrapper(Rule):
         enclosing = self.state.scopes[-2:-1]
         if enclosing:
             return None if isinstance(enclosing[0], ast.ClassDef) else enclosing[0]
-        return self._module if node.name.startswith("_") else None
-
-    def visit_Module(self, node: ast.Module) -> None:
-        """Remembers the module, the scope of its `_private` functions."""
-        self._module = node
+        return self.state.tree if node.name.startswith("_") else None
 
     def visit_Call(self, node: ast.Call) -> None:
         """Remembers `Depends(provider)` targets anywhere in the file."""

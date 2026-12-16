@@ -12,6 +12,8 @@ export type Affix = readonly [prefix: string, suffix: string];
 
 /** Characters with a meaning in `Bun.Glob`; the literal parts stop at the first and last. */
 const META = /[*?[\]{}\\!]/gu;
+/** Leading underscores, which config name globs do not see (`_foo` matches `foo*`). */
+const PRIVATE_PREFIX = /^_+/u;
 
 /**
  * The prefilter engines use before the orchestrator matches a name glob with `Bun.Glob`.
@@ -155,7 +157,7 @@ export function functionLocation(
   functions: readonly FunctionRecord[]
 ): EngineFinding[] {
   return functions.flatMap(({ file, line, span, extent, name }) => {
-    const bare = name.replace(/^_+/u, "");
+    const bare = name.replace(PRIVATE_PREFIX, "");
     for (const location of settings.functionLocations) {
       const named = location.names.find(({ glob }) => glob.match(bare));
       const reason = named === undefined ? undefined : misplaced(location, file);
@@ -175,4 +177,16 @@ export function functionLocation(
     }
     return [];
   });
+}
+
+/**
+ * Whether `[duplicate-shape] ignore-names` matches a declaration's name, a leading `_` left
+ * off.
+ * @param settings The run's settings.
+ * @param name A module-level name.
+ * @returns True when MNT304 leaves the declaration out as a whole.
+ */
+export function isShapeIgnored(settings: Settings, name: string): boolean {
+  const bare = name.replace(PRIVATE_PREFIX, "");
+  return settings.shapeIgnoreNames.some(glob => glob.match(bare));
 }

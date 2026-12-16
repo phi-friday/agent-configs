@@ -8,8 +8,10 @@ Language details for `checklist.md`. Frameworks have their own files in
 - The engine is the standard library `ast`, on the free-threaded Python that
   the skill pins (`scripts/orchestrator/versions.ts`) and `uv` provides (`uv`
   downloads it on first use). It
-  runs with `--no-project --no-config`, so nothing in the repository is read or
-  created; no virtual environment of the repository is needed.
+  runs with `--no-project --no-config`, so uv reads and creates nothing in the
+  repository; no virtual environment of the repository is needed. MNT203 reads
+  the source of installed libraries from the repository's `.venv` when there is
+  one, and reports nothing without it.
 - Syntax newer than that Python cannot be parsed. A ruff `target-version`
   above it fails the config (MNT002) instead of failing every file.
 - Imports resolve through ruff's `src` (the root `.ruff.toml`, `ruff.toml` or

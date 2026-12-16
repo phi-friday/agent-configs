@@ -3,10 +3,12 @@ import {
   bodyExpression,
   extentOf,
   type FunctionNode,
+  isCallee,
   isFunction,
   type Node,
   type NodeOf,
   spanOf,
+  usesOf,
   type Visitor,
 } from "./tree.ts";
 
@@ -154,19 +156,9 @@ function isSharedReference(state: FileState, node: Candidate, name: string): boo
   if (holder?.type === "ExportNamedDeclaration" || holder?.type === "ExportDefaultDeclaration") {
     return false;
   }
-  const variable = state.context.sourceCode
-    .getDeclaredVariables(node)
-    .find(declared => declared.name === name);
   let passed = 0;
-  for (const { identifier, init } of variable?.references ?? []) {
-    const { parent } = identifier;
-    if (init) {
-      continue;
-    }
-    if (
-      (parent.type === "CallExpression" && parent.callee === identifier) ||
-      parent.type === "ExportSpecifier"
-    ) {
+  for (const { identifier } of usesOf(state.context.sourceCode, node, name)) {
+    if (isCallee(identifier) || identifier.parent.type === "ExportSpecifier") {
       return false;
     }
     passed += 1;

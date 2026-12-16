@@ -3,7 +3,14 @@
  * requests repeat across modules is the orchestrator's to know.
  */
 import type { FileState, Rule } from "./plugin.ts";
-import { type NodeOf, propertyName, spanOf, staticString, type Visitor } from "./tree.ts";
+import {
+  isFunctionValue,
+  type NodeOf,
+  propertyName,
+  spanOf,
+  staticString,
+  type Visitor,
+} from "./tree.ts";
 
 const METHODS: ReadonlySet<string> = new Set(["get", "post", "put", "patch", "delete"]);
 
@@ -22,10 +29,7 @@ export const apiRequests: Rule = (state: FileState): Visitor => {
         !METHODS.has(method) ||
         path?.startsWith("/") !== true ||
         // `app.get("/path", handler)` declares a route and `http.get(...)` mocks one.
-        rest.some(
-          argument =>
-            argument.type === "ArrowFunctionExpression" || argument.type === "FunctionExpression"
-        )
+        rest.some(argument => isFunctionValue(argument))
       ) {
         return;
       }

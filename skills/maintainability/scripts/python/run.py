@@ -13,13 +13,15 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
+from .absences import NotFoundAssertions
 from .bypass import TypeBypass
 from .catches import ErrorMessageComparison
 from .comments import Comments, scan
-from .declarations import Declarations, PublicNames
+from .declarations import Declarations, Exports, PublicNames, is_entry_script
 from .endpoints import ApiRequests
 from .imports import Imports
-from .modules import ModuleIndex
+from .libraries import LibraryValues
+from .modules import Libraries, ModuleIndex
 from .names import ApiUse, ClassBases, Functions, ModuleLevelCalls
 from .records import Record, finding
 from .schema import Columns, Reads, Revisions, Tables
@@ -42,6 +44,7 @@ type _Json = str | int | float | bool | list[_Json] | dict[str, _Json] | None
 _RULES: tuple[tuple[type[Rule], str | None], ...] = (
     (Scope, None),
     (Imports, None),
+    (LibraryValues, "MNT203"),
     (TypeBypass, "MNT501"),
     (ErrorMessageComparison, "MNT502"),
     (ThinWrapper, "MNT401"),
@@ -52,7 +55,9 @@ _RULES: tuple[tuple[type[Rule], str | None], ...] = (
     (ApiUse, "MNT303"),
     (ModuleLevelCalls, "MNT402"),
     (ApiRequests, "MNT307"),
+    (NotFoundAssertions, "MNT701"),
     (PublicNames, None),
+    (Exports, "MNT702"),
     (Tables, "MNT601"),
     (Revisions, "MNT603"),
     (Columns, "MNT602"),
@@ -78,19 +83,27 @@ class Request:
     """Module-level-only prefilters (MNT402)."""
     min_shape_size: int
     """Shapes from this size up are compared (MNT304)."""
+    libraries: tuple[tuple[str, Path], ...] = ()
+    """Each Python project folder ("" for the root) and its site-packages (MNT203)."""
 
 
-def _affix(item: _Json) -> Affix:
-    """Reads one `[prefix, suffix]` prefilter.
+# Request keys that hold lists of strings, and those that hold lists of pairs.
+_STRINGS = ("files", "codes", "modules", "src")
+_PAIRS = ("apis", "calls", "libraries")
+
+
+def _pair(item: _Json, key: str) -> tuple[str, str]:
+    """Reads one item of a list of pairs: a prefilter or a library.
 
     Raises:
         TypeError: When the item is not a pair of strings.
     """
     match item:
-        case [str(prefix), str(suffix)]:
-            return (prefix, suffix)
+        case [str(first), str(second)]:
+            return (first, second)
         case _:
-            raise TypeError("each prefilter must be [prefix, suffix]")
+            message = f"each item of {key} must be a pair of strings"
+            raise TypeError(message)
 
 
 def _read_request(text: str) -> Request:
@@ -103,54 +116,52 @@ def _read_request(text: str) -> Request:
     if not isinstance(raw, dict):
         raise TypeError("request must be a JSON object")
     root = raw.get("root")
-    lists = {
-        key: raw.get(key)
-        for key in ("files", "codes", "modules", "src", "apis", "calls")
-    }
     min_shape_size = raw.get("minShapeSize")
+    keys = (*_STRINGS, *_PAIRS)
+    lists = {key: value for key in keys if isinstance(value := raw.get(key), list)}
     if (
         not isinstance(root, str)
         or not isinstance(min_shape_size, int)
-        or not all(isinstance(value, list) for value in lists.values())
+        or len(lists) < len(keys)
     ):
-        raise TypeError(
-            "request needs root, files, codes, modules, src, apis, calls, minShapeSize"
-        )
+        message = f"request needs root, minShapeSize, {', '.join(keys)}"
+        raise TypeError(message)
     strings = {
-        key: tuple(item for item in value if isinstance(item, str))
-        for key, value in lists.items()
-        if isinstance(value, list)
+        key: tuple(item for item in lists[key] if isinstance(item, str))
+        for key in _STRINGS
     }
-    affixes: dict[str, tuple[Affix, ...]] = {
-        key: tuple(_affix(item) for item in raw[key]) for key in ("apis", "calls")
-    }
+    pairs = {key: tuple(_pair(item, key) for item in lists[key]) for key in _PAIRS}
     return Request(
         root=Path(root),
         files=strings["files"],
         codes=frozenset(strings["codes"]),
         modules=strings["modules"],
         src=strings["src"],
-        apis=affixes["apis"],
-        calls=affixes["calls"],
+        apis=pairs["apis"],
+        calls=pairs["calls"],
         min_shape_size=min_shape_size,
+        libraries=tuple((project, Path(site)) for project, site in pairs["libraries"]),
     )
 
 
-def _syntax_error(path: str, error: SyntaxError | ValueError) -> Record:
+def _syntax_error(path: str, error: SyntaxError) -> Record:
     """Turns a parser failure into an MNT003 finding."""
-    line = error.lineno if isinstance(error, SyntaxError) and error.lineno else 1
-    message = error.msg if isinstance(error, SyntaxError) else str(error)
-    return finding(path, line, (line, line), "MNT003", f"cannot parse: {message}")
+    line = error.lineno or 1
+    return finding(path, line, (line, line), "MNT003", f"cannot parse: {error.msg}")
 
 
 def _check_file(
-    request: Request, modules: ModuleIndex, walker: Walker, path: str
+    request: Request,
+    modules: ModuleIndex,
+    libraries: Libraries,
+    walker: Walker,
+    path: str,
 ) -> list[Record]:
     """Parses one file, walks it once, and returns its records."""
     source = (request.root / path).read_bytes()
     try:
         tree = ast.parse(source, filename=path)
-    except (SyntaxError, ValueError) as error:
+    except SyntaxError as error:
         return [_syntax_error(path, error)]
     # Our noqa needs "MNT" and MNT501's comments need "ignore"; skip tokenize otherwise.
     comments = (
@@ -158,10 +169,12 @@ def _check_file(
     )
     state = FileState(
         path=path,
+        tree=tree,
         place=modules.place(path),
         modules=modules,
+        libraries=libraries,
         enabled=request.codes,
-        shebang=source.startswith(b"#!"),
+        entry=is_entry_script(path, source, tree),
         apis=request.apis,
         calls=request.calls,
         min_shape_size=request.min_shape_size,
@@ -172,7 +185,7 @@ def _check_file(
 
 
 def _check_chunk(
-    request: Request, modules: ModuleIndex, paths: tuple[str, ...]
+    request: Request, modules: ModuleIndex, libraries: Libraries, paths: tuple[str, ...]
 ) -> list[Record]:
     """Checks one thread's share of the files with that thread's own walker."""
     walker = Walker([
@@ -181,7 +194,7 @@ def _check_chunk(
     return [
         record
         for path in paths
-        for record in _check_file(request, modules, walker, path)
+        for record in _check_file(request, modules, libraries, walker, path)
     ]
 
 
@@ -191,8 +204,12 @@ def run(request: Request) -> list[Record]:
     # Strided chunks: each thread walks its own files with its own caches.
     chunks = [request.files[index::workers] for index in range(workers)]
     modules = ModuleIndex(request.modules, request.src)
+    # Shared by every thread: each library module is read once.
+    libraries = Libraries(request.libraries)
     with ThreadPoolExecutor(workers) as pool:
-        results = pool.map(lambda chunk: _check_chunk(request, modules, chunk), chunks)
+        results = pool.map(
+            lambda chunk: _check_chunk(request, modules, libraries, chunk), chunks
+        )
         return [record for chunk in results for record in chunk]
 
 

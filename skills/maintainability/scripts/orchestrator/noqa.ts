@@ -69,7 +69,7 @@ function enclosing(
 
 /**
  * Applies noqa comments: a comment suppresses the findings it names on any line of their
- * statement span. A code that suppressed nothing is MNT001, unless its rule did not run.
+ * statement span. A code that suppressed nothing is MNT001, unless its rule is `unjudged`.
  * @param findings Findings with the span of their statement.
  * @param noqa Every noqa comment the engines read.
  * @param enabled Rules turned on for this run.

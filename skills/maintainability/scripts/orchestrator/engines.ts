@@ -1,5 +1,5 @@
 import { type Code, isCode } from "./codes.ts";
-import { isStringList, isStringPairs } from "./parsed.ts";
+import { isStringList, isStringPairs, isTable } from "./parsed.ts";
 
 /** A rule result an engine judged by itself. */
 export interface EngineFinding {
@@ -24,7 +24,7 @@ export interface NoqaRecord {
 }
 
 /** The rules that read imports; the engines record imports only when one of them is on. */
-export const IMPORT_CODES: readonly string[] = ["MNT105", "MNT201", "MNT301"];
+export const IMPORT_CODES: readonly string[] = ["MNT105", "MNT201", "MNT301", "MNT702"];
 
 /** An import that resolves to a repository file (`IMPORT_CODES`). */
 export interface ImportRecord {
@@ -36,6 +36,11 @@ export interface ImportRecord {
   module: string;
   /** The repository file it resolves to. */
   target: string;
+  /**
+   * The names it takes from the target, `default` for a default import; null when it may
+   * use any (a namespace or module import, `export *`, a dynamic import).
+   */
+  names: string[] | null;
 }
 
 /** A static JS/TS import specifier, not yet resolved; the orchestrator resolves it. */
@@ -46,6 +51,17 @@ export interface SpecifierRecord {
   span: [number, number];
   /** The specifier, as written. */
   module: string;
+  /** As for `ImportRecord`. */
+  names: string[] | null;
+}
+
+/** A name a module exports (MNT702): TS `export`, Python `__all__` or a public name. */
+export interface ExportRecord {
+  kind: "export";
+  file: string;
+  line: number;
+  span: [number, number];
+  name: string;
 }
 
 /** A module-level name; MNT301 is judged from these across the files of one language. */
@@ -68,10 +84,21 @@ export interface DeclarationRecord {
 /**
  * Shapes smaller than this are not compared: a literal, a bare alias or a one-call schema
  * (`z.string().min(1)`) says too little to be a copied policy. Size counts syntax nodes as
- * written, a literal as two (its value is the policy) and a name it refers to as one. Engines
- * record the sub-expressions of a shape from this size up.
+ * written, a literal as two (its value is the policy; see `literalSize`) and a name it refers
+ * to as one. Engines record the sub-expressions of a shape from this size up.
  */
 export const MIN_SHAPE_SIZE = 12;
+
+/**
+ * The size one literal adds to a shape: two, and a TS regex one more for each four characters
+ * of its pattern. A pattern states its policy in its text, so one of 40 characters is compared
+ * on its own; a string is not, since test data repeats ids, dates and URLs under many names.
+ * @param text The literal as `parts` writes it: a regex as `/pattern/flags`, a string quoted.
+ * @returns Its size.
+ */
+export function literalSize(text: string): number {
+  return text.startsWith("/") ? 2 + Math.floor((text.lastIndexOf("/") - 1) / 4) : 2;
+}
 
 /**
  * Marks around each literal value in a shape's `parts`, so MNT304 can compare two functions
@@ -256,6 +283,19 @@ export interface AbsenceRecord {
   text: string;
 }
 
+/**
+ * A path a Python test writes beside an assertion of a 404 response (MNT701); the
+ * orchestrator reports it in a test when the change removed the route the path names.
+ */
+export interface NotFoundRecord {
+  kind: "not-found";
+  file: string;
+  line: number;
+  span: [number, number];
+  /** The string, or an f-string with `{}` for each substitution; it starts with `/`. */
+  path: string;
+}
+
 /** A class declaring `__tablename__`; MNT601 reports it when the table is new. */
 export interface TableRecord {
   kind: "table";
@@ -303,6 +343,7 @@ export type EngineRecord =
   | NoqaRecord
   | ImportRecord
   | SpecifierRecord
+  | ExportRecord
   | DeclarationRecord
   | ValueRecord
   | ClassRecord
@@ -312,6 +353,7 @@ export type EngineRecord =
   | RequestRecord
   | ModuleRecord
   | AbsenceRecord
+  | NotFoundRecord
   | TableRecord
   | RevisionRecord
   | ColumnRecord
@@ -323,6 +365,7 @@ export interface Facts {
   noqa: NoqaRecord[];
   imports: ImportRecord[];
   specifiers: SpecifierRecord[];
+  exports: ExportRecord[];
   declarations: DeclarationRecord[];
   values: ValueRecord[];
   classes: ClassRecord[];
@@ -332,6 +375,7 @@ export interface Facts {
   requests: RequestRecord[];
   modules: ModuleRecord[];
   absences: AbsenceRecord[];
+  notFound: NotFoundRecord[];
   tables: TableRecord[];
   revisions: RevisionRecord[];
   columns: ColumnRecord[];
@@ -344,101 +388,33 @@ export interface Facts {
  * @returns The records, by kind.
  */
 export function groupRecords(records: readonly EngineRecord[]): Facts {
-  const facts: Facts = {
-    findings: [],
-    noqa: [],
-    imports: [],
-    specifiers: [],
-    declarations: [],
-    values: [],
-    classes: [],
-    functions: [],
-    apis: [],
-    calls: [],
-    requests: [],
-    modules: [],
-    absences: [],
-    tables: [],
-    revisions: [],
-    columns: [],
-    reads: [],
+  const of = <Kind extends EngineRecord["kind"]>(
+    kind: Kind
+  ): Extract<EngineRecord, { kind: Kind }>[] =>
+    records.filter(
+      (record): record is Extract<EngineRecord, { kind: Kind }> => record.kind === kind
+    );
+  return {
+    findings: of("finding"),
+    noqa: of("noqa"),
+    imports: of("import"),
+    specifiers: of("specifier"),
+    exports: of("export"),
+    declarations: of("declaration"),
+    values: of("value"),
+    classes: of("class"),
+    functions: of("function"),
+    apis: of("api"),
+    calls: of("call"),
+    requests: of("request"),
+    modules: of("module"),
+    absences: of("absence"),
+    notFound: of("not-found"),
+    tables: of("table"),
+    revisions: of("revision"),
+    columns: of("column"),
+    reads: of("reads"),
   };
-  for (const record of records) {
-    switch (record.kind) {
-      case "finding": {
-        facts.findings.push(record);
-        break;
-      }
-      case "noqa": {
-        facts.noqa.push(record);
-        break;
-      }
-      case "import": {
-        facts.imports.push(record);
-        break;
-      }
-      case "specifier": {
-        facts.specifiers.push(record);
-        break;
-      }
-      case "declaration": {
-        facts.declarations.push(record);
-        break;
-      }
-      case "value": {
-        facts.values.push(record);
-        break;
-      }
-      case "class": {
-        facts.classes.push(record);
-        break;
-      }
-      case "function": {
-        facts.functions.push(record);
-        break;
-      }
-      case "api": {
-        facts.apis.push(record);
-        break;
-      }
-      case "call": {
-        facts.calls.push(record);
-        break;
-      }
-      case "request": {
-        facts.requests.push(record);
-        break;
-      }
-      case "module": {
-        facts.modules.push(record);
-        break;
-      }
-      case "absence": {
-        facts.absences.push(record);
-        break;
-      }
-      case "table": {
-        facts.tables.push(record);
-        break;
-      }
-      case "revision": {
-        facts.revisions.push(record);
-        break;
-      }
-      case "column": {
-        facts.columns.push(record);
-        break;
-      }
-      case "reads": {
-        facts.reads.push(record);
-        break;
-      }
-      default: {
-        throw new Error(`unhandled record: ${JSON.stringify(record satisfies never)}`);
-      }
-    }
-  }
-  return facts;
 }
 
 type Check = (value: unknown) => boolean;
@@ -449,36 +425,23 @@ const isSpan: Check = value =>
   Array.isArray(value) && value.length === 2 && value.every(item => isNumber(item));
 const isBoolean: Check = value => typeof value === "boolean";
 const isNullableString: Check = value => value === null || isString(value);
+const isNullableStringList: Check = value => value === null || isStringList(value);
 const isOptionalSpan: Check = value => value === undefined || isSpan(value);
 const LOCATED = { file: isString, line: isNumber };
 const isForm: Check = value => value === "value" || value === "function" || value === "type";
 const isSubtree: Check = value =>
-  typeof value === "object" &&
-  value !== null &&
-  (!("conversion" in value) || isString(value.conversion)) &&
-  "from" in value &&
+  isTable(value) &&
+  (value.conversion === undefined || isString(value.conversion)) &&
   isSpan(value.from) &&
-  "to" in value &&
   isSpan(value.to) &&
-  "line" in value &&
   isNumber(value.line) &&
-  "span" in value &&
   isSpan(value.span) &&
-  "extent" in value &&
   isSpan(value.extent);
 const isSubtrees: Check = value => Array.isArray(value) && value.every(item => isSubtree(item));
 const isBody: Check = value =>
-  value === null ||
-  (typeof value === "object" &&
-    "from" in value &&
-    isSpan(value.from) &&
-    "to" in value &&
-    isSpan(value.to));
+  value === null || (isTable(value) && isSpan(value.from) && isSpan(value.to));
 const isNames: Check = value =>
-  typeof value === "object" &&
-  value !== null &&
-  !Array.isArray(value) &&
-  Object.values(value).every(item => isString(item));
+  isTable(value) && Object.values(value).every(item => isString(item));
 
 const isCodeValue: Check = value => typeof value === "string" && isCode(value);
 
@@ -501,8 +464,15 @@ const FIELDS: Fields = {
     message: isString,
   },
   noqa: { ...LOCATED, codes: isStringList, misplaced: isBoolean },
-  import: { ...LOCATED, span: isSpan, module: isString, target: isString },
-  specifier: { ...LOCATED, span: isSpan, module: isString },
+  import: {
+    ...LOCATED,
+    span: isSpan,
+    module: isString,
+    target: isString,
+    names: isNullableStringList,
+  },
+  specifier: { ...LOCATED, span: isSpan, module: isString, names: isNullableStringList },
+  export: { ...LOCATED, span: isSpan, name: isString },
   declaration: { ...LOCATED, span: isSpan, extent: isSpan, name: isString, definition: isBoolean },
   value: {
     ...LOCATED,
@@ -528,6 +498,7 @@ const FIELDS: Fields = {
   request: { ...LOCATED, span: isSpan, method: isString, path: isString },
   module: { ...LOCATED, span: isSpan, names: isStringList },
   absence: { ...LOCATED, span: isSpan, text: isString },
+  "not-found": { ...LOCATED, span: isSpan, path: isString },
   table: { ...LOCATED, span: isSpan, name: isString, table: isString, at: isNumber },
   revision: { ...LOCATED, span: isSpan },
   column: { ...LOCATED, span: isSpan, name: isString, label: isString },
@@ -539,14 +510,11 @@ function isKind(value: unknown): value is RecordKind {
 }
 
 function isRecord(value: unknown): value is EngineRecord {
-  if (typeof value !== "object" || value === null) {
+  if (!isTable(value)) {
     return false;
   }
-  const entries = new Map(Object.entries(value));
-  const kind = entries.get("kind");
-  return (
-    isKind(kind) && Object.entries(FIELDS[kind]).every(([name, check]) => check(entries.get(name)))
-  );
+  const { kind } = value;
+  return isKind(kind) && Object.entries(FIELDS[kind]).every(([name, check]) => check(value[name]));
 }
 
 /**

@@ -10,14 +10,14 @@ from typing import TYPE_CHECKING, override
 from .records import Record
 
 if TYPE_CHECKING:
-    from .modules import ModuleIndex, Place
+    from .modules import Libraries, ModuleIndex, Place
     from .records import Span
 
 type Affix = tuple[str, str]
 """Literal prefix and suffix of a name glob: names outside both cannot match it."""
 type Function = ast.FunctionDef | ast.AsyncFunctionDef
-type Handler = Callable[[Rule, ast.AST], None]
-type Handlers = tuple[tuple[int, Handler], ...]
+type _Handler = Callable[[Rule, ast.AST], None]
+type _Handlers = tuple[tuple[int, _Handler], ...]
 type Value = (
     ast.AST
     | list[ast.AST]
@@ -31,9 +31,9 @@ type Value = (
     | None
 )
 """What a node field holds: child nodes, or a name, number or constant value."""
-type ReadOne = Callable[[ast.AST], Value]
-type ReadMany = Callable[[ast.AST], tuple[Value, ...]]
-type Plan = tuple[Handlers, ReadOne | None, ReadMany | None, Handlers]
+type _ReadOne = Callable[[ast.AST], Value]
+type _ReadMany = Callable[[ast.AST], tuple[Value, ...]]
+type _Plan = tuple[_Handlers, _ReadOne | None, _ReadMany | None, _Handlers]
 """Per node class: enter handlers, child-field reader (one or many), leave handlers."""
 
 _COMPOUND = (
@@ -50,19 +50,21 @@ _COMPOUND = (
     ast.TryStar,
     ast.Match,
 )
+# `Function` as a tuple, for isinstance, which a type alias cannot serve.
+FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 # Module-level definitions: the statements MNT104 and MNT301 count as names.
-DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.TypeAlias)
+DEFINITIONS = (*FUNCTIONS, ast.ClassDef, ast.TypeAlias)
 # Methods of a text that match it against their argument: `name.startswith("x")`.
 TEXT_MATCHES = frozenset({"startswith", "endswith"})
 # Return types of a type guard, which narrows its argument at the call site: only a
 # function can do that.
-TYPE_GUARDS = frozenset({
+_TYPE_GUARDS = frozenset({
     f"{module}.{name}"
     for module in ("typing", "typing_extensions")
     for name in ("TypeGuard", "TypeIs")
 })
 # Definitions that take decorators.
-_DECORATED = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+_DECORATED = (*FUNCTIONS, ast.ClassDef)
 
 
 def statement_span(node: ast.stmt) -> Span:
@@ -120,6 +122,12 @@ def first_string(node: ast.Call) -> str | None:
     return None
 
 
+def parameter_names(args: ast.arguments) -> set[str]:
+    """The names of a function's parameters."""
+    every = (*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg)
+    return {each.arg for each in every if each is not None}
+
+
 def defined_names(statement: ast.stmt) -> list[str]:
     """Names a module-level statement defines: a definition's, else assigned ones."""
     if isinstance(statement, DEFINITIONS):
@@ -128,23 +136,37 @@ def defined_names(statement: ast.stmt) -> list[str]:
     return assigned_names(statement)
 
 
+def first_statements(
+    body: list[ast.stmt], names_of: Callable[[ast.stmt], list[str]] = defined_names
+) -> dict[str, ast.stmt]:
+    """Each name the statements bind, with the first statement that binds it."""
+    first: dict[str, ast.stmt] = {}
+    for statement in body:
+        for name in names_of(statement):
+            first.setdefault(name, statement)
+    return first
+
+
 @dataclass(slots=True)
 class FileState:
     """What every rule may read about the file being walked."""
 
     path: str
+    tree: ast.Module
     place: Place
     modules: ModuleIndex
+    libraries: Libraries
+    """Installed libraries' constants (MNT203)."""
     enabled: frozenset[str]
-    shebang: bool = False
-    """The file starts with a `#!` line: a script run by path."""
-    apis: tuple[Affix, ...] = ()
+    entry: bool
+    """The file runs as a program: `__main__.py`, a `#!` line, or a main guard."""
+    apis: tuple[Affix, ...]
     """Banned-api prefilters (MNT303)."""
-    calls: tuple[Affix, ...] = ()
+    calls: tuple[Affix, ...]
     """Module-level-only prefilters (MNT402)."""
-    min_shape_size: int = 0
+    min_shape_size: int
     """Copies inside a declaration are recorded from this size up (MNT304)."""
-    suppressions: list[tuple[int, int]] = field(default_factory=list[tuple[int, int]])
+    suppressions: list[tuple[int, int]]
     """Type-suppression comments: (comment line, line of the code it covers)."""
     records: list[Record] = field(default_factory=list[Record])
     aliases: dict[str, str] = field(default_factory=dict[str, str])
@@ -169,6 +191,13 @@ class FileState:
             base = self.resolve(node.value)
             return None if base is None else f"{base}.{node.attr}"
         return None
+
+    def is_type_guard(self, returns: ast.expr | None) -> bool:
+        """Whether a return annotation is `TypeGuard[...]` or `TypeIs[...]`."""
+        return (
+            isinstance(returns, ast.Subscript)
+            and self.resolve(returns.value) in _TYPE_GUARDS
+        )
 
 
 class Rule:
@@ -235,7 +264,7 @@ class Walker(ast.NodeVisitor):
     def __init__(self, rule_types: Sequence[type[Rule]]) -> None:
         """Prepares a walker for the given rule classes, in handler order."""
         self._rule_types = tuple(rule_types)
-        self._plans: dict[type[ast.AST], Plan] = {}
+        self._plans: dict[type[ast.AST], _Plan] = {}
         self._rules: tuple[Rule, ...] = ()
         self._statements: list[ast.stmt] = []
 
@@ -247,24 +276,24 @@ class Walker(ast.NodeVisitor):
         for rule in self._rules:
             rule.finish()
 
-    def _handlers(self, node_type: type[ast.AST], prefix: str) -> Handlers:
-        found: list[tuple[int, Handler]] = []
+    def _handlers(self, node_type: type[ast.AST], prefix: str) -> _Handlers:
+        found: list[tuple[int, _Handler]] = []
         for klass in node_type.__mro__:
             if klass is ast.AST or not issubclass(klass, ast.AST):
                 continue
             name = prefix + klass.__name__
             for index, rule_type in enumerate(self._rule_types):
                 # NodeVisitor's own visit_<Class> lookup, done once per class.
-                handler: Handler | None = getattr(rule_type, name, None)  # noqa: AGT200
+                handler: _Handler | None = getattr(rule_type, name, None)  # noqa: AGT200
                 if handler is not None:
                     found.append((index, handler))
         return tuple(found)
 
-    def _plan(self, node_type: type[ast.AST]) -> Plan:
+    def _plan(self, node_type: type[ast.AST]) -> _Plan:
         fields = [name for name in node_type._fields if name != "ctx"]
-        read_one: ReadOne | None = attrgetter(fields[0]) if len(fields) == 1 else None
-        read_many: ReadMany | None = attrgetter(*fields) if len(fields) > 1 else None
-        plan: Plan = (
+        read_one: _ReadOne | None = attrgetter(fields[0]) if len(fields) == 1 else None
+        read_many: _ReadMany | None = attrgetter(*fields) if len(fields) > 1 else None
+        plan: _Plan = (
             self._handlers(node_type, "visit_"),
             read_one,
             read_many,

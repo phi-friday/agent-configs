@@ -27,13 +27,15 @@ async function gitOutput(root: string, args: readonly string[]): Promise<Output>
  * @param root Repository root.
  * @param base The commit.
  * @param args Options and patterns; the commit and `--` follow them.
+ * @param paths Files to search; none searches every file.
  * @returns Each matching line and the file it is in.
  * @throws {Error} When git grep fails; it exits 1 for no match, above 1 for an error.
  */
 export async function grepCommit(
   root: string,
   base: string,
-  args: readonly string[]
+  args: readonly string[],
+  paths: readonly string[] = []
 ): Promise<{ file: string; text: string }[]> {
   const { stdout, stderr, exitCode } = await gitOutput(root, [
     "grep",
@@ -43,6 +45,7 @@ export async function grepCommit(
     ...args,
     base,
     "--",
+    ...paths.map(path => `:(literal)${path}`),
   ]);
   if (exitCode > 1) {
     throw new Error(`git grep at ${base} failed in ${root}: ${stderr.trim()}`);
@@ -123,6 +126,59 @@ function parseDiff(diff: string): Map<string, FileChange> {
     }
   }
   return changes;
+}
+
+/**
+ * Writes files as a commit has them into a directory, keeping their paths.
+ * @param root Repository root.
+ * @param base The commit.
+ * @param paths Files of that commit.
+ * @param into An existing directory.
+ * @throws {Error} When git or tar fails.
+ */
+export async function extractCommit(
+  root: string,
+  base: string,
+  paths: readonly string[],
+  into: string
+): Promise<void> {
+  const archive = Bun.spawn(
+    ["git", "archive", "--format=tar", base, "--", ...paths.map(path => `:(literal)${path}`)],
+    { cwd: root, stdout: "pipe", stderr: "pipe" }
+  );
+  const tar = Bun.spawn(["tar", "-x", "-f", "-", "-C", into], {
+    stdin: archive.stdout,
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  const [archived, extracted, archiveError, tarError] = await Promise.all([
+    archive.exited,
+    tar.exited,
+    new Response(archive.stderr).text(),
+    new Response(tar.stderr).text(),
+  ]);
+  if (archived !== 0 || extracted !== 0) {
+    throw new Error(`git archive at ${base} failed in ${root}: ${archiveError}${tarError}`.trim());
+  }
+}
+
+/**
+ * Paths that existed at the base commit and changed since: modified, deleted, or moved away.
+ * @param root Repository root.
+ * @param base A commit from `resolveBase`.
+ * @returns The paths, as the base names them.
+ */
+export async function changedBasePaths(root: string, base: string): Promise<string[]> {
+  const { stdout } = await gitOutput(root, [
+    "diff",
+    "--name-only",
+    "--no-renames",
+    "--diff-filter=MD",
+    "-z",
+    base,
+    "--",
+  ]);
+  return stdout.split("\0").filter(path => path !== "");
 }
 
 /**

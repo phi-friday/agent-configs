@@ -40,7 +40,7 @@ does not say what it means mislead:
 | --- | --- | --- |
 | `include` | every file | Files the rules report on. The file list is `rg --files`: `.gitignore` and hidden paths are skipped. |
 | `exclude` | none | Files no rule reports on (generated code, vendored bundles). Imports into them still resolve; reads in them do not count for MNT602. |
-| `tests` | none | Test files. MNT201, MNT302, MNT305, MNT306, MNT308, MNT401, MNT402 and MNT502 skip them. MNT104, MNT105 and MNT307 skip only test modules (`test_*.py`, `*_test.py`, `conftest.py`, `*.test.*`, `*.spec.*`), not the helpers beside them, and MNT304 compares the functions of test modules only as written. MNT701 checks only them; the other rules check them. |
+| `tests` | none | Test files. MNT201, MNT203, MNT302, MNT305, MNT306, MNT308, MNT401, MNT402 and MNT502 skip them, and MNT702 does not report their exports. MNT104, MNT105 and MNT307 skip only test modules (`test_*.py`, `*_test.py`, `conftest.py`, `*.test.*`, `*.spec.*`), not the helpers beside them, and MNT304 compares the functions of test modules only as written. MNT701 checks only them; the other rules check them. |
 
 ### `[rules]`
 
@@ -52,8 +52,8 @@ Turns rules on and off by code, as ruff does.
 | `extend-select` | Adds rules, usually MNT601–603. |
 | `ignore` | Removes rules. |
 
-Default set: MNT001–004, MNT101–105, MNT202, MNT301, MNT304, MNT306–308,
-MNT401, MNT501, MNT502, MNT701. MNT201, MNT302, MNT303, MNT305 and MNT402 also run once their table is
+Default set: MNT001–004, MNT101–105, MNT202, MNT203, MNT301, MNT304, MNT306–308,
+MNT401, MNT501, MNT502, MNT701, MNT702. MNT201, MNT302, MNT303, MNT305 and MNT402 also run once their table is
 in the file. MNT601–603
 run only through `select` or `extend-select`.
 

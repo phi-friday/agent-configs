@@ -145,15 +145,15 @@ Details, reasons and commands: `references/checklist.md`. Script codes:
 
 | Letter | Topic | Script helps with |
 | --- | --- | --- |
-| A | Coupling and dependency direction: imports flow down; no value copied from another system; workarounds behind one seam | MNT201, MNT202 |
+| A | Coupling and dependency direction: imports flow down; no value copied from another system; workarounds behind one seam | MNT201–203 |
 | B | Modules and packages: no prefixed siblings, no module named after its folder, no one-item or one-consumer helper module, no over-concentration | MNT101–105 |
 | C | Placement by owner: models, constants, exceptions, settings, fixtures each have one home | MNT302, MNT303, MNT305 |
 | D | Declaration style and names: sibling conventions, one name per concept, values built once at module level | MNT402 |
-| E | Wrappers and abstraction: no function that only reads, compares, forwards or constructs; no unused Protocol or option | MNT401 |
+| E | Wrappers and abstraction: no function that only reads, compares, forwards or constructs; no unused Protocol or option | MNT401, MNT702 |
 | F | Single source of truth: one definition per policy value, helper, schema and type | MNT301, MNT303, MNT304, MNT306–308 |
 | G | Types: narrowing and schemas instead of casts and suppressions; typed signals, never message text | MNT501, MNT502 |
 | H | Minimal surface: every table, column, option and compatibility path has a stated requirement | MNT601–603 |
-| I | Removal and replacement: a removed feature leaves nothing behind | MNT701 |
+| I | Removal and replacement: a removed feature leaves nothing behind | MNT701, MNT702 |
 
 ## Configuration
 

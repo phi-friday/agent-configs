@@ -10,16 +10,10 @@ import {
   propertyName,
   spanOf,
   TEXT_MATCHES,
+  TYPE_ONLY,
   type Visitor,
 } from "./tree.ts";
 
-/** Nodes that pass their value through unchanged: `?.` chains, `as`, `!`, `satisfies`. */
-const PASS_THROUGH: ReadonlySet<string> = new Set([
-  "ChainExpression",
-  "TSAsExpression",
-  "TSNonNullExpression",
-  "TSSatisfiesExpression",
-]);
 /** Calls that normalize the text before it is matched: `error.message.toLowerCase()`. */
 const NORMALIZERS: ReadonlySet<string> = new Set([
   "toLowerCase",
@@ -34,11 +28,14 @@ const LOOKUPS: ReadonlySet<string> = new Set(["has", "includes", "get", "test"])
 /**
  * The outermost node that still holds the same value as `node`.
  * @param node An expression.
- * @returns `node`, or the chain, assertion or `!` around it.
+ * @returns `node`, or the `?.` chain or type-only wrappers (`TYPE_ONLY`) around it.
  */
 function valueOf(node: Node): Node {
   let current = node;
-  while (current.parent !== null && PASS_THROUGH.has(current.parent.type)) {
+  while (
+    current.parent !== null &&
+    (current.parent.type === "ChainExpression" || TYPE_ONLY.has(current.parent.type))
+  ) {
     current = current.parent;
   }
   return current;

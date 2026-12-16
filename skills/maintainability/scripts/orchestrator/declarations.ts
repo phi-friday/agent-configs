@@ -55,6 +55,21 @@ function reachable(
 }
 
 /**
+ * Each imported module's importers; a module importing itself does not count.
+ * @param imports Resolved imports of both languages.
+ * @returns Importing files by imported module.
+ */
+function importersByTarget(imports: readonly ImportRecord[]): Map<string, Set<string>> {
+  const importers = new Map<string, Set<string>>();
+  for (const { file, target } of imports) {
+    if (file !== target) {
+      importers.set(target, (importers.get(target) ?? new Set()).add(file));
+    }
+  }
+  return importers;
+}
+
+/**
  * Whether two files belong to programs that never import each other. Two files are in one
  * program when both import one module, or one file imports both, directly or through other
  * modules; a file counts as importing itself. Build files that share a module therefore do not
@@ -64,12 +79,11 @@ function reachable(
  * @returns The test for two files.
  */
 function programsApart(imports: readonly ImportRecord[]): (file: string, other: string) => boolean {
+  const importers = importersByTarget(imports);
   const targets = new Map<string, Set<string>>();
-  const importers = new Map<string, Set<string>>();
-  for (const { file, target } of imports) {
-    if (file !== target) {
+  for (const [target, files] of importers) {
+    for (const file of files) {
       targets.set(file, (targets.get(file) ?? new Set()).add(target));
-      importers.set(target, (importers.get(target) ?? new Set()).add(file));
     }
   }
   const importsOf = reachable(targets);
@@ -222,12 +236,7 @@ export function singleUseModules(
   oneComponent: boolean
 ): EngineFinding[] {
   const byFile = new Map(modules.map(module => [module.file, module]));
-  const importers = new Map<string, Set<string>>();
-  for (const { file, target } of imports) {
-    if (file !== target) {
-      importers.set(target, (importers.get(target) ?? new Set()).add(file));
-    }
-  }
+  const importers = importersByTarget(imports);
   return modules.flatMap(module => {
     const { file, line, span } = module;
     const users = [...(importers.get(file) ?? [])];

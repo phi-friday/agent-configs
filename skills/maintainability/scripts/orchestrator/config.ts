@@ -62,8 +62,8 @@ const SCHEMA: Schema = {
   },
 };
 
-/** Facts about the whole file that some kinds need. */
-interface ConfigFacts {
+/** What some kinds need to know about the whole file. */
+interface ConfigContext {
   layers: ReadonlySet<string>;
   /** Every well-formed glob list met during the walk, kept for the file check. */
   globs: GlobList[];
@@ -82,10 +82,10 @@ function quoted(values: unknown[]): string {
  * Says what is wrong with one leaf value.
  * @param kind What the key requires.
  * @param value The value found in the file.
- * @param context Facts about the whole file.
+ * @param context What the kind needs to know about the whole file.
  * @returns Why `value` is not of `kind`, or undefined when it is.
  */
-function valueProblem(kind: Kind, value: unknown, context: ConfigFacts): string | undefined {
+function valueProblem(kind: Kind, value: unknown, context: ConfigContext): string | undefined {
   if (kind === "text") {
     return typeof value === "string" ? undefined : "must be a string";
   }
@@ -119,14 +119,14 @@ function valueProblem(kind: Kind, value: unknown, context: ConfigFacts): string 
  * @param schema What the value must look like.
  * @param value The value found in the file.
  * @param at Dotted key path of `value`, for messages.
- * @param context Facts about the whole file; glob lists are added to it.
+ * @param context What the kinds need to know about the whole file; glob lists are added to it.
  * @param out Messages collected so far.
  */
 function validate(
   schema: Schema,
   value: unknown,
   at: string,
-  context: ConfigFacts,
+  context: ConfigContext,
   out: string[]
 ): void {
   if (typeof schema === "string") {
@@ -188,7 +188,8 @@ export interface LoadedConfig {
 interface Located {
   /** How findings name the file. */
   path: string;
-  file: string;
+  /** Where to read it. */
+  absolute: string;
 }
 
 async function locate(
@@ -196,7 +197,7 @@ async function locate(
   explicit: string | undefined
 ): Promise<{ found?: Located; notices: string[] }> {
   if (explicit !== undefined) {
-    return { found: { path: explicit, file: node_path.resolve(explicit) }, notices: [] };
+    return { found: { path: explicit, absolute: node_path.resolve(explicit) }, notices: [] };
   }
   const present = await Promise.all(
     CONFIG_PATHS.map(path => Bun.file(node_path.join(root, path)).exists())
@@ -204,7 +205,7 @@ async function locate(
   const [path, ...ignored] = CONFIG_PATHS.filter((_, index) => present[index]);
   const notices = ignored.map(other => `${other} ignored: ${path} takes precedence`);
   return {
-    found: path === undefined ? undefined : { path, file: node_path.join(root, path) },
+    found: path === undefined ? undefined : { path, absolute: node_path.join(root, path) },
     notices,
   };
 }
@@ -224,13 +225,13 @@ export async function loadConfig(root: string, explicit?: string): Promise<Loade
   const invalid = (message: string): Finding => ({ code: "MNT002", path, message });
   let raw: Record<string, unknown>;
   try {
-    raw = parseToml(await Bun.file(found.file).text());
+    raw = parseToml(await Bun.file(found.absolute).text());
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return { path, findings: [invalid(message)], notices, globs: [], raw: {} };
   }
   const messages: string[] = [];
-  const context: ConfigFacts = {
+  const context: ConfigContext = {
     layers: new Set(isTable(raw.layers) ? Object.keys(raw.layers) : []),
     globs: [],
   };
