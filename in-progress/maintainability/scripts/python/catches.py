@@ -15,7 +15,7 @@ _PATTERN_MATCHES = frozenset({"search", "match", "fullmatch"})
 _COMPARISONS = (ast.Eq, ast.NotEq, ast.In, ast.NotIn)
 
 
-class ErrorMessageComparison(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
+class ErrorMessageComparison(Rule):
     """Reports the caught exception's text compared, matched or matched on.
 
     The text is `str(exc)`, `exc.args[...]` or `exc.message`, also after `.lower()` and

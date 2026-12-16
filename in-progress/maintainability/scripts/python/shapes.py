@@ -587,7 +587,7 @@ class _Shape:
             self._statements.pop()
 
 
-class Values(Rule):  # noqa: MNT104, MNT105 -- one rule's visitor; run.py lists each
+class Values(Rule):
     """MNT304 facts: the shape of each module-level constant and function.
 
     The orchestrator inlines the constants each shape refers to and compares the

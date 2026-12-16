@@ -5,11 +5,34 @@ import {
   listedName,
   type Node,
   type NodeOf,
+  propertyName,
   spanOf,
   specifierName,
   staticString,
   type Visitor,
 } from "./tree.ts";
+
+/** The calls that replace a module in a test, by object: Vitest, Jest and `bun:test`. */
+const MODULE_MOCKS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["vi", new Set(["mock", "doMock"])],
+  ["jest", new Set(["mock", "doMock", "unstable_mockModule"])],
+  ["mock", new Set(["module"])],
+]);
+
+/**
+ * Whether a call replaces a module in a test: `vi.mock("./foo")`, `jest.mock("./foo")`,
+ * `mock.module("./foo", factory)`.
+ * @param node A call.
+ * @returns True for a module mock.
+ */
+function mocksModule(node: NodeOf<"CallExpression">): boolean {
+  const { callee } = node;
+  return (
+    callee.type === "MemberExpression" &&
+    callee.object.type === "Identifier" &&
+    MODULE_MOCKS.get(callee.object.name)?.has(propertyName(callee) ?? "") === true
+  );
+}
 
 /**
  * The names an import takes from its module (MNT702).
@@ -23,13 +46,12 @@ function importedNames(node: NodeOf<"ImportDeclaration">): string[] | null {
 
 /**
  * Import facts (`IMPORT_CODES`): every static specifier of an import, re-export, dynamic
- * import or `import()` type, type-only ones included, and the names each takes. Resolution
- * needs `await`, which a rule handler cannot do, so the orchestrator resolves them.
+ * import, `import()` type or module mock, type-only ones included, and the names each takes.
+ * Resolution needs `await`, which a rule handler cannot do, so the orchestrator resolves them.
  * @param state The file being walked.
  * @returns The rule's handlers.
  */
 export const importSpecifiers: Rule = (state): Visitor => {
-  // noqa: MNT104 -- one rule's visitor (IMPORT_CODES); plugin.ts lists each
   if (!IMPORT_CODES.some(code => state.enabled.has(code))) {
     return {};
   }
@@ -64,6 +86,14 @@ export const importSpecifiers: Rule = (state): Visitor => {
     },
     TSImportType(node: NodeOf<"TSImportType">): void {
       record(node.source, null);
+    },
+    CallExpression(node: NodeOf<"CallExpression">): void {
+      // `vi.mock("./foo")` ties the test to `./foo` as an import would. `vi.mock(import("./foo"))`
+      // is recorded as its dynamic import, so record() skips the import() here.
+      const [module] = node.arguments;
+      if (module !== undefined && mocksModule(node)) {
+        record(module, null);
+      }
     },
   };
 };

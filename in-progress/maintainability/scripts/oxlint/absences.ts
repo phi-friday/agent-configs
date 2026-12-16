@@ -118,7 +118,6 @@ function absentText(node: NodeOf<"CallExpression">): Node | undefined {
 }
 
 export const absenceAssertions: Rule = (state: FileState): Visitor => {
-  // noqa: MNT104, MNT105 -- one rule's visitor (MNT701); plugin.ts lists each
   if (!state.enabled.has("MNT701")) {
     return {};
   }

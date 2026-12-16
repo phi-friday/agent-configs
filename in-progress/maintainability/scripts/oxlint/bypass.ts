@@ -62,7 +62,6 @@ function suppression(state: FileState, comment: Comment): void {
  * @returns The rule's handlers.
  */
 export const typeBypass: Rule = (state): Visitor => {
-  // noqa: MNT104 -- one rule's visitor (MNT501); plugin.ts lists each
   if (!state.enabled.has("MNT501")) {
     return {};
   }

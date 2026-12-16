@@ -564,4 +564,40 @@ describe("MNT105 single-use-module", () => {
       ["MNT105", "src/format.ts", 1],
     ]);
   });
+
+  test("a module a test mocks with a string counts that test as a user, as import() does", async () => {
+    const repo = await committedRepo({
+      ".maintainability.toml":
+        '[files]\ntests = ["**/*.test.ts"]\n[rules]\nignore = ["MNT104", "MNT401"]\n',
+      "src/existing.ts": "export const KEEP = 1;\nexport const MORE = 2;\n",
+    });
+    await writeFiles(repo, {
+      "src/foo.ts": "export function foo(value: string): string {\n  return value.trim();\n}\n",
+      "src/baz.ts": "export function baz(): number {\n  return Date.now();\n}\n",
+      "src/bar.ts": "export function bar(value: string): number {\n  return value.length;\n}\n",
+      "src/view.ts": [
+        'import { bar } from "./bar.ts";',
+        'import { baz } from "./baz.ts";',
+        'import { foo } from "./foo.ts";',
+        "export const show = (value: string): string => `${foo(value)}${bar(value)}${baz()}`;",
+        "export const LIMIT = 3;",
+        "",
+      ].join("\n"),
+      "src/view.test.ts": [
+        'import { expect, test, vi } from "vitest";',
+        'import { show } from "./view.ts";',
+        'vi.mock("./foo.ts", () => ({ foo: (value: string) => value }));',
+        'vi.mock(import("./baz.ts"), () => ({ baz: () => 0 }));',
+        'qux.mock("./bar.ts");',
+        'test("show", () => {\n  expect(show("a")).toBe("a10");\n});',
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo, ["--base", "HEAD"]);
+
+    expect(result.findings.map(({ code, path }) => [code, path])).toEqual([
+      ["MNT105", "src/bar.ts"],
+    ]);
+  });
 });

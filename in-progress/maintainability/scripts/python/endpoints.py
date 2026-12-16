@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 _METHODS = frozenset({"get", "post", "put", "patch", "delete"})
 
 
-class ApiRequests(Rule):  # noqa: MNT104, MNT105 -- one rule's visitor; run.py lists each
+class ApiRequests(Rule):
     """Records `client.get("/path")` and the like; a route decorator is no request."""
 
     def __init__(self, state: FileState) -> None:

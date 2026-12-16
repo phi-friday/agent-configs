@@ -3,9 +3,16 @@ import { NOQA, noqaCodes } from "../orchestrator/noqa.ts";
 import type { FileState, Rule } from "./plugin.ts";
 import type { Comment, Visitor } from "./tree.ts";
 
-/** A comment that is another tool's directive; our noqa may follow its ` -- ` description. */
+/** A comment that is another tool's directive; our noqa may follow its description. */
 const DIRECTIVE_START = /^\s*(?:oxlint-|eslint-)/u;
-/** Another tool's directive after ours would stop that tool from reading it (`noqa.md`). */
+/** What separates a directive's rules from its description, as ESLint's grammar writes it. */
+const DESCRIPTION = " -- ";
+/** An oxlint or ESLint directive that turns rules off, in any of its three forms. */
+const LINT_DISABLE = /^[\s*]*(?:oxlint|eslint)-disable(?:-next-line|-line)?(?:\s|$)/u;
+/**
+ * Another tool's directive. After our noqa it would stop that tool from reading it (`noqa.md`);
+ * on the line above a disable directive it is no reason (MNT503).
+ */
 const DIRECTIVE = /oxlint-|eslint-|@ts-|prettier-ignore|biome-ignore|(?:istanbul|c8|v8)\s+ignore/iu;
 /** Tokens oxfmt moves a trailing comment below: an opening bracket, and `=>` before an expression. */
 const BREAKS_AFTER: ReadonlySet<string> = new Set(["(", "[", "{", "=>"]);
@@ -18,7 +25,7 @@ const BREAKS_AFTER: ReadonlySet<string> = new Set(["(", "[", "{", "=>"]);
  */
 function opensSegment(value: string, index: number): boolean {
   const before = value.slice(0, index);
-  return before.trim() === "" || (DIRECTIVE_START.test(value) && before.includes(" -- "));
+  return before.trim() === "" || (DIRECTIVE_START.test(value) && before.includes(DESCRIPTION));
 }
 
 function read(state: FileState, comment: Comment): void {
@@ -54,7 +61,6 @@ function read(state: FileState, comment: Comment): void {
  * @returns The rule's handlers.
  */
 export const noqaComments: Rule = (state): Visitor => ({
-  // noqa: MNT104 -- one rule's visitor (noqa comments); plugin.ts lists each
   Program(): void {
     for (const comment of state.context.sourceCode.getAllComments()) {
       if (/noqa/iu.test(comment.value)) {
@@ -63,3 +69,38 @@ export const noqaComments: Rule = (state): Visitor => ({
     }
   },
 });
+
+/**
+ * MNT503 suppression-without-reason: an oxlint or ESLint disable directive with no
+ * description. A comment ending on the line above is its reason too, unless it is a directive.
+ * @param state The file being walked.
+ * @returns The rule's handlers.
+ */
+export const suppressionWithoutReason: Rule = (state): Visitor => {
+  if (!state.enabled.has("MNT503")) {
+    return {};
+  }
+  return {
+    Program(): void {
+      const comments = state.context.sourceCode.getAllComments();
+      const reasons = new Set(
+        comments.filter(({ value }) => !DIRECTIVE.test(value)).map(({ loc }) => loc.end.line)
+      );
+      for (const { value, loc } of comments) {
+        const line = loc.start.line;
+        const at = value.indexOf(DESCRIPTION);
+        const described = at !== -1 && value.slice(at + DESCRIPTION.length).trim() !== "";
+        if (LINT_DISABLE.test(value) && !described && !reasons.has(line - 1)) {
+          state.records.push({
+            kind: "finding",
+            file: state.path,
+            line,
+            span: [line, line],
+            code: "MNT503",
+            message: "a lint suppression without a reason; write why after ` -- ` in the directive",
+          });
+        }
+      }
+    },
+  };
+};

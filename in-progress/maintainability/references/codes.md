@@ -76,7 +76,10 @@ turns on `react/no-multi-comp`, a `.tsx` or `.jsx` module that exports a
 component (a PascalCase or default export): one component per file leaves it
 nowhere to go. The finding sits on the one
 public definition, or on the first statement when there is none. Fix: move the
-code into the module that owns it. Keep a one-name module when it is a role
+code into the module that owns it. A test that mocks the module whole
+(`vi.mock`) is no reason to keep it: when the owner is not the module under
+test, the test replaces only that name (`importOriginal` in Vitest,
+`jest.requireActual` in Jest). Keep a one-name module when it is a role
 module for one leaf (a command, a group catalog) or owns one concept used by
 several packages; say so in a noqa. Of the files `[files] tests` matches, only
 test modules (`test_*.py`, `*_test.py`, `conftest.py`, `*.test.*`, `*.spec.*`)
@@ -85,8 +88,12 @@ are skipped; a helper beside them is checked like any module.
 **MNT105.** Checklist B: a helper module that only one module imports, and
 that has no tests of its own, merges into that module. Imports are resolved as
 for MNT201, type-only and dynamic ones included; a module importing it twice
-counts once. Not checked: what MNT104 leaves out (package markers, entry
-scripts, tool configs) and a TS module with `export *`; a module whose one
+counts once. A module mock (`vi.mock`, `vi.doMock`, `jest.mock`,
+`jest.doMock`, `jest.unstable_mockModule`, `mock.module` from `bun:test`)
+counts as an import, so the test that mocks a module is one of its users:
+moved into its importer, the code could no longer be mocked. Not checked:
+what MNT104 leaves out (package markers, entry scripts, tool configs) and a TS
+module with `export *`; a module whose one
 importer is a package marker (`__init__.py`, `index.*`), which re-exports it
 to users the script cannot see; and, under `react/no-multi-comp`, a component
 module whose importer exports a component too (a component module imported by
@@ -348,14 +355,16 @@ cannot see the callers in other files.
 | --- | --- | --- | --- |
 | MNT501 | type-bypass | Py, TS | Python `typing.cast`, `# type: ignore`, `# pyrefly: ignore`; TypeScript `as any`, `<any>`, `as unknown as T`, `as any as T`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`. |
 | MNT502 | error-message-comparison | Py, TS | In a `catch` or `except` block, the caught error's text compared, matched by a string method or regex, looked up in a set or map, or switched on. |
+| MNT503 | suppression-without-reason | TS | An `oxlint-disable` or `eslint-disable` comment (`-next-line`, `-line` or a block) with nothing after ` -- ` and no comment, other than a directive, ending on the line above it. |
 
 **MNT501.** Narrow with a check (`isinstance`, a type predicate, a schema
 parse), or fix the declared type. `sqlalchemy.cast` and other same-named calls
 are not `typing.cast`. Not reported: `Any` and `: any` annotations and
 narrowing assertions (`value as Foo`); the repository's linter (ruff ANN401,
-oxlint `no-explicit-any`, `typescript/no-unsafe-type-assertion`) owns those. A
-repository whose linter already reports these bypasses under its own code can
-turn MNT501 off with `[rules] ignore`.
+oxlint `no-explicit-any`, `typescript/no-unsafe-type-assertion`) owns those,
+and checklist G lists the ones on parsed text for reading. A repository whose
+linter already reports these bypasses under its own code can turn MNT501 off
+with `[rules] ignore`.
 
 **MNT502.** Branch on the error's class (`instanceof`, `except NotFound`) or
 on a code field it carries; an error your code raises gets one. The text is
@@ -367,6 +376,14 @@ outside its `catch` block (a promise `.catch(error => ...)` callback, an error
 passed to another function, an `error.message` field of a response); the
 search in checklist G finds those. Keep, with a noqa that names the library:
 an error whose library offers neither a class nor a code.
+
+**MNT503.** Checklist G: a suppression states its reason. Write it in the
+directive, after ` -- `:
+`// oxlint-disable-next-line no-console -- the logger owns the console`. A
+comment on the line above counts too, unless it is a directive itself
+(`@ts-expect-error`, another disable). Python's `# type: ignore` and
+`# pyrefly: ignore` are MNT501 with or without a reason; `# noqa` for ruff or
+flake8 is not checked.
 
 ## Schema (MNT6xx, off by default)
 

@@ -75,7 +75,7 @@ def _strings(node: ast.AST, statement: ast.stmt) -> Iterator[tuple[ast.expr, ast
             yield from _strings(child, around)
 
 
-class NotFoundAssertions(Rule):  # noqa: MNT104, MNT105 -- one rule's visitor; run.py lists each
+class NotFoundAssertions(Rule):
     """Records the paths a function writes when it asserts a 404 response.
 
     The paths may sit in the body or in its decorators (`pytest.mark.parametrize`).

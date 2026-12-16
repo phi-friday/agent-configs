@@ -82,6 +82,53 @@ describe("MNT501 type-bypass in TypeScript", () => {
   });
 });
 
+describe("MNT503 suppression-without-reason", () => {
+  test("a disable directive with no reason fails at its line, in each of its forms", async () => {
+    const repo = await makeRepo({
+      "src/foo.ts": [
+        "/* oxlint-disable no-console */",
+        "// eslint-disable-next-line no-console",
+        'console.log("a");',
+        'console.log("b"); // oxlint-disable-line no-console',
+        "// oxlint-disable-next-line no-console --",
+        'console.log("c");',
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line }) => [code, line])).toEqual([
+      ["MNT503", 1],
+      ["MNT503", 2],
+      ["MNT503", 4],
+      ["MNT503", 5],
+    ]);
+  });
+
+  test("a reason after ' -- ' or in a comment on the line above passes; a directive above is none", async () => {
+    const repo = await makeRepo({
+      "src/foo.ts": [
+        "/* oxlint-disable no-console -- foo writes to the console */",
+        'console.log("a"); // eslint-disable-line no-console -- bar',
+        "// foo prints before the bar is ready,",
+        "// so it cannot wait for it.",
+        "// oxlint-disable-next-line no-console",
+        'console.log("b");',
+        "// @ts-expect-error -- baz is untyped",
+        "// oxlint-disable-next-line no-console",
+        'console.log("c"); // noqa: MNT501 -- the line the comment covers',
+        'export const text = "// oxlint-disable-next-line no-console";',
+        "",
+      ].join("\n"),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line }) => [code, line])).toEqual([["MNT503", 8]]);
+  });
+});
+
 describe("noqa in TypeScript", () => {
   test.each([
     ["at the end of the line", " // noqa: MNT501 -- the value is a number"],
@@ -104,10 +151,6 @@ describe("noqa in TypeScript", () => {
       "before a directive",
       " // noqa: MNT501 -- reason; oxlint-disable-line typescript/no-explicit-any",
     ],
-    [
-      "attached to a directive without ' -- '",
-      " // oxlint-disable-line typescript/no-explicit-any // noqa: MNT501",
-    ],
     ["after other text", " // the value is a number; noqa: MNT501"],
     ["after a description that is no directive's", " // a number -- see below; noqa: MNT501"],
   ])("a noqa %s suppresses nothing and fails with MNT004", async (_, comment) => {
@@ -118,6 +161,22 @@ describe("noqa in TypeScript", () => {
     expect(result.findings.map(({ code, line }) => [code, line])).toEqual([
       ["MNT004", 2],
       ["MNT501", 2],
+    ]);
+  });
+
+  test("a noqa attached to a directive without ' -- ' fails with MNT004, and the directive with MNT503", async () => {
+    const repo = await makeRepo({
+      "src/value.ts": typescriptAny(
+        " // oxlint-disable-line typescript/no-explicit-any // noqa: MNT501"
+      ),
+    });
+
+    const result = await runCheck(repo);
+
+    expect(result.findings.map(({ code, line }) => [code, line])).toEqual([
+      ["MNT004", 2],
+      ["MNT501", 2],
+      ["MNT503", 2],
     ]);
   });
 
