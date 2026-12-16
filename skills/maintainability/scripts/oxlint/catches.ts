@@ -114,7 +114,6 @@ function decidesBranch(text: Node): boolean {
  * @returns The rule's handlers.
  */
 export const errorMessageComparison: Rule = (state: FileState): Visitor => {
-  // noqa: MNT104 -- one rule's visitor (MNT502); plugin.ts lists each
   if (!state.enabled.has("MNT502")) {
     return {};
   }

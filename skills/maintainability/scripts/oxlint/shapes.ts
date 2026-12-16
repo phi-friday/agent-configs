@@ -887,7 +887,6 @@ function compared(statement: Node): Compared[] {
  * @returns The rule's handlers.
  */
 export const values: Rule = (state: FileState): Visitor => {
-  // noqa: MNT104, MNT105 -- one rule's visitor (MNT304); plugin.ts lists each
   if (!state.enabled.has("MNT304")) {
     return {};
   }

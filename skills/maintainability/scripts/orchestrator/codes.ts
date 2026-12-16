@@ -57,6 +57,7 @@ export const CODE_SPECS = {
   MNT402: { name: "module-level-only", on: "module-level-only", testExempt: true },
   MNT501: { name: "type-bypass", on: "default" },
   MNT502: { name: "error-message-comparison", on: "default", testExempt: true },
+  MNT503: { name: "suppression-without-reason", on: "default" },
   MNT601: { name: "new-table", changeOnly: true },
   MNT602: { name: "unused-column" },
   MNT603: { name: "multiple-revisions", changeOnly: true },

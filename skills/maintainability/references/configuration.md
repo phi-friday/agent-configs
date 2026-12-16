@@ -53,7 +53,7 @@ Turns rules on and off by code, as ruff does.
 | `ignore` | Removes rules. |
 
 Default set: MNT001–004, MNT101–105, MNT202, MNT203, MNT301, MNT304, MNT306–308,
-MNT401, MNT501, MNT502, MNT701, MNT702. MNT201, MNT302, MNT303, MNT305 and MNT402 also run once their table is
+MNT401, MNT501–503, MNT701, MNT702. MNT201, MNT302, MNT303, MNT305 and MNT402 also run once their table is
 in the file. MNT601–603
 run only through `select` or `extend-select`.
 

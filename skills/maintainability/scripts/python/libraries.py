@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from .walker import FileState
 
 
-class LibraryValues(Rule):  # noqa: MNT104, MNT105 -- one rule's visitor; run.py lists each
+class LibraryValues(Rule):
     """Reports a string, or f-string text, that an imported library's constant holds.
 
     Strings are judged after the walk, once every import of the file is known.

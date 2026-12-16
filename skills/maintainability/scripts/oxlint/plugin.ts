@@ -16,7 +16,7 @@ import { isStringList, isStringPairs } from "../orchestrator/parsed.ts";
 import { absenceAssertions } from "./absences.ts";
 import { typeBypass } from "./bypass.ts";
 import { errorMessageComparison } from "./catches.ts";
-import { noqaComments } from "./comments.ts";
+import { noqaComments, suppressionWithoutReason } from "./comments.ts";
 import { declarations, exportedNames, publicNames } from "./declarations.ts";
 import { apiRequests } from "./endpoints.ts";
 import { importSpecifiers } from "./imports.ts";
@@ -64,6 +64,7 @@ export type Rule = (state: FileState) => Visitor;
 
 const RULES: readonly Rule[] = [
   noqaComments,
+  suppressionWithoutReason,
   typeBypass,
   errorMessageComparison,
   thinWrapper,

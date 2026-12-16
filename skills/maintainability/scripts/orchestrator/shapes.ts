@@ -469,7 +469,6 @@ export function duplicateShapes(
   isTest: (file: string) => boolean,
   isIgnored: (name: string) => boolean
 ): EngineFinding[] {
-  // noqa: MNT104, MNT105 -- one rule's judge (MNT304); run.ts calls each
   const byKey = new Map(values.map(record => [ownKey(record), record]));
   const expanded = new Map<string, string>();
   const inProgress = new Set<string>();

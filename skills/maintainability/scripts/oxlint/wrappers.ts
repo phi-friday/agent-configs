@@ -222,7 +222,6 @@ function checkCandidate(state: FileState, node: Candidate): void {
  * @returns The rule's handlers.
  */
 export const thinWrapper: Rule = (state): Visitor => {
-  // noqa: MNT104 -- one rule's visitor (MNT401); plugin.ts lists each
   if (!state.enabled.has("MNT401")) {
     return {};
   }

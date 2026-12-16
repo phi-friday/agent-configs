@@ -15,7 +15,6 @@ import {
 const METHODS: ReadonlySet<string> = new Set(["get", "post", "put", "patch", "delete"]);
 
 export const apiRequests: Rule = (state: FileState): Visitor => {
-  // noqa: MNT104, MNT105 -- one rule's visitor (MNT307); plugin.ts lists each
   if (!state.enabled.has("MNT307")) {
     return {};
   }

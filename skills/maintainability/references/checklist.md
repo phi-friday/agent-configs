@@ -270,13 +270,17 @@ message text.
 contract. An assertion moves the type error to run time, where it shows up as
 a wrong output.
 
-**Script.** MNT501, MNT502 (inside `catch` and `except` blocks).
+**Script.** MNT501, MNT502 (inside `catch` and `except` blocks), MNT503
+(oxlint and ESLint directives).
 
 **Check.**
 
 ```bash
 # suppressions without a reason
 rg -n 'oxlint-disable|eslint-disable|# type: ignore|# pyrefly: ignore' . | rg -v ' -- '
+# one-step assertions on parsed text in the change: JSON.parse, a response or request body
+changed_files | rg '\.[cm]?tsx?$' | xargs -r rg -n '(JSON\.parse\(.*\)|\.json\(\)|postDataJSON\(\))\)?\s+as\s' \
+  | rg -v ' as (const|unknown)\b'
 # branching on error message text in production code: message methods, a set or
 # regex over the message, comparisons, switch; Python str(e) and e.args[0].
 # MNT502 covers catch and except blocks; this also finds .catch(error => ...)
@@ -292,6 +296,9 @@ rg -n --glob '!**/*.test.*' --glob '!**/test_*' \
 - A suppression is for a self-evident exception only, with its reason. The
   accepted example: a test that feeds a function a value its type forbids, to
   check a runtime guard.
+- Parsed text goes through the schema the repository already has for that
+  data, in tests too; `body as Foo` skips it. MNT501 does not report one-step
+  assertions; `typescript/no-unsafe-type-assertion` does where it is on.
 - Framework inputs are typed parameters so they validate and show in the
   generated schema (`frameworks/fastapi.md`).
 - No validator for a field a model does not declare.

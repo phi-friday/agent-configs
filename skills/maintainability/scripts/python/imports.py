@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 _IMPORT_CODES = frozenset({"MNT105", "MNT201", "MNT301", "MNT702"})
 
 
-class Imports(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
+class Imports(Rule):
     """Records what each imported local name refers to, and reports private imports."""
 
     def _check_private(self, node: ast.stmt, module: str) -> None:

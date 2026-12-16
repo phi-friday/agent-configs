@@ -26,7 +26,6 @@ export function duplicateApiCalls(
   requests: readonly RequestRecord[],
   isExempt: (file: string) => boolean
 ): EngineFinding[] {
-  // noqa: MNT104, MNT105 -- one rule's judge (MNT307); run.ts calls each
   const groups = new Map<string, { request: string; calls: RequestRecord[] }>();
   for (const record of requests) {
     const endpoint = endpointOf(record.path);

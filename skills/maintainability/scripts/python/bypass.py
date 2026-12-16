@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 _CASTS = frozenset({"typing.cast", "typing_extensions.cast"})
 
 
-class TypeBypass(Rule):  # noqa: MNT104 -- one rule's visitor; run.py lists each
+class TypeBypass(Rule):
     """Reports `typing.cast` calls and `# type: ignore` / `# pyrefly: ignore` comments.
 
     A suppression comment belongs to the statement it covers: the one it ends, or for a
