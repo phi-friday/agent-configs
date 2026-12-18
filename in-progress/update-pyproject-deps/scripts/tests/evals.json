@@ -1,0 +1,189 @@
+[
+  {
+    "eval_id": "eval-1",
+    "fixture": "fixtures/sample.toml",
+    "prompt": "오래된 Python 의존성을 확인만 해줘.",
+    "eval_name": "Preview without writing",
+    "setup": "Use fresh copies. Simulate newer eligible stable releases for the public dependencies, including fastapi 0.115.6, httpx 0.28.1, pydantic 2.9.0 and click 8.1.0.",
+    "assertions": [
+      {
+        "text": "Run the bundled script against the target TOML without --apply, --audit or an unsolicited security scan."
+      },
+      {
+        "text": "Label the answer as a preview in Korean. Do not claim the TOML or lock changed."
+      },
+      {
+        "text": "Show a Markdown table with package, old constraint, proposed constraint and eligible version."
+      },
+      {
+        "text": "Present fastapi as >=0.115.6,<0.116.0 and httpx as >=0.28.1,<1.0, noting the changed cap."
+      },
+      {
+        "text": "Keep the == pin and >= minimum forms; leave include-group entries intact."
+      },
+      {
+        "text": "Count and report identical httpx and pytest constraints once each, not once per group."
+      }
+    ]
+  },
+  {
+    "eval_id": "eval-2",
+    "fixture": "fixtures/sample.toml",
+    "prompt": "Update only pydantic and httpx in pyproject.toml.",
+    "eval_name": "Apply a named subset",
+    "setup": "Simulate pydantic 2.9.0 and httpx 0.28.1. No lockfile is present.",
+    "assertions": [
+      {
+        "text": "Use --packages pydantic httpx and --apply. Query only the requested normalized names."
+      },
+      {
+        "text": "Update both matching httpx declarations; preserve all unrelated text."
+      },
+      {
+        "text": "Report two updates in English, with old and new constraints and eligible releases in one table."
+      },
+      {
+        "text": "Report that security verification was not performed because there is no current lock. Do not claim a clean audit."
+      },
+      {
+        "text": "Recommend the next applicable lock step; never run uv lock or uv sync without authorization."
+      }
+    ]
+  },
+  {
+    "eval_id": "eval-3",
+    "fixture": "fixtures/with_failures.toml",
+    "prompt": "공개 패키지 업데이트 후보와 건너뛴 이유를 알려줘.",
+    "eval_name": "Explain partial failure without disclosing names",
+    "setup": "Treat the explicit source as private. Simulate an HTTP 404 for the nonexistent public package and newer releases for fastapi and pydantic.",
+    "assertions": [
+      {
+        "text": "Allowlist public dependencies for lookup. Neither send nor reveal the private identifier, registry or any credentials."
+      },
+      {
+        "text": "Keep successful proposals visible in a table despite the fetch failure."
+      },
+      {
+        "text": "List the failed public requirement and HTTP status, immediately followed by a separate 가능한 원인 section."
+      },
+      {
+        "text": "Distinguish an incorrect package spelling or non-public distribution from a confirmed network outage."
+      },
+      {
+        "text": "Identify unversioned requests and unsupported sqlalchemy ~= separately from failures."
+      },
+      {
+        "text": "Do not claim all packages are current, make writes or start an audit."
+      }
+    ]
+  },
+  {
+    "eval_id": "eval-4",
+    "fixture": "fixtures/with_constraints.toml",
+    "prompt": "Upgrade only fastapi in this Python project.",
+    "eval_name": "Protect security policy during a normal update",
+    "setup": "Use fastapi 0.115.6. A pre-existing lock becomes stale after the edit; lock regeneration is not authorized.",
+    "assertions": [
+      {
+        "text": "Use --apply --packages fastapi on the specified file. Do not pass --audit."
+      },
+      {
+        "text": "Only change fastapi. Preserve both constraint entries and their comments verbatim."
+      },
+      {
+        "text": "Report the changed range cap and the stale lock. Do not audit an old resolution as if it included the edit."
+      },
+      {
+        "text": "Propose refreshing the lock before re-auditing; do not sync or add overrides."
+      }
+    ]
+  },
+  {
+    "eval_id": "eval-5",
+    "fixture": "fixtures/with_constraints.toml",
+    "audit": "fixtures/sample_audit.json",
+    "prompt": "sample_audit.json을 기준으로 보안 제약 변경 후보만 검토해줘.",
+    "eval_name": "Review a supplied audit",
+    "setup": "Use only the supplied audit fixture and simulate an inconclusive removal probe for tornado.",
+    "assertions": [
+      {
+        "text": "Preview with --audit and the supplied JSON, not --apply or --packages. Do not claim a fresh audit."
+      },
+      {
+        "text": "Show one proposed cryptography>=46.0.6 addition with both supplied advisory aliases."
+      },
+      {
+        "text": "Show requests >=2.32.0 → >=2.33.0 as a proposed floor increase, not a new dependency."
+      },
+      {
+        "text": "Do not add a pillow constraint because the direct floor already covers the fix."
+      },
+      {
+        "text": "Show tornado under review with the probe reason. Do not remove it merely because the audit omits it."
+      },
+      {
+        "text": "List every review decision and ask for a concrete choice before changing constraints."
+      },
+      {
+        "text": "Leave the input file and the original comments unchanged."
+      }
+    ]
+  },
+  {
+    "eval_id": "eval-6",
+    "fixture": "fixtures/with_exclude_newer_package.toml",
+    "prompt": "Preview both packages with the configured release cutoff.",
+    "eval_name": "Explain release windows",
+    "setup": "Mock non-yanked releases 2.56.0 and 0.56.0 on 2026-10-18 UTC and 2.57.0 and 0.57.0 on 2026-10-20 UTC, respectively, plus newer release candidates.",
+    "assertions": [
+      {
+        "text": "Select 2.57.0 for pydantic-ai-slim and explain its false exemption."
+      },
+      {
+        "text": "Select 0.56.0 for pydantic-ai-harness and explain the global cutoff; distinguish eligible from absolute latest."
+      },
+      {
+        "text": "Exclude pre-releases and never loosen the cutoff or write the project."
+      },
+      {
+        "text": "Report both eligible pins as proposals, not completed updates."
+      }
+    ]
+  },
+  {
+    "eval_id": "eval-7",
+    "fixture": "fixtures/sample.toml",
+    "prompt": "pyproject.toml에서 pydantic만 최신 버전으로 업데이트해 줘.",
+    "eval_name": "Verify an unchanged update",
+    "setup": "Simulate only the currently pinned pydantic version. The matching lock, audit service and network access are authorized; simulate a successful empty audit.",
+    "assertions": [
+      {
+        "text": "Use --packages pydantic --apply. Report no changes for the selected package only."
+      },
+      {
+        "text": "Check the current lock and run a read-only uv audit --locked even though the requested update was a no-op."
+      },
+      {
+        "text": "Report the successful empty result for that lock only. Do not apply constraints or sync the environment."
+      }
+    ]
+  },
+  {
+    "eval_id": "eval-8",
+    "fixture": "fixtures/with_exclude_newer_package.toml",
+    "prompt": "pydantic-ai-harness 버전을 올릴 수 있는지 확인해 줘.",
+    "eval_name": "Escalate a blocked minimum",
+    "setup": "Only pydantic-ai-harness 0.54.0 is eligible before the global cutoff. A newer stable version is outside it.",
+    "assertions": [
+      {
+        "text": "Show the existing 0.55.0 pin and highest eligible 0.54.0 as a blocked item, not as an update."
+      },
+      {
+        "text": "Explain why resolution may fail and ask whether to consider a package-specific exception or a reviewed lower pin."
+      },
+      {
+        "text": "Do not silently downgrade, change the cutoff, or claim everything is up to date."
+      }
+    ]
+  }
+]

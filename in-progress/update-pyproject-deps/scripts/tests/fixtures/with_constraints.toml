@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sample-with-constraints"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.100.0,<0.101.0",
+  "pydantic==2.0.0",
+  # pillow is a direct dependency already at the fixed version → no constraint needed
+  "pillow>=12.1.1",
+]
+
+[tool.uv]
+constraint-dependencies = [
+  # [2026-01-01] CVE-2025-12345 — fixed in 2.32.0
+  # Remove when upstream requires >=2.32.0. Check: uv tree --package requests
+  "requests>=2.32.0",
+  # [2026-01-15] CVE-2026-31958 — fixed in 6.5.5
+  # Remove when upstream requires >=6.5.5. Check: uv tree --package tornado
+  "tornado>=6.5.5",
+]

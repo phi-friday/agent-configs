@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sample-exclude-newer-package"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["pydantic-ai-slim==2.55.0", "pydantic-ai-harness==0.55.0"]
+
+[tool.uv]
+exclude-newer = "2026-10-19T00:00:00Z"
+
+[tool.uv.exclude-newer-package]
+pydantic-ai-slim = false

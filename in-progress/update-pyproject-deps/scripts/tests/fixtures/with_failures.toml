@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sample-app-failures"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  # Real packages (should update)
+  "fastapi>=0.100.0,<0.101.0",
+  "pydantic==2.0.0",
+  # Synthetic names; do not query private registries or PyPI for these.
+  "my-private-internal-lib>=1.0.0",
+  "totally-nonexistent-xyz-package==0.1.0",
+  # No version constraint (should skip)
+  "requests",
+  # Unsupported constraint format (should skip)
+  "sqlalchemy~=1.4.0",
+]
+
+[tool.uv.sources]
+my-private-internal-lib = { index = "internal" }

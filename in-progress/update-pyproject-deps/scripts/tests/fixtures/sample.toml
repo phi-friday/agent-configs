@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sample-app"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  # range (minor-tier): >=X.Y,<X.(Y+1)
+  "fastapi>=0.100.0,<0.101.0",
+  "anyio>=4.0.0,<4.1.0",
+  # range (major-tier): >=X,<(X+1)
+  "httpx>=0.24.0,<1.0.0",
+  # exact: ==X
+  "pydantic==2.0.0",
+  "loguru==0.6.0",
+  # minimum: >=X
+  "joserfc>=0.5.0",
+  "click>=8.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==7.0.0", "mypy>=1.0.0"]
+
+[dependency-groups]
+dev = ["pytest==7.0.0"]
+test = ["pytest-asyncio>=0.20.0", "httpx>=0.24.0,<1.0.0", { include-group = "dev" }]

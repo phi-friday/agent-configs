@@ -1,0 +1,36 @@
+{
+  "vulnerabilities": [
+    {
+      "package": { "name": "cryptography", "version": "46.0.3" },
+      "vulnerability": {
+        "id": "GHSA-m959-cc7f-wv43",
+        "aliases": ["CVE-2026-34073"],
+        "fixed_in": ["46.0.6"]
+      }
+    },
+    {
+      "package": { "name": "cryptography", "version": "46.0.3" },
+      "vulnerability": {
+        "id": "GHSA-r6ph-v2qm-q3c2",
+        "aliases": ["CVE-2026-26007"],
+        "fixed_in": ["46.0.5"]
+      }
+    },
+    {
+      "package": { "name": "requests", "version": "2.32.5" },
+      "vulnerability": {
+        "id": "GHSA-gc5v-m9x4-r6x2",
+        "aliases": ["CVE-2026-25645"],
+        "fixed_in": ["2.33.0"]
+      }
+    },
+    {
+      "package": { "name": "pillow", "version": "12.1.0" },
+      "vulnerability": {
+        "id": "GHSA-cfh3-3jmp-rvhc",
+        "aliases": ["CVE-2026-25990"],
+        "fixed_in": ["12.1.1"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "query": "pyproject.toml 의존성들을 최신 버전으로 업데이트해줘",
+    "should_trigger": true
+  },
+  {
+    "query": "Update my pyproject.toml dependencies to latest versions",
+    "should_trigger": true
+  },
+  {
+    "query": "pyproject.toml에서 fastapi만 올려줘",
+    "should_trigger": true
+  },
+  {
+    "query": "bump all packages in pyproject.toml",
+    "should_trigger": true
+  },
+  {
+    "query": "Python 프로젝트 의존성 업데이트해줘",
+    "should_trigger": true
+  },
+  {
+    "query": "upgrade Python packages to latest",
+    "should_trigger": true
+  },
+  {
+    "query": "pyproject.toml outdated packages 확인만 해줘",
+    "should_trigger": true
+  },
+  {
+    "query": "pyproject.toml의 오래된 패키지들 최신 버전으로 바꿔줘",
+    "should_trigger": true
+  },
+  {
+    "query": "FastAPI 에러 메시지를 한국어로 번역해줘",
+    "should_trigger": false
+  },
+  {
+    "query": "pyproject.toml 파일을 보여줘",
+    "should_trigger": false
+  },
+  {
+    "query": "새 FastAPI 프로젝트 만드는 방법 알려줘",
+    "should_trigger": false
+  },
+  {
+    "query": "Python 버전 어떻게 설치해?",
+    "should_trigger": false
+  },
+  {
+    "query": "How do I add a new dependency to pyproject.toml?",
+    "should_trigger": false
+  },
+  {
+    "query": "uv audit 결과로 전이 의존성 보안 제약 변경을 검토해줘",
+    "should_trigger": true
+  },
+  {
+    "query": "package.json 의존성을 올려줘",
+    "should_trigger": false
+  },
+  {
+    "query": "CVE가 뭐야?",
+    "should_trigger": false
+  }
+]

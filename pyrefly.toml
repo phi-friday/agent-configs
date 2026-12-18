@@ -1,6 +1,10 @@
 project-excludes = ["skills/**", "references/**"]
-# Skill scripts run as packages from their own scripts/ folder (python -m python.run).
-search-path = [".", "in-progress/maintainability/scripts"]
+# Match the import roots used by each standalone skill entry point.
+search-path = [
+    ".",
+    "in-progress/maintainability/scripts",
+    "in-progress/update-pyproject-deps/scripts",
+]
 python-version = "3.15"
 min-severity = "warn"
 check-unannotated-defs = true
